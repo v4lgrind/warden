@@ -20,10 +20,24 @@ export function detectLocale(stored: string | null, navigatorLangs: readonly str
   return 'en'
 }
 
-const initial =
-  typeof window === 'undefined'
-    ? 'en'
-    : detectLocale(window.localStorage.getItem(STORAGE_KEY), window.navigator.languages ?? [])
+// Storage can throw (site data blocked, private modes): the choice then lasts for the visit only.
+function readStored(): string | null {
+  try {
+    return window.localStorage.getItem(STORAGE_KEY)
+  } catch {
+    return null
+  }
+}
+
+function writeStored(l: Locale): void {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, l)
+  } catch {
+    /* not persisted */
+  }
+}
+
+const initial = typeof window === 'undefined' ? 'en' : detectLocale(readStored(), window.navigator.languages ?? [])
 
 export const i18n = createI18n({
   legacy: false,
@@ -34,6 +48,6 @@ export const i18n = createI18n({
 
 export function setLocale(l: Locale): void {
   i18n.global.locale.value = l
-  window.localStorage.setItem(STORAGE_KEY, l)
+  writeStored(l)
   document.documentElement.lang = l
 }

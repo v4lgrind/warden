@@ -37,3 +37,40 @@ describe('detectLocale', () => {
     expect(detectLocale(stored, langs)).toBe(expected)
   })
 })
+
+describe('stockage bloqué', () => {
+  it("l'application démarre et change de langue même si localStorage lève une exception", async () => {
+    const { vi } = await import('vitest')
+    const blocked = () => {
+      throw new DOMException('blocked', 'SecurityError')
+    }
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(blocked)
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(blocked)
+    vi.resetModules()
+    const mod = await import('./index')
+    expect(['fr', 'en']).toContain(mod.i18n.global.locale.value)
+    expect(() => mod.setLocale('fr')).not.toThrow()
+    expect(mod.i18n.global.locale.value).toBe('fr')
+    vi.restoreAllMocks()
+  })
+})
+
+describe('titre du document', () => {
+  it('index.html porte le nom du produit', async () => {
+    const { readFileSync } = await import('node:fs')
+    const html = readFileSync(`${process.cwd()}/index.html`, 'utf8')
+    expect(html).toContain('<title>Warden</title>')
+    expect(html).not.toContain('favicon.ico')
+  })
+})
+
+describe('setLocale', () => {
+  it('enregistre le choix dans localStorage et met à jour <html lang>', async () => {
+    const { vi } = await import('vitest')
+    vi.resetModules()
+    const mod = await import('./index')
+    mod.setLocale('fr')
+    expect(window.localStorage.getItem('warden.locale')).toBe('fr')
+    expect(document.documentElement.lang).toBe('fr')
+  })
+})
