@@ -133,7 +133,7 @@ const memoryRatio = computed(() =>
 .meter {
   height: 8px;
   border-radius: var(--r-pill);
-  background: #eee9e2;
+  background: var(--meter-track);
   overflow: hidden;
 }
 .meter i {

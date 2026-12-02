@@ -1,0 +1,332 @@
+---
+name: Warden
+description: A warm, plain-spoken panel for running Minecraft Java servers, where health is a sentence and orange means press.
+colors:
+  action: "#c8461f"
+  action-hover: "#b03d1a"
+  action-press: "#9a3516"
+  action-ring: "rgb(200 70 31 / 0.35)"
+  ground: "#f1eee9"
+  surface: "#ffffff"
+  surface-sunk: "#e9e4dc"
+  surface-sunk-hover: "#dfd8cd"
+  meter-track: "#eee9e2"
+  line: "#e4dfd7"
+  line-strong: "#d6cfc4"
+  ink: "#22201c"
+  ink-2: "#66615a"
+  placeholder: "#7a746c"
+  disabled-ink: "#a39d94"
+  ok: "#276b43"
+  ok-tint: "#e2f1e8"
+  warn: "#946012"
+  warn-tint: "#f7ecd9"
+  bad: "#b23a2e"
+  bad-tint: "#f6e1dd"
+  idle: "#66615a"
+  idle-tint: "#ece9e4"
+typography:
+  display:
+    fontFamily: "Nunito Sans Variable, system-ui, sans-serif"
+    fontSize: "2rem"
+    fontWeight: 800
+    lineHeight: 1.2
+    letterSpacing: "-0.015em"
+  numeral:
+    fontFamily: "Nunito Sans Variable, system-ui, sans-serif"
+    fontSize: "2.5rem"
+    fontWeight: 800
+    lineHeight: 1
+    letterSpacing: "-0.02em"
+    fontFeature: "\"tnum\""
+  title:
+    fontFamily: "Nunito Sans Variable, system-ui, sans-serif"
+    fontSize: "1.3125rem"
+    fontWeight: 800
+    lineHeight: 1.2
+  subtitle:
+    fontFamily: "Nunito Sans Variable, system-ui, sans-serif"
+    fontSize: "1.0625rem"
+    fontWeight: 800
+    lineHeight: 1.2
+  status:
+    fontFamily: "Nunito Sans Variable, system-ui, sans-serif"
+    fontSize: "0.9375rem"
+    fontWeight: 700
+    lineHeight: 1.5
+  body:
+    fontFamily: "Nunito Sans Variable, system-ui, sans-serif"
+    fontSize: "0.9375rem"
+    fontWeight: 400
+    lineHeight: 1.5
+    fontFeature: "\"tnum\""
+  meta:
+    fontFamily: "Nunito Sans Variable, system-ui, sans-serif"
+    fontSize: "0.875rem"
+    fontWeight: 400
+    lineHeight: 1.5
+  label:
+    fontFamily: "Nunito Sans Variable, system-ui, sans-serif"
+    fontSize: "0.8125rem"
+    fontWeight: 700
+    lineHeight: 1.5
+  mono:
+    fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace"
+    fontSize: "0.875rem"
+    fontWeight: 500
+    lineHeight: 1.7
+rounded:
+  card: "22px"
+  control: "14px"
+  pill: "999px"
+spacing:
+  s-1: "4px"
+  s-2: "8px"
+  s-3: "12px"
+  s-4: "16px"
+  s-5: "20px"
+  s-6: "24px"
+  s-8: "32px"
+  s-10: "40px"
+  s-12: "48px"
+components:
+  button-primary:
+    backgroundColor: "{colors.action}"
+    textColor: "{colors.surface}"
+    typography: "{typography.status}"
+    rounded: "{rounded.control}"
+    padding: "0 20px"
+    height: "44px"
+  button-primary-hover:
+    backgroundColor: "{colors.action-hover}"
+  button-primary-active:
+    backgroundColor: "{colors.action-press}"
+  button-secondary:
+    backgroundColor: "{colors.surface-sunk}"
+    textColor: "{colors.ink}"
+    typography: "{typography.status}"
+    rounded: "{rounded.control}"
+    padding: "0 20px"
+    height: "44px"
+  card:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.card}"
+    padding: "24px"
+  alert-card:
+    backgroundColor: "{colors.surface}"
+    rounded: "{rounded.card}"
+    padding: "20px 24px"
+  alert-icon:
+    backgroundColor: "{colors.bad-tint}"
+    textColor: "{colors.bad}"
+    rounded: "{rounded.control}"
+    size: "48px"
+  state-pill-online:
+    backgroundColor: "{colors.ok-tint}"
+    textColor: "{colors.ok}"
+    typography: "{typography.label}"
+    rounded: "{rounded.pill}"
+    padding: "4px 11px 4px 9px"
+  state-pill-transition:
+    backgroundColor: "{colors.warn-tint}"
+    textColor: "{colors.warn}"
+    typography: "{typography.label}"
+    rounded: "{rounded.pill}"
+    padding: "4px 11px 4px 9px"
+  state-pill-crashed:
+    backgroundColor: "{colors.bad-tint}"
+    textColor: "{colors.bad}"
+    typography: "{typography.label}"
+    rounded: "{rounded.pill}"
+    padding: "4px 11px 4px 9px"
+  state-pill-stopped:
+    backgroundColor: "{colors.idle-tint}"
+    textColor: "{colors.idle}"
+    typography: "{typography.label}"
+    rounded: "{rounded.pill}"
+    padding: "4px 11px 4px 9px"
+  pill-nav:
+    backgroundColor: "{colors.surface}"
+    rounded: "{rounded.pill}"
+    padding: "5px"
+  pill-nav-item:
+    textColor: "{colors.ink-2}"
+    typography: "{typography.status}"
+    rounded: "{rounded.pill}"
+    padding: "8px 16px"
+  pill-nav-item-active:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.surface}"
+  input-console:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    typography: "{typography.mono}"
+    rounded: "{rounded.control}"
+    padding: "0 16px"
+    height: "44px"
+  bottom-bar-create:
+    backgroundColor: "{colors.action}"
+    textColor: "{colors.surface}"
+    rounded: "{rounded.pill}"
+    size: "52px"
+---
+
+# Design System: Warden
+
+## Overview
+
+**Creative North Star: "The Panel That Talks"**
+
+Warden is a server panel that speaks like a person. It turns away from the category default of a dark sidebar, KPI tiles and gauges, and instead puts warm white cards on a warm grey ground, a rounded humanist sans, and sentences. The first thing on every surface is a plain-language statement of health ("9 players online. One server needs you."), and the action that answers it sits right beside it.
+
+The world is calm by construction. Neutrals are warm and low-chroma; the state colours (green, amber, brick) appear only inside pills, meters, the crash icon tile and short sentences; and one saturated orange is reserved for things you can press. Depth is almost absent: a 1px ground line under each card, nothing more. Density is generous (24px card padding, 20px gaps) because the admin needs to read state in two seconds, not scan a wall of numbers.
+
+Phone use is first-class: the same cards collapse to one column, navigation moves to a thumb-reachable bottom bar with an orange create button in the middle, and a server's actions pin to a rail just above it.
+
+**Key Characteristics:**
+- Warm grey ground, white 22px-radius cards, near-black warm ink.
+- One saturated colour (action orange), only on pressable things.
+- Health as a generated sentence, never as a gauge.
+- One large numeral per card (players or startup percent); everything else is text.
+- Flat: a 1px ground line is the only shadow.
+- Pill geometry for nav, tabs, locale switch and state.
+- Lucide line icons, never emoji or glyph characters.
+
+## Colors
+
+A warm, near-neutral palette with one loud orange and three quiet state voices.
+
+### Primary
+- **Ember Orange** (action): the primary button, the bottom-bar create button, the caret, the text-selection tint and the focus ring (at 35% alpha). Darkened from the original sketch so white button text clears 4.5:1 (about 4.8:1). Hover deepens to Banked Ember (action-hover), press to Charred Ember (action-press).
+
+### Secondary (state voices)
+- **Fern Green** (ok, on ok-tint): online.
+- **Ochre** (warn, on warn-tint): starting and stopping, plus the startup progress meter.
+- **Brick** (bad, on bad-tint): crashed, high memory (90%+) on the memory meter, error lines in the console, and the crash icon tile.
+- **Ash** (idle, on idle-tint): stopped. Shares its value with ink-2 on purpose: a stopped server reads as quiet text, not as a colour.
+
+### Neutral
+- **Warm Linen** (ground): the page background, the console log well, nav-item hover fill, disabled input fill.
+- **Paper White** (surface): every card, the pill nav, the bottom bar.
+- **Oat** (surface-sunk): secondary buttons, disabled buttons, the demo banner.
+- **Seam** (line): the 1px ground line under cards, the console input border, the bottom bar's top edge.
+- **Strong Seam** (line-strong): the 1px hover ring on cards.
+- **Charcoal Ink** (ink): text, the active pill in nav/tabs/locale, and the memory meter fill.
+- **Driftwood** (ink-2): secondary text (subtitles, meta, inactive nav, the greeting's summary line).
+
+### Named Rules
+**The Press-Only Orange Rule.** Ember Orange appears only on something you can press, or on interaction affordances (focus ring, caret, selection). Never on a heading, an icon, a border, a chart or a decorative accent. If the orange element does nothing on click, it is wrong.
+
+**The Quiet State Rule.** State colours live only in state pills, meter fills, the crash icon tile, console error lines and the sentences they colour. They are never used as card backgrounds, borders or large fills.
+
+**The Ink-Is-Active Rule.** The selected item in any pill group (nav, section tabs, locale) is a Charcoal Ink pill with white text, never orange. Selection is not an action.
+
+## Typography
+
+**Display Font:** Nunito Sans Variable (with system-ui, sans-serif)
+**Body Font:** Nunito Sans Variable
+**Label/Mono Font:** ui-monospace, SFMono-Regular, Menlo, monospace (console only)
+
+**Character:** One rounded humanist family doing everything, from heavy 800 headings to 400 body, so the panel reads as friendly speech rather than instrumentation. Tabular numerals are on globally, so player counts and ports never jitter.
+
+### Hierarchy
+- **Display** (800, 32px, 1.2, -0.015em; 26px under 720px): the dashboard greeting and the server name on the server page. One per page.
+- **Numeral** (800, 40px, line-height 1, -0.02em): the single big number on a server card or the vitals card: players online, or startup percent. Followed inline by its unit sentence in 15px/600 Driftwood ("of 20 players").
+- **Title** (800, 21px): server card names, section headings such as Console.
+- **Subtitle** (800, 17px): the alert card title ("'Modded — Create' crashed 1 hour ago").
+- **Status** (700, 15px; 17px in the server header): the spoken status line, and button and nav labels.
+- **Body** (400, 15px, 1.5): running text, the crash cause on the alert card.
+- **Meta** (400, 14px, Driftwood): type, version and port subtitles, memory and CPU readouts.
+- **Label** (700, 13px): state pill text, locale switch.
+- **Mono** (500, 14px, 1.7): console lines and the command input only.
+
+### Named Rules
+**The One Number Rule.** A card carries at most one Numeral. Every other value (memory, CPU, TPS, port) is written into a sentence or a Meta line.
+
+**The Sentence Weight Rule.** The spoken status line is set in bold (700) ink; the stopped state drops it to 600 Driftwood so idle servers recede.
+
+## Layout
+
+Content sits in a centred column capped at 1320px with 48px side padding (20px under 720px). Vertical rhythm on the dashboard and server page is a single 20px gap between stacked blocks: greeting, alert cards, grid. The spacing scale is 4/8/12/16/20/24/32/40/48px.
+
+The server grid is `auto-fill` with a 260px minimum column, which yields four columns at desktop width and one column under 720px. Cards in a row stretch to equal height; a card's own button anchors to its bottom.
+
+Two breakpoints carry the responsive behaviour: under 900px the alert card and crashed header wrap (actions go full width, buttons split the row equally) and the vitals card stacks; under 720px the top bar's nav and create button hide, the bottom bar appears (72px plus safe area), and the server page's actions move to a fixed thumb rail above it. Pages reserve bottom padding equal to the bar so nothing hides behind it.
+
+## Elevation & Depth
+
+The system is flat. Cards are separated from the ground by tone (white on warm linen) and a single 1px ground line beneath them. Hover is a 1px ring, not a lift. The only translucency is the mobile thumb rail: Warm Linen at 94% with an 8px backdrop blur, so the actions stay legible over scrolling content.
+
+### Shadow Vocabulary
+- **Ground line** (`box-shadow: 0 1px 0 var(--line)`): every card, the pill nav, the section tabs, the locale switch.
+- **Hover ring** (`box-shadow: 0 1px 0 var(--line), 0 0 0 1px var(--line-strong)`): interactive cards on hover.
+- **Bar edge** (`box-shadow: 0 -1px 0 var(--line)`): the mobile bottom bar's top edge.
+
+### Named Rules
+**The Ground Line Rule.** No blur shadows, no offsets beyond 1px, no gradients. If a surface needs more separation, change its tone, not its elevation.
+
+## Shapes
+
+Three radii and nothing else: 22px for cards (soft, generous), 14px for controls (buttons, inputs, the console log well, icon tiles) and full pills for nav, tabs, locale switch, state pills and meters. The create button on the phone is a 52px circle. Borders are rare: only the console input carries a 1px Seam stroke; everything else separates by tone.
+
+## Components
+
+### Buttons
+Soft, chunky and decisive.
+- **Shape:** 14px radius, 44px minimum height, 20px horizontal padding, 700 15px label, optional 18px Lucide icon with an 8px gap.
+- **Primary:** Ember Orange with white text. One per decision; it sits rightmost in an action group.
+- **Secondary:** Oat with ink text; hover darkens the fill slightly.
+- **Hover / Active:** background shifts over 150ms on the shared ease-out curve; press scales to 0.97.
+- **Disabled:** loses colour entirely: Oat fill, muted text, not-allowed cursor. An orange button is never shown disabled.
+- **Loading:** a spinning Lucide loader precedes the label, the button disables and sets aria-busy.
+
+### State Pill
+- **Style:** full pill, tint background, state-colour text, 13px/700 label preceded by a 7px dot in the text colour.
+- **State:** online (green), starting/stopping (ochre, dot pulses at 1.2s), crashed (brick), stopped (ash).
+
+### Cards / Containers
+- **Corner Style:** 22px.
+- **Background:** Paper White on Warm Linen.
+- **Shadow Strategy:** Ground line at rest, Hover ring on hover (see Elevation & Depth).
+- **Border:** none.
+- **Internal Padding:** 24px (20px x 24px on the alert card; 24px x 32px on the server header and vitals card).
+- **Server card:** pill, name (Title), Meta subtitle, the one Numeral, memory or startup meter (8px pill track), the spoken status line, and for stopped servers a secondary Start button pinned to the bottom. The whole card is a stretched link; the focus ring follows the card's radius.
+
+### Inputs / Fields
+- **Style:** 44px tall, 14px radius, 1px Seam border, white fill, monospace text (the console prompt is the only input today).
+- **Focus:** border turns Ember Orange plus the 3px orange focus ring.
+- **Disabled:** Warm Linen fill, not-allowed cursor.
+
+### Navigation
+- **Pill nav (desktop):** a white pill track (5px inset, ground line) holding 700 15px labels in Driftwood; hover fills Warm Linen, the current page is an ink pill with white text. The server page's section tabs reuse the same treatment and scroll horizontally on narrow screens.
+- **Locale switch:** a smaller pill track with FR / EN, same ink-pill selection.
+- **Bottom bar (under 720px):** five columns on white with a bar edge; four Lucide icons (22px) over 11px/700 labels, current item in ink; the middle slot is the 52px orange create circle.
+- **Back link:** an arrow icon and the parent's name in 700 Driftwood, ink on hover.
+
+### Spoken Status Line (signature)
+Health is always a sentence generated from a domain Phrase key plus live parameters, translated through the locale ("Running smoothly (19.9 TPS)", "About a minute left", "Crashed. We already retried 2 of 3 times."). It appears on every server card, in the server header, and as the dashboard greeting's summary line. It is never replaced by a gauge, colour chip or bare number; the next action sits beside it.
+
+### Crash Alert
+The one loud component, used in two places with the same anatomy: a 48px (56px in the server header) 14px-radius icon tile in brick on brick tint carrying a Lucide triangle-alert, a heavy title naming the server and when it crashed, the cause in plain words in ink, the spoken status line in Driftwood, then a secondary "See what happened" and a primary "Restart". On the dashboard it sits full width above the grid, one per crashed server, and crashed servers leave the grid. On the server page it becomes the header itself.
+
+### Vitals Card
+Replaces KPI tiles on the server page: one white card in a three-column row of the players Numeral, the memory readout over its meter, and a CPU Meta line. It stacks to one column under 900px and only appears when the server is online.
+
+## Do's and Don'ts
+
+### Do:
+- **Do** state health as a sentence built from a Phrase key and live data, with the next action beside it.
+- **Do** reserve Ember Orange for pressable things, and keep one primary button per action group, placed rightmost.
+- **Do** separate surfaces by tone plus the 1px ground line; use the 1px line-strong ring for hover.
+- **Do** use Lucide icons at 18px in buttons, 22px in the bottom bar and 24-26px in the crash tile, always aria-hidden next to a text label.
+- **Do** keep to the three radii (22px card, 14px control, full pill).
+- **Do** give every touch target at least 44px and move a page's actions to the thumb rail under 720px.
+
+### Don't:
+- **Don't** use orange for selection, headings, icons, borders or decoration; selection is an ink pill.
+- **Don't** add blur shadows, lifts on hover, or gradients.
+- **Don't** build KPI tiles, gauges, sparklines or a dark sidebar; use the vitals card and sentences.
+- **Don't** put more than one Numeral on a card.
+- **Don't** use emoji or Unicode glyphs as icons.
+- **Don't** use state colours as card fills or borders; they stay inside pills, meters, the crash tile and text.

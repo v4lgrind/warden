@@ -7,7 +7,7 @@
 html {
   color-scheme: light;
   -webkit-text-size-adjust: 100%;
-  scrollbar-color: #cfc8bd transparent;
+  scrollbar-color: var(--line-strong) transparent;
 }
 
 body {

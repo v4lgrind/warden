@@ -3,10 +3,14 @@
   --ground: #f1eee9;
   --surface: #ffffff;
   --surface-sunk: #e9e4dc;
+  --surface-sunk-hover: #dfd8cd;
+  --meter-track: #eee9e2;
   --line: #e4dfd7;
   --line-strong: #d6cfc4;
   --ink: #22201c;
-  --ink-2: #6b665f;
+  --ink-2: #66615a;
+  --placeholder: #7a746c;
+  --disabled-ink: #a39d94;
 
   /* The only saturated colour: reserved for things you can press. */
   --action: #c8461f;
@@ -14,13 +18,13 @@
   --action-press: #9a3516;
   --action-ring: rgb(200 70 31 / 0.35);
 
-  --ok: #2e7d4f;
+  --ok: #276b43;
   --ok-tint: #e2f1e8;
   --warn: #946012;
   --warn-tint: #f7ecd9;
   --bad: #b23a2e;
   --bad-tint: #f6e1dd;
-  --idle: #6b665f;
+  --idle: #66615a;
   --idle-tint: #ece9e4;
 
   --font: 'Nunito Sans Variable', system-ui, sans-serif;

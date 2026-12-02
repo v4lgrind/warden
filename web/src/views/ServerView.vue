@@ -307,7 +307,7 @@ h1 {
 .meter {
   height: 8px;
   border-radius: var(--r-pill);
-  background: #eee9e2;
+  background: var(--meter-track);
   overflow: hidden;
 }
 .meter i {
@@ -368,10 +368,10 @@ h1 {
   transition: border-color var(--t-fast) var(--ease-out);
 }
 .prompt input::placeholder {
-  color: #8a847b;
+  color: var(--placeholder);
 }
 .prompt input:hover:not(:disabled) {
-  border-color: #cfc8bd;
+  border-color: var(--line-strong);
 }
 .prompt input:focus-visible {
   border-color: var(--action);

@@ -1,0 +1,537 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-02T11:17:23+00:00",
+  "title": "Design System: Warden",
+  "extensions": {
+    "colorMeta": {
+      "action": {
+        "role": "primary",
+        "displayName": "Ember Orange",
+        "canonical": "#c8461f",
+        "tonalRamp": [
+          "#1d0200",
+          "#4b0b00",
+          "#7c1f00",
+          "#af3710",
+          "#d56141",
+          "#f09177",
+          "#ffbda9",
+          "#ffe2d5"
+        ]
+      },
+      "action-hover": {
+        "role": "primary",
+        "displayName": "Banked Ember",
+        "canonical": "#b03d1a",
+        "tonalRamp": [
+          "#1d0200",
+          "#4b0b00",
+          "#7c1f00",
+          "#af3710",
+          "#d56141",
+          "#f09177",
+          "#ffbda9",
+          "#ffe2d5"
+        ]
+      },
+      "action-press": {
+        "role": "primary",
+        "displayName": "Charred Ember",
+        "canonical": "#9a3516",
+        "tonalRamp": [
+          "#1d0200",
+          "#4b0b00",
+          "#7c1f00",
+          "#af3710",
+          "#d56141",
+          "#f09177",
+          "#ffbda9",
+          "#ffe2d5"
+        ]
+      },
+      "action-ring": {
+        "role": "primary",
+        "displayName": "Ember Ring",
+        "canonical": "rgb(200 70 31 / 0.35)",
+        "tonalRamp": [
+          "#1d0200",
+          "#4b0b00",
+          "#7c1f00",
+          "#af3710",
+          "#d56141",
+          "#f09177",
+          "#ffbda9",
+          "#ffe2d5"
+        ]
+      },
+      "ok": {
+        "role": "secondary",
+        "displayName": "Fern Green",
+        "canonical": "#276b43",
+        "tonalRamp": [
+          "#010f05",
+          "#072f19",
+          "#185131",
+          "#2e774c",
+          "#589a70",
+          "#89bc99",
+          "#b6dcc2",
+          "#ddf6e4"
+        ]
+      },
+      "ok-tint": {
+        "role": "secondary",
+        "displayName": "Fern Tint",
+        "canonical": "#e2f1e8",
+        "tonalRamp": [
+          "#010f05",
+          "#072f19",
+          "#185131",
+          "#2e774c",
+          "#589a70",
+          "#89bc99",
+          "#b6dcc2",
+          "#ddf6e4"
+        ]
+      },
+      "warn": {
+        "role": "secondary",
+        "displayName": "Ochre",
+        "canonical": "#946012",
+        "tonalRamp": [
+          "#140800",
+          "#392000",
+          "#613c02",
+          "#8b5a13",
+          "#ae7f43",
+          "#cda679",
+          "#e9cbaa",
+          "#feebd6"
+        ]
+      },
+      "warn-tint": {
+        "role": "secondary",
+        "displayName": "Ochre Tint",
+        "canonical": "#f7ecd9",
+        "tonalRamp": [
+          "#140800",
+          "#392000",
+          "#613c02",
+          "#8b5a13",
+          "#ae7f43",
+          "#cda679",
+          "#e9cbaa",
+          "#feebd6"
+        ]
+      },
+      "bad": {
+        "role": "secondary",
+        "displayName": "Brick",
+        "canonical": "#b23a2e",
+        "tonalRamp": [
+          "#1c0201",
+          "#490e09",
+          "#79231b",
+          "#ab3b2f",
+          "#d06456",
+          "#ec9385",
+          "#ffbeb3",
+          "#ffe2db"
+        ]
+      },
+      "bad-tint": {
+        "role": "secondary",
+        "displayName": "Brick Tint",
+        "canonical": "#f6e1dd",
+        "tonalRamp": [
+          "#1c0201",
+          "#490e09",
+          "#79231b",
+          "#ab3b2f",
+          "#d06456",
+          "#ec9385",
+          "#ffbeb3",
+          "#ffe2db"
+        ]
+      },
+      "idle": {
+        "role": "secondary",
+        "displayName": "Ash",
+        "canonical": "#66615a",
+        "tonalRamp": [
+          "#0e0a06",
+          "#2a2620",
+          "#49443e",
+          "#6a655e",
+          "#8e8881",
+          "#b3ada5",
+          "#d6d0c8",
+          "#f3eee5"
+        ]
+      },
+      "idle-tint": {
+        "role": "secondary",
+        "displayName": "Ash Tint",
+        "canonical": "#ece9e4",
+        "tonalRamp": [
+          "#0d0b08",
+          "#282622",
+          "#474541",
+          "#686661",
+          "#8b8984",
+          "#b0ada9",
+          "#d3d0cc",
+          "#f1eee9"
+        ]
+      },
+      "ground": {
+        "role": "neutral",
+        "displayName": "Warm Linen",
+        "canonical": "#f1eee9",
+        "tonalRamp": [
+          "#0d0b08",
+          "#282622",
+          "#474541",
+          "#686661",
+          "#8b8984",
+          "#b0ada9",
+          "#d3d0cc",
+          "#f1eee9"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Paper White",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#aeaeae",
+          "#d1d1d1",
+          "#eeeeee"
+        ]
+      },
+      "surface-sunk": {
+        "role": "neutral",
+        "displayName": "Oat",
+        "canonical": "#e9e4dc",
+        "tonalRamp": [
+          "#0e0b06",
+          "#2a2620",
+          "#48443e",
+          "#6a655e",
+          "#8d8881",
+          "#b2ada6",
+          "#d5d0c8",
+          "#f3eee6"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Seam",
+        "canonical": "#e4dfd7",
+        "tonalRamp": [
+          "#0e0b06",
+          "#2a2620",
+          "#48443e",
+          "#6a655e",
+          "#8d8881",
+          "#b2ada6",
+          "#d5d0c8",
+          "#f3eee6"
+        ]
+      },
+      "line-strong": {
+        "role": "neutral",
+        "displayName": "Strong Seam",
+        "canonical": "#d6cfc4",
+        "tonalRamp": [
+          "#0f0a04",
+          "#2b261d",
+          "#4a443b",
+          "#6b655b",
+          "#8f887e",
+          "#b4ada2",
+          "#d7d0c5",
+          "#f5ede2"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Charcoal Ink",
+        "canonical": "#22201c",
+        "tonalRamp": [
+          "#0d0b08",
+          "#282622",
+          "#474540",
+          "#686661",
+          "#8b8984",
+          "#b0aea8",
+          "#d3d1cb",
+          "#f1eee9"
+        ]
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Driftwood",
+        "canonical": "#66615a",
+        "tonalRamp": [
+          "#0e0a06",
+          "#2a2620",
+          "#49443e",
+          "#6a655e",
+          "#8e8881",
+          "#b3ada5",
+          "#d6d0c8",
+          "#f3eee5"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Dashboard greeting and server name; one per page; 26px under 720px."
+      },
+      "numeral": {
+        "displayName": "Numeral",
+        "purpose": "The single big number on a server or vitals card (players or startup percent)."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Server card names and section headings."
+      },
+      "subtitle": {
+        "displayName": "Subtitle",
+        "purpose": "Crash alert title."
+      },
+      "status": {
+        "displayName": "Status",
+        "purpose": "The spoken status line, button and nav labels (17px in the server header)."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Running text and the crash cause."
+      },
+      "meta": {
+        "displayName": "Meta",
+        "purpose": "Type, version, port, memory and CPU readouts in Driftwood."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "State pill text and locale switch."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Console lines and command input only."
+      }
+    },
+    "shadows": [
+      {
+        "name": "ground-line",
+        "value": "0 1px 0 var(--line)",
+        "purpose": "Every card, pill nav, section tabs and locale switch."
+      },
+      {
+        "name": "hover-ring",
+        "value": "0 1px 0 var(--line), 0 0 0 1px var(--line-strong)",
+        "purpose": "Interactive cards on hover; replaces any lift."
+      },
+      {
+        "name": "bar-edge",
+        "value": "0 -1px 0 var(--line)",
+        "purpose": "Top edge of the mobile bottom bar."
+      },
+      {
+        "name": "focus-ring",
+        "value": "outline: 3px solid var(--action-ring); outline-offset: 2px",
+        "purpose": "Global :focus-visible treatment (outline, not shadow)."
+      },
+      {
+        "name": "thumb-rail",
+        "value": "background: rgb(241 238 233 / 0.94); backdrop-filter: blur(8px)",
+        "purpose": "Fixed server-actions rail above the bottom bar under 720px."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "All state transitions."
+      },
+      {
+        "name": "t-fast",
+        "value": "150ms",
+        "purpose": "Button, nav and input colour changes; press scale."
+      },
+      {
+        "name": "t-med",
+        "value": "200ms",
+        "purpose": "Card hover ring."
+      },
+      {
+        "name": "meter-fill",
+        "value": "width 400ms var(--ease-out)",
+        "purpose": "Memory and startup meter fill changes."
+      },
+      {
+        "name": "press-scale",
+        "value": "scale(0.97); bottom-bar create scale(0.94)",
+        "purpose": "Active state of buttons."
+      },
+      {
+        "name": "pulse",
+        "value": "opacity 0.35 at 50%, 1.2s infinite",
+        "purpose": "Dot in starting/stopping pills."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "transition/animation duration 0ms",
+        "purpose": "Global under prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone",
+        "value": "max-width: 719px"
+      },
+      {
+        "name": "narrow",
+        "value": "max-width: 899px"
+      },
+      {
+        "name": "content-max",
+        "value": "1320px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one pressable orange action in a group, placed rightmost.",
+      "html": "<button class=\"ds-btn ds-btn-primary\">Restart</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 20px;border:0;border-radius:14px;font:700 0.9375rem/1 'Nunito Sans Variable',system-ui,sans-serif;cursor:pointer;transition:background-color 150ms cubic-bezier(0.16,1,0.3,1),transform 150ms cubic-bezier(0.16,1,0.3,1);}.ds-btn:active:not(:disabled){transform:scale(0.97);}.ds-btn:focus-visible{outline:3px solid rgb(200 70 31 / 0.35);outline-offset:2px;}.ds-btn-primary{background:#c8461f;color:#fff;}.ds-btn-primary:hover{background:#b03d1a;}.ds-btn-primary:active{background:#9a3516;}.ds-btn-primary:disabled{background:#e9e4dc;color:#a39d94;cursor:not-allowed;}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Every non-primary action: oat fill, ink text.",
+      "html": "<button class=\"ds-btn ds-btn-secondary\">See what happened</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 20px;border:0;border-radius:14px;font:700 0.9375rem/1 'Nunito Sans Variable',system-ui,sans-serif;cursor:pointer;transition:background-color 150ms cubic-bezier(0.16,1,0.3,1),transform 150ms cubic-bezier(0.16,1,0.3,1);}.ds-btn:active:not(:disabled){transform:scale(0.97);}.ds-btn:focus-visible{outline:3px solid rgb(200 70 31 / 0.35);outline-offset:2px;}.ds-btn-secondary{background:#e9e4dc;color:#22201c;}.ds-btn-secondary:hover{background:#dfd8cd;}"
+    },
+    {
+      "name": "State Pill",
+      "kind": "chip",
+      "refersTo": "state-pill-online",
+      "description": "Server state as a tinted pill with a dot; the only place state colour fills an area.",
+      "html": "<span class=\"ds-pill ds-pill-online\"><span class=\"ds-dot\"></span>Online</span> <span class=\"ds-pill ds-pill-warn\"><span class=\"ds-dot\"></span>Starting</span> <span class=\"ds-pill ds-pill-bad\"><span class=\"ds-dot\"></span>Crashed</span> <span class=\"ds-pill ds-pill-idle\"><span class=\"ds-dot\"></span>Stopped</span>",
+      "css": ".ds-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 11px 4px 9px;border-radius:999px;font:700 0.8125rem/1.5 'Nunito Sans Variable',system-ui,sans-serif;}.ds-dot{width:7px;height:7px;border-radius:50%;background:currentColor;}.ds-pill-online{background:#e2f1e8;color:#276b43;}.ds-pill-warn{background:#f7ecd9;color:#946012;}.ds-pill-warn .ds-dot{animation:ds-pulse 1.2s cubic-bezier(0.16,1,0.3,1) infinite;}.ds-pill-bad{background:#f6e1dd;color:#b23a2e;}.ds-pill-idle{background:#ece9e4;color:#66615a;}@keyframes ds-pulse{50%{opacity:.35}}@media (prefers-reduced-motion:reduce){.ds-pill-warn .ds-dot{animation:none}}"
+    },
+    {
+      "name": "Server Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "State pill, name, one Numeral, memory meter and the spoken status line.",
+      "html": "<article class=\"ds-card\" tabindex=\"0\"><span class=\"ds-pill\"><span class=\"ds-dot\"></span>Online</span><div><h3 class=\"ds-name\">Survie</h3><p class=\"ds-sub\">Paper 1.21.10 · port 25565</p></div><p class=\"ds-players\"><span class=\"ds-big\">6</span><span>of 20 players</span></p><p class=\"ds-sub\">Memory: 2.6 of 4 GB</p><div class=\"ds-meter\"><i style=\"width:65%\"></i></div><p class=\"ds-health\">Running smoothly (19.9 TPS)</p></article>",
+      "css": ".ds-card{display:flex;flex-direction:column;gap:12px;max-width:290px;padding:24px;border-radius:22px;background:#fff;color:#22201c;box-shadow:0 1px 0 #e4dfd7;font-family:'Nunito Sans Variable',system-ui,sans-serif;font-variant-numeric:tabular-nums;transition:box-shadow 200ms cubic-bezier(0.16,1,0.3,1);}.ds-card:hover{box-shadow:0 1px 0 #e4dfd7,0 0 0 1px #d6cfc4;}.ds-card:focus-visible{outline:3px solid rgb(200 70 31 / 0.35);outline-offset:2px;}.ds-card .ds-pill{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;padding:4px 11px 4px 9px;border-radius:999px;background:#e2f1e8;color:#276b43;font-size:.8125rem;font-weight:700;}.ds-card .ds-dot{width:7px;height:7px;border-radius:50%;background:currentColor;}.ds-name{margin:0;font-size:1.3125rem;font-weight:800;line-height:1.2;}.ds-sub{margin:0;color:#66615a;font-size:.875rem;}.ds-players{display:flex;align-items:baseline;gap:8px;margin:0;color:#66615a;font-weight:600;}.ds-big{color:#22201c;font-size:2.5rem;font-weight:800;line-height:1;letter-spacing:-.02em;}.ds-meter{height:8px;margin-top:-8px;border-radius:999px;background:#eee9e2;overflow:hidden;}.ds-meter i{display:block;height:100%;border-radius:inherit;background:#22201c;}.ds-health{margin:0;font-weight:700;}"
+    },
+    {
+      "name": "Crash Alert",
+      "kind": "custom",
+      "refersTo": "alert-card",
+      "description": "The one loud component: brick icon tile, cause in words, See what happened plus orange Restart.",
+      "html": "<section class=\"ds-alert\" role=\"alert\"><div class=\"ds-alert-icon\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\"/><path d=\"M12 9v4\"/><path d=\"M12 17h.01\"/></svg></div><div class=\"ds-alert-text\"><h3>“Modded — Create” crashed 1 hour ago</h3><p class=\"ds-cause\">The mod create-6.0.4.jar crashed the server.</p><p>Crashed. We already retried 2 of 3 times.</p></div><div class=\"ds-alert-actions\"><button class=\"ds-b ds-b2\">See what happened</button><button class=\"ds-b ds-b1\">Restart</button></div></section>",
+      "css": ".ds-alert{display:flex;flex-wrap:wrap;align-items:center;gap:20px;padding:20px 24px;border-radius:22px;background:#fff;color:#22201c;box-shadow:0 1px 0 #e4dfd7;font-family:'Nunito Sans Variable',system-ui,sans-serif;}.ds-alert-icon{display:grid;flex:none;place-items:center;width:48px;height:48px;border-radius:14px;background:#f6e1dd;color:#b23a2e;}.ds-alert-text{flex:1;min-width:200px;}.ds-alert h3{margin:0;font-size:1.0625rem;font-weight:800;line-height:1.2;}.ds-alert p{margin:2px 0 0;color:#66615a;}.ds-alert .ds-cause{color:#22201c;}.ds-alert-actions{display:flex;gap:12px;}.ds-b{min-height:44px;padding:0 20px;border:0;border-radius:14px;font:700 .9375rem/1 inherit;font-family:inherit;cursor:pointer;transition:background-color 150ms cubic-bezier(0.16,1,0.3,1);}.ds-b:focus-visible{outline:3px solid rgb(200 70 31 / 0.35);outline-offset:2px;}.ds-b1{background:#c8461f;color:#fff;}.ds-b1:hover{background:#b03d1a;}.ds-b2{background:#e9e4dc;color:#22201c;}.ds-b2:hover{background:#dfd8cd;}"
+    },
+    {
+      "name": "Pill Nav",
+      "kind": "nav",
+      "refersTo": "pill-nav",
+      "description": "Desktop navigation and server section tabs; the current item is an ink pill.",
+      "html": "<nav class=\"ds-pillnav\"><a href=\"#\" aria-current=\"page\">Servers</a><a href=\"#\">Backups</a><a href=\"#\">Activity</a><a href=\"#\">Settings</a></nav>",
+      "css": ".ds-pillnav{display:inline-flex;gap:4px;padding:5px;border-radius:999px;background:#fff;box-shadow:0 1px 0 #e4dfd7;font-family:'Nunito Sans Variable',system-ui,sans-serif;}.ds-pillnav a{padding:8px 16px;border-radius:999px;color:#66615a;font-weight:700;font-size:.9375rem;text-decoration:none;white-space:nowrap;transition:background-color 150ms cubic-bezier(0.16,1,0.3,1),color 150ms cubic-bezier(0.16,1,0.3,1);}.ds-pillnav a:hover{color:#22201c;background:#f1eee9;}.ds-pillnav a[aria-current='page']{background:#22201c;color:#fff;}.ds-pillnav a:focus-visible{outline:3px solid rgb(200 70 31 / 0.35);outline-offset:2px;}"
+    },
+    {
+      "name": "Console Input",
+      "kind": "input",
+      "refersTo": "input-console",
+      "description": "The command prompt: monospace, 1px seam border, orange focus.",
+      "html": "<input class=\"ds-input\" placeholder=\"Type a command, e.g. list\" />",
+      "css": ".ds-input{min-height:44px;width:280px;padding:0 16px;border:1px solid #e4dfd7;border-radius:14px;background:#fff;color:#22201c;font:500 .9375rem ui-monospace,'SFMono-Regular',Menlo,monospace;transition:border-color 150ms cubic-bezier(0.16,1,0.3,1);}.ds-input:hover{border-color:#d6cfc4;}.ds-input:focus-visible{border-color:#c8461f;outline:3px solid rgb(200 70 31 / 0.35);outline-offset:0;}.ds-input:disabled{background:#f1eee9;cursor:not-allowed;}"
+    },
+    {
+      "name": "Bottom Bar Create",
+      "kind": "button",
+      "refersTo": "bottom-bar-create",
+      "description": "The 52px orange circle in the middle of the phone bottom bar.",
+      "html": "<a class=\"ds-fab\" href=\"#\" aria-label=\"Create a server\"><svg width=\"26\" height=\"26\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"/><path d=\"M12 5v14\"/></svg></a>",
+      "css": ".ds-fab{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:#c8461f;color:#fff;transition:transform 150ms cubic-bezier(0.16,1,0.3,1);}.ds-fab:hover{background:#b03d1a;}.ds-fab:active{transform:scale(.94);}.ds-fab:focus-visible{outline:3px solid rgb(200 70 31 / 0.35);outline-offset:2px;}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Panel That Talks",
+    "overview": "Warden is a server panel that speaks like a person. It turns away from the category default of a dark sidebar, KPI tiles and gauges, and instead puts warm white cards on a warm grey ground, a rounded humanist sans, and sentences. The first thing on every surface is a plain-language statement of health (\"9 players online. One server needs you.\"), and the action that answers it sits right beside it.\n\nThe world is calm by construction. Neutrals are warm and low-chroma; the state colours (green, amber, brick) appear only inside pills, meters, the crash icon tile and short sentences; and one saturated orange is reserved for things you can press. Depth is almost absent: a 1px ground line under each card, nothing more. Density is generous (24px card padding, 20px gaps) because the admin needs to read state in two seconds, not scan a wall of numbers.\n\nPhone use is first-class: the same cards collapse to one column, navigation moves to a thumb-reachable bottom bar with an orange create button in the middle, and a server's actions pin to a rail just above it.",
+    "keyCharacteristics": [
+      "Warm grey ground, white 22px-radius cards, near-black warm ink.",
+      "One saturated colour (action orange), only on pressable things.",
+      "Health as a generated sentence, never as a gauge.",
+      "One large numeral per card (players or startup percent); everything else is text.",
+      "Flat: a 1px ground line is the only shadow.",
+      "Pill geometry for nav, tabs, locale switch and state.",
+      "Lucide line icons, never emoji or glyph characters."
+    ],
+    "rules": [
+      {
+        "name": "The Press-Only Orange Rule",
+        "body": "Ember Orange appears only on something you can press, or on interaction affordances (focus ring, caret, selection). Never on a heading, an icon, a border, a chart or a decorative accent. If the orange element does nothing on click, it is wrong.",
+        "section": "colors"
+      },
+      {
+        "name": "The Quiet State Rule",
+        "body": "State colours live only in state pills, meter fills, the crash icon tile, console error lines and the sentences they colour. They are never used as card backgrounds, borders or large fills.",
+        "section": "colors"
+      },
+      {
+        "name": "The Ink-Is-Active Rule",
+        "body": "The selected item in any pill group (nav, section tabs, locale) is a Charcoal Ink pill with white text, never orange. Selection is not an action.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Number Rule",
+        "body": "A card carries at most one Numeral. Every other value (memory, CPU, TPS, port) is written into a sentence or a Meta line.",
+        "section": "typography"
+      },
+      {
+        "name": "The Sentence Weight Rule",
+        "body": "The spoken status line is set in bold (700) ink; the stopped state drops it to 600 Driftwood so idle servers recede.",
+        "section": "typography"
+      },
+      {
+        "name": "The Ground Line Rule",
+        "body": "No blur shadows, no offsets beyond 1px, no gradients. If a surface needs more separation, change its tone, not its elevation.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** state health as a sentence built from a Phrase key and live data, with the next action beside it.",
+      "**Do** reserve Ember Orange for pressable things, and keep one primary button per action group, placed rightmost.",
+      "**Do** separate surfaces by tone plus the 1px ground line; use the 1px line-strong ring for hover.",
+      "**Do** use Lucide icons at 18px in buttons, 22px in the bottom bar and 24-26px in the crash tile, always aria-hidden next to a text label.",
+      "**Do** keep to the three radii (22px card, 14px control, full pill).",
+      "**Do** give every touch target at least 44px and move a page's actions to the thumb rail under 720px."
+    ],
+    "donts": [
+      "**Don't** use orange for selection, headings, icons, borders or decoration; selection is an ink pill.",
+      "**Don't** add blur shadows, lifts on hover, or gradients.",
+      "**Don't** build KPI tiles, gauges, sparklines or a dark sidebar; use the vitals card and sentences.",
+      "**Don't** put more than one Numeral on a card.",
+      "**Don't** use emoji or Unicode glyphs as icons.",
+      "**Don't** use state colours as card fills or borders; they stay inside pills, meters, the crash tile and text."
+    ]
+  }
+}

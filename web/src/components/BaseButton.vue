@@ -62,14 +62,14 @@ withDefaults(
 .btn-primary:disabled,
 .btn-secondary:disabled {
   background: var(--surface-sunk);
-  color: #a39d94;
+  color: var(--disabled-ink);
 }
 .btn-secondary {
   background: var(--surface-sunk);
   color: var(--ink);
 }
 .btn-secondary:hover:not(:disabled) {
-  background: #dfd8cd;
+  background: var(--surface-sunk-hover);
 }
 .spin {
   animation: spin 0.8s linear infinite;
