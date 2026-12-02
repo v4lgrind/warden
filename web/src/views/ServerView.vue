@@ -245,7 +245,7 @@ h1 {
 }
 .tabs a[aria-current='page'] {
   background: var(--ink);
-  color: #fff;
+  color: var(--on-ink);
 }
 .embedded {
   margin: 0;
@@ -408,7 +408,7 @@ h1 {
     inset: auto 0 calc(var(--bottom-bar-h) + env(safe-area-inset-bottom));
     z-index: 9;
     padding: var(--s-3) var(--s-5);
-    background: rgb(241 238 233 / 0.94);
+    background: var(--ground-translucent);
     backdrop-filter: blur(8px);
   }
   .actions > * {

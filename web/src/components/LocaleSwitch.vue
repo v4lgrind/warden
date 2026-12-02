@@ -46,6 +46,6 @@ button:hover {
 }
 button[aria-pressed='true'] {
   background: var(--ink);
-  color: #fff;
+  color: var(--on-ink);
 }
 </style>

@@ -102,5 +102,11 @@
   "vitals": {
     "cpu": "CPU: {v}%",
     "title": "Live status"
+  },
+  "theme": {
+    "label": "Theme",
+    "auto": "Automatic theme",
+    "light": "Light theme",
+    "dark": "Dark theme"
   }
 }

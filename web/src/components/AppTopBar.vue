@@ -2,6 +2,7 @@
 import { Plus } from 'lucide-vue-next'
 import BaseButton from './BaseButton.vue'
 import LocaleSwitch from './LocaleSwitch.vue'
+import ThemeSwitch from './ThemeSwitch.vue'
 import PillNav from './PillNav.vue'
 </script>
 
@@ -10,6 +11,7 @@ import PillNav from './PillNav.vue'
     <RouterLink to="/" class="brand">{{ $t('app.name') }}</RouterLink>
     <PillNav class="desk" />
     <div class="spacer" />
+    <ThemeSwitch />
     <LocaleSwitch />
     <BaseButton variant="primary" class="desk" @click="$router.push('/servers/new')">
       <Plus :size="18" aria-hidden="true" />
@@ -38,6 +40,7 @@ import PillNav from './PillNav.vue'
 }
 @media (max-width: 719px) {
   .topbar {
+    gap: var(--s-3);
     padding: var(--s-4) var(--s-5);
   }
   .desk {

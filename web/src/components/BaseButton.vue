@@ -50,7 +50,7 @@ withDefaults(
 }
 .btn-primary {
   background: var(--action);
-  color: #fff;
+  color: var(--on-action);
 }
 .btn-primary:hover:not(:disabled) {
   background: var(--action-hover);

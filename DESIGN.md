@@ -15,6 +15,8 @@ colors:
   line-strong: "#d6cfc4"
   ink: "#22201c"
   ink-2: "#66615a"
+  on-ink: "#ffffff"
+  on-action: "#ffffff"
   placeholder: "#7a746c"
   disabled-ink: "#a39d94"
   ok: "#276b43"
@@ -220,7 +222,18 @@ A warm, near-neutral palette with one loud orange and three quiet state voices.
 
 **The Quiet State Rule.** State colours live only in state pills, meter fills, the crash icon tile, console error lines and the sentences they colour. They are never used as card backgrounds, borders or large fills.
 
-**The Ink-Is-Active Rule.** The selected item in any pill group (nav, section tabs, locale) is a Charcoal Ink pill with white text, never orange. Selection is not an action.
+**The Ink-Is-Active Rule.** The selected item in any pill group (nav, section tabs, locale, theme) is an ink pill with `on-ink` text, never orange. Selection is not an action.
+
+### Dark theme
+The same warm world at night. Components never pick colours per theme. They read tokens. `:root[data-theme='dark']` in `web/src/styles/tokens.css` overrides the values, and anything not overridden is inherited.
+
+- **Choice:** Auto (the default, follows `prefers-color-scheme` live), Light or Dark, set from the theme switch in the top bar. The choice is stored in `localStorage['warden.theme']`.
+- **First paint:** an inline script in `index.html` applies the stored or system theme before the app loads, so the page never flashes light.
+- **Grounds:** Umber Night ground `#1a1816`, surface `#24211e`, surface-sunk `#2f2b27`, line `#34302b`. Cards separate from the ground by tone. The 1px ground line stays, quieter.
+- **Ink inverts:** ink `#f1eee9`, ink-2 `#b3aca2`. Active pills become a light ink pill with dark `on-ink` text (`#1a1816`).
+- **Orange unchanged:** Ember Orange keeps `#c8461f` with white text. Hover brightens to `#d9532a` instead of darkening, and the focus ring is a lighter orange at 50%.
+- **State voices brighten** on deep tints: ok `#7fd1a0` / `#1e3528`, warn `#e8b562` / `#3a2d16`, bad `#f2917f` / `#44231d`, idle `#b3aca2` / `#312d29`.
+- **Contrast:** every text/background pair is AA (4.5:1), enforced for both themes by `web/src/styles/tokens.spec.ts`.
 
 ## Typography
 

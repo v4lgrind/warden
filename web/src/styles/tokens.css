@@ -17,6 +17,10 @@
   --action-hover: #b03d1a;
   --action-press: #9a3516;
   --action-ring: rgb(200 70 31 / 0.35);
+  --on-action: #ffffff;
+  --on-ink: #ffffff;
+  --selection: rgb(200 70 31 / 0.18);
+  --ground-translucent: rgb(241 238 233 / 0.94);
 
   --ok: #276b43;
   --ok-tint: #e2f1e8;
@@ -60,4 +64,37 @@
 
   --content-max: 1320px;
   --bottom-bar-h: 72px;
+}
+
+/* Dark theme: the same warm world at night — umber grounds, the same press-only orange. */
+:root[data-theme='dark'] {
+  --ground: #1a1816;
+  --surface: #24211e;
+  --surface-sunk: #2f2b27;
+  --surface-sunk-hover: #3a3530;
+  --meter-track: #36312c;
+  --line: #34302b;
+  --line-strong: #4a443d;
+  --ink: #f1eee9;
+  --ink-2: #b3aca2;
+  --placeholder: #958e84;
+  --disabled-ink: #6f685f;
+
+  --action: #c8461f;
+  --action-hover: #d9532a;
+  --action-press: #b03d1a;
+  --action-ring: rgb(232 106 64 / 0.5);
+  --on-action: #ffffff;
+  --on-ink: #1a1816;
+  --selection: rgb(232 106 64 / 0.3);
+  --ground-translucent: rgb(26 24 22 / 0.92);
+
+  --ok: #7fd1a0;
+  --ok-tint: #1e3528;
+  --warn: #e8b562;
+  --warn-tint: #3a2d16;
+  --bad: #f2917f;
+  --bad-tint: #44231d;
+  --idle: #b3aca2;
+  --idle-tint: #312d29;
 }

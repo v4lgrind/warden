@@ -6,8 +6,13 @@
 
 html {
   color-scheme: light;
+  background: var(--ground);
   -webkit-text-size-adjust: 100%;
   scrollbar-color: var(--line-strong) transparent;
+}
+
+html[data-theme='dark'] {
+  color-scheme: dark;
 }
 
 body {
@@ -42,7 +47,7 @@ a {
 }
 
 ::selection {
-  background: rgb(200 70 31 / 0.18);
+  background: var(--selection);
 }
 
 :focus-visible {

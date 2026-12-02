@@ -82,7 +82,7 @@ a[aria-current='page'] {
   height: 52px;
   border-radius: 50%;
   background: var(--action);
-  color: #fff;
+  color: var(--on-action);
   transition: transform var(--t-fast) var(--ease-out);
 }
 .create:active .fab {

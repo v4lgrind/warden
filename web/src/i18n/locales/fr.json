@@ -102,5 +102,11 @@
   "vitals": {
     "cpu": "Processeur : {v} %",
     "title": "État en direct"
+  },
+  "theme": {
+    "label": "Thème",
+    "auto": "Thème automatique",
+    "light": "Thème clair",
+    "dark": "Thème sombre"
   }
 }

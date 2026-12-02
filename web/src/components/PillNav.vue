@@ -47,6 +47,6 @@ a:hover {
 }
 a[aria-current='page'] {
   background: var(--ink);
-  color: #fff;
+  color: var(--on-ink);
 }
 </style>

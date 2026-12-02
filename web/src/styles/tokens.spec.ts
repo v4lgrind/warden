@@ -5,10 +5,23 @@ import { fileURLToPath } from 'node:url'
 
 const css = readFileSync(fileURLToPath(new URL('./tokens.css', import.meta.url)), 'utf8')
 
-function token(name: string): string {
-  const m = css.match(new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})`))
+const darkStart = css.indexOf(":root[data-theme='dark']")
+const lightCss = darkStart === -1 ? css : css.slice(0, darkStart)
+const darkCss = darkStart === -1 ? '' : css.slice(darkStart)
+
+function token(name: string, block = lightCss): string {
+  const m = block.match(new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})`))
   if (!m?.[1]) throw new Error(`token --${name} not found`)
   return m[1]
+}
+
+// Dark tokens override light ones; anything not overridden is inherited.
+function darkToken(name: string): string {
+  try {
+    return token(name, darkCss)
+  } catch {
+    return token(name)
+  }
 }
 
 function luminance(hex: string): number {
@@ -41,5 +54,28 @@ describe('design tokens contrast', () => {
 
   it('white text on --action ≥ 4.5:1', () => {
     expect(contrast('#ffffff', token('action'))).toBeGreaterThanOrEqual(4.5)
+  })
+})
+
+describe('dark theme tokens contrast', () => {
+  it('a dark block exists', () => {
+    expect(darkStart).toBeGreaterThan(-1)
+  })
+
+  it.each([
+    ['ink', 'ground'],
+    ['ink', 'surface'],
+    ['ok', 'ok-tint'],
+    ['warn', 'warn-tint'],
+    ['bad', 'bad-tint'],
+    ['idle', 'idle-tint'],
+    ['ink-2', 'surface'],
+    ['ink-2', 'ground'],
+    ['ink-2', 'surface-sunk'],
+    ['placeholder', 'surface'],
+    ['on-ink', 'ink'],
+    ['on-action', 'action'],
+  ])('--%s on --%s ≥ 4.5:1', (fg, bg) => {
+    expect(contrast(darkToken(fg), darkToken(bg))).toBeGreaterThanOrEqual(4.5)
   })
 })
