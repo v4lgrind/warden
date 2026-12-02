@@ -75,5 +75,29 @@
   "not_found": {
     "title": "Page introuvable",
     "body": "Cette adresse ne mène nulle part. Le serveur a peut-être été supprimé ou renommé."
+  },
+  "section": {
+    "label": "Sections du serveur",
+    "overview": "Vue d'ensemble",
+    "config": "Configuration",
+    "mods": "Mods",
+    "backups": "Sauvegardes",
+    "logs": "Logs",
+    "tasks": "Tâches",
+    "players": "Joueurs"
+  },
+  "stat": {
+    "players": "Joueurs",
+    "memory": "Mémoire",
+    "cpu": "CPU",
+    "tps": "TPS",
+    "memory_value": "{used} / {limit} Go",
+    "cpu_value": "{v} %"
+  },
+  "console": {
+    "title": "Console",
+    "input_label": "Commande à envoyer au serveur",
+    "placeholder": "Tape une commande, ex. say Bonjour",
+    "send": "Envoyer"
   }
 }

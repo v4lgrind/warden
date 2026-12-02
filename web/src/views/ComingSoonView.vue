@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import { Hourglass } from 'lucide-vue-next'
 
-defineProps<{ titleKey: string; milestone: string }>()
+withDefaults(defineProps<{ titleKey: string; milestone: string; embedded?: boolean }>(), { embedded: false })
 </script>
 
 <template>
-  <main class="soon">
+  <component :is="embedded ? 'section' : 'main'" class="soon">
     <div class="icon" aria-hidden="true"><Hourglass :size="24" /></div>
-    <h1>{{ $t(titleKey) }}</h1>
+    <component :is="embedded ? 'h2' : 'h1'" class="title">{{ $t(titleKey) }}</component>
     <p>{{ $t('coming_soon.body', { milestone }) }}</p>
     <RouterLink to="/" class="back">{{ $t('coming_soon.back') }}</RouterLink>
-  </main>
+  </component>
 </template>
 
 <style scoped>
@@ -34,7 +34,7 @@ defineProps<{ titleKey: string; milestone: string }>()
   border-radius: var(--r-control);
   background: var(--surface-sunk);
 }
-h1 {
+.title {
   font-size: var(--fs-2xl);
   font-weight: 800;
 }

@@ -75,5 +75,29 @@
   "not_found": {
     "title": "Page not found",
     "body": "This address leads nowhere. The server may have been deleted or renamed."
+  },
+  "section": {
+    "label": "Server sections",
+    "overview": "Overview",
+    "config": "Configuration",
+    "mods": "Mods",
+    "backups": "Backups",
+    "logs": "Logs",
+    "tasks": "Tasks",
+    "players": "Players"
+  },
+  "stat": {
+    "players": "Players",
+    "memory": "Memory",
+    "cpu": "CPU",
+    "tps": "TPS",
+    "memory_value": "{used} / {limit} GB",
+    "cpu_value": "{v}%"
+  },
+  "console": {
+    "title": "Console",
+    "input_label": "Command to send to the server",
+    "placeholder": "Type a command, e.g. say Hello",
+    "send": "Send"
   }
 }
