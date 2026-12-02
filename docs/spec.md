@@ -1,0 +1,251 @@
+# Warden — Spécification v1
+
+> Panel web auto-hébergé pour déployer, configurer et exploiter des serveurs Minecraft Java sur une machine, via Docker.
+> Statut : validée le 2026-12-02 (session de cadrage). Les modpacks sont prévus en v2.
+
+## 1. Objectifs et périmètre
+
+**Objectif :** un outil perso, sur mesure et d'apprentissage, qui rend la gestion d'un serveur Minecraft la plus simple possible, y compris depuis un téléphone. Aucun fichier ne doit être édité à la main dans l'usage normal.
+
+**Dans le périmètre (v1)**
+- Un seul administrateur, une seule machine, plusieurs serveurs Minecraft en parallèle
+- Minecraft **Java Edition**, types Vanilla, Paper, Fabric et NeoForge
+- Configuration complète via formulaires, gestion des mods et plugins via Modrinth et CurseForge
+- Console, monitoring temps réel, logs, sauvegardes, tâches planifiées, notifications Discord
+- Interface FR + EN, responsive
+
+**Hors périmètre (v1)**
+- Bedrock Edition
+- Multi-machines (agents distants), multi-utilisateurs et droits, facturation
+- Historique de métriques (graphiques 24 h / 7 j)
+- Forge (ancien loader) et proxy Velocity / routage par nom de domaine (mc-router)
+- Modpacks : prévus en **v2**
+
+## 2. Architecture
+
+```
+            Navigateur (PC / téléphone)
+                      │ HTTPS
+          ┌───────────▼───────────┐
+          │ Reverse proxy         │  Caddy (profil compose « proxy », optionnel)
+          └───────────┬───────────┘
+                      │ HTTP
+          ┌───────────▼───────────┐
+          │ warden (conteneur)    │  binaire Go + SPA Vue embarquée (go:embed)
+          │  - API REST + WS      │
+          │  - SQLite (WAL)       │
+          └──┬─────────────┬──────┘
+             │ docker.sock │ réseau Docker « warden » (RCON)
+   ┌─────────▼──┐   ┌──────▼─────┐
+   │ mc-srv-1   │   │ mc-srv-2   │   itzg/minecraft-server
+   │ :25565     │   │ :25566     │   (ports joueurs exposés sur l'hôte)
+   └────────────┘   └────────────┘
+```
+
+### 2.1 Choix techniques
+
+| Sujet | Choix | Raison |
+|---|---|---|
+| Backend | **Go** (dernière version stable), `net/http` (routeur standard) | SDK Docker officiel, ~15 Mo de RAM, binaire unique |
+| Docker | `github.com/docker/docker/client` | SDK officiel |
+| Base | **SQLite en mode WAL**, driver pur Go `modernc.org/sqlite` | Plus rapide et plus léger que Postgres pour un seul admin. Sans cgo, donc binaire statique |
+| Accès base / migrations | `sqlc` + `goose` | SQL typé, migrations versionnées |
+| WebSocket | `github.com/coder/websocket` | Console et monitoring en direct |
+| OIDC | `github.com/coreos/go-oidc` + `golang.org/x/oauth2` | Standard, compatible Pocket ID |
+| Planification | `github.com/robfig/cron/v3` | Expressions cron pour les tâches et les sauvegardes |
+| Frontend | **Vue 3 + TypeScript + Vite**, Pinia, Vue Router, vue-i18n, xterm.js | Choix utilisateur. Bibliothèque de composants à décider en J0 |
+| Exécution MC | Image **`itzg/minecraft-server`**, un conteneur par serveur | Gère téléchargement, loaders, versions Java et RCON |
+| Déploiement | Image Docker unique + `compose.yaml` | Caddy dans un profil optionnel |
+
+### 2.2 Données et volumes
+
+- Un répertoire de données hôte unique `WARDEN_DATA_DIR` (ex. `/srv/warden`), monté **au même chemin** dans le conteneur Warden. Les bind mounts créés pour les serveurs pointent ainsi vers des chemins valides sur l'hôte.
+  ```
+  /srv/warden/
+    warden.db
+    servers/<server-id>/data/      → monté en /data dans le conteneur MC
+    backups/<server-id>/*.tar.zst
+  ```
+- Warden tourne avec l'UID/GID des conteneurs itzg (1000:1000 par défaut, configurable) pour éviter les problèmes de permissions.
+- `warden.db` est inclus dans une sauvegarde « Warden » exportable.
+
+### 2.3 Réseau
+
+- **Joueurs :** un port hôte par serveur, attribué automatiquement dans une plage configurable (défaut `25565–25664`) après vérification qu'il est libre. Il reste modifiable dans le formulaire.
+- **RCON :** jamais exposé sur l'hôte. Warden et les serveurs partagent le réseau Docker `warden`, et le mot de passe RCON est généré par serveur et stocké en base.
+- **Interface web :** Warden écoute en HTTP (défaut `:8080`). Sans le profil `proxy`, le reverse proxy existant de l'utilisateur pointe vers ce port.
+
+### 2.4 Sécurité
+
+- L'accès à `docker.sock` équivaut à un accès root sur l'hôte : l'interface doit être protégée et ne jamais être exposée sans HTTPS.
+- Mots de passe hachés en **argon2id**. Session par cookie `HttpOnly`, `Secure`, `SameSite=Lax`, avec protection CSRF sur les requêtes mutantes.
+- Limitation du débit des tentatives de connexion (ex. 5 / min / IP).
+- Secrets (clé CurseForge, secret OIDC, webhook Discord) : stockés dans `warden.yaml` (§ 2.5) ou passés en variables d'environnement. `warden.yaml` et `warden.db` sont en `0600`.
+
+### 2.5 Configuration de Warden : `warden.yaml`
+
+La configuration de l'instance Warden vit dans un **fichier YAML**, `WARDEN_DATA_DIR/warden.yaml`, et non en base. Elle reste modifiable au terminal, versionnable et pré-remplissable.
+
+- **Fichier par défaut fourni :** `deploy/warden.example.yaml`, commenté, avec toutes les clés et leurs valeurs par défaut. Au premier lancement, s'il n'y a pas de `warden.yaml`, Warden le crée à partir de ce modèle.
+- **Contenu :**
+  - `server` : port, URL publique
+  - `data` : UID/GID
+  - `ports` : plage de ports MC
+  - `defaults` : RAM par type, rétention des sauvegardes
+  - `modrinth`, `curseforge` : clé API
+  - `oidc`, `discord`
+  - `monitoring` : intervalle de vérification des MAJ de mods
+- **Ce qui reste en base :** l'état géré par l'app (serveurs, mods installés, tâches, audit, comptes, sessions).
+- **Priorité :** valeurs par défaut < `warden.yaml` < variables d'environnement `WARDEN_*`. L'UI affiche une valeur forcée par variable d'environnement comme verrouillée.
+- **L'UI réécrit `warden.yaml`** quand un réglage change. L'écriture passe par l'API `Node` de `gopkg.in/yaml.v3`, ce qui **préserve les commentaires, l'ordre et les clés inconnues**. Elle est atomique (fichier temporaire puis `rename`).
+- **Rechargement à chaud :** Warden surveille le fichier (fsnotify). Une modification faite au terminal est appliquée sans redémarrage quand c'est possible, sinon l'UI affiche « redémarrage de Warden requis ». Un YAML invalide est rejeté avec une erreur claire et la config précédente reste active.
+- **Validation** au chargement (types, bornes, plage de ports cohérente), avec un message d'erreur qui indique la ligne fautive.
+
+## 3. Fonctionnalités
+
+### 3.1 Authentification
+- **Premier lancement :** assistant de création du compte admin (identifiant et mot de passe).
+- **Login / mot de passe** toujours disponible, ce qui sert de secours si le fournisseur SSO est en panne.
+- **SSO OIDC** générique (issuer, client ID, secret), activable dans les réglages. Seul l'identifiant (`sub` ou e-mail) lié à l'admin est accepté.
+
+### 3.2 Gestion des serveurs
+- **Créer** : nom, type (Vanilla, Paper, Fabric, NeoForge), version MC (liste récupérée en ligne), RAM, port et case **EULA Mojang** obligatoire.
+- **RAM préremplie selon le type et modifiable :** Vanilla/Paper **2 Go**, Fabric **3 Go**, NeoForge **4 Go**. La valeur s'applique à la JVM (`MEMORY`) et à la limite mémoire du conteneur (+ ~25 % de marge).
+- **Démarrer, arrêter, redémarrer, supprimer.** La suppression demande une confirmation et propose une dernière sauvegarde.
+- **Démarrage auto :** option par serveur. Au lancement, Warden réconcilie l'état voulu (en marche ou arrêté) avec l'état réel des conteneurs.
+- **Redémarrage auto sur crash :** politique Docker `on-failure`. Warden écoute les événements Docker, enregistre le crash, l'affiche dans l'UI et notifie Discord (J5).
+
+### 3.3 Configuration (100 % formulaire)
+- **`server.properties` complet :** toutes les clés sont décrites par un schéma versionné embarqué. Chaque clé a un type, une valeur par défaut, des bornes ou des valeurs possibles, une catégorie, un libellé et une aide en FR et EN, ainsi que des versions MC min et max.
+- Une clé présente dans le fichier mais absente du schéma s'affiche comme champ texte générique : rien ne se perd.
+- Warden écrit lui-même `server.properties` (itzg est configuré pour ne pas l'écraser : `SKIP_SERVER_PROPERTIES=true`).
+- **Aucune clé ne doit être perdue.** L'écriture suit ces règles :
+  - **Lecture-modification-écriture**, jamais de régénération du fichier à partir du schéma. Seules les clés modifiées changent.
+  - Les clés inconnues, l'ordre des lignes, les commentaires et les lignes vides sont conservés tels quels.
+  - L'échappement suit le format Java `.properties` (`\uXXXX`, `\:`, `\=`, valeurs multilignes), car Minecraft le relit ainsi. C'est important pour le `motd` avec les codes couleur `§`.
+  - L'écriture est atomique (fichier temporaire puis `rename`), et une copie `server.properties.bak` de la version précédente est conservée.
+  - Si le fichier a changé sur le disque depuis l'ouverture du formulaire (Minecraft le réécrit au démarrage), Warden détecte le conflit, relit le fichier et réapplique uniquement les modifications de l'utilisateur.
+- Les mêmes règles s'appliquent aux YAML Paper et Spigot (API `Node` de `yaml.v3`).
+- **Paper / Spigot :** formulaire des réglages principaux de `paper-global.yml`, `paper-world-defaults.yml`, `spigot.yml` et `bukkit.yml` (view/simulation distance, anti-xray, limites d'entités…).
+- **Listes :** whitelist, ops et bans (joueurs et IP) éditables en liste. La résolution pseudo → UUID se fait via l'API Mojang.
+- **Éditeur de secours** pour les configurations propres aux mods et plugins (YAML, TOML, JSON), avec validation de syntaxe avant d'enregistrer.
+- Les changements qui nécessitent un redémarrage sont signalés par une bannière « Redémarrer pour appliquer ».
+
+### 3.4 Console
+- Flux en direct des logs du conteneur via WebSocket, affiché dans xterm.js.
+- Envoi de commandes via **RCON**, avec historique des commandes saisies.
+
+### 3.5 Monitoring temps réel (léger)
+- CPU et RAM via les stats Docker. Joueurs connectés via RCON `list`.
+- TPS lorsque le serveur le permet : Paper `tps`, NeoForge `neoforge tps`, Vanilla/Fabric `tick query` (1.20.3+). Sinon il s'affiche « n/d ».
+- **Aucun historique stocké.** La collecte ne tourne que lorsqu'au moins un client regarde, ce qui ne coûte rien au repos.
+
+### 3.6 Logs
+- **Historique + recherche :** lecture directe de `logs/latest.log` et des archives `*.log.gz`, avec filtre par niveau (INFO, WARN, ERROR) et recherche texte. Les logs ne sont pas copiés en base.
+- **Détection d'erreurs :** des motifs intégrés (exceptions, « Can't keep up! », nouveau fichier dans `crash-reports/`) affichent un badge d'alerte sur le serveur et créent un événement.
+- **Alertes Discord sur motif** (J5) : des regex définies par serveur déclenchent une notification.
+- **Journal Warden (audit) :** chaque action faite dans le panel est enregistrée avec la date, l'action, la cible et le détail. L'enregistrement démarre en J1, l'écran de consultation arrive en J3.
+
+### 3.7 Sauvegardes
+- **Manuelles** (bouton) et **planifiées** (cron par serveur), avec une rétention de N archives (défaut 7).
+- Procédure pour un serveur en marche : RCON `save-off`, puis `save-all flush`, puis archive `tar.zst` du dossier `data/` (hors `logs/` et caches), puis `save-on`.
+- **Restauration** depuis l'UI : le serveur est arrêté et une sauvegarde de sécurité de l'état courant est faite avant la restauration.
+
+### 3.8 Mods et plugins (Modrinth + CurseForge)
+- **Recherche unifiée** sur les deux sources, filtrée selon le loader et la version MC du serveur : plugins pour Paper, mods pour Fabric et NeoForge.
+- Warden télécharge lui-même les `.jar` dans `mods/` ou `plugins/` et les suit en base (source, projet, version, hash). Ce suivi est nécessaire pour les dépendances et les mises à jour.
+- **Dépendances requises installées automatiquement.** Les dépendances optionnelles sont proposées.
+- **Mises à jour :** vérification périodique (toutes les 6 h) et à la demande, avec un badge « MAJ dispo » et un bouton de mise à jour par mod ou pour tous.
+- Désinstallation, et activation / désactivation (renommage en `.jar.disabled`).
+- **CurseForge :** une clé API est requise (gratuite, saisie dans les réglages). Les mods qui interdisent la distribution par un tiers (`allowModDistribution=false`) sont signalés avec un lien de téléchargement officiel, puis importés par upload du `.jar`.
+- **Modrinth :** API publique sans clé, avec un User-Agent générique `warden/<version>`.
+
+### 3.9 Mise à jour de version Minecraft (1 clic)
+1. L'utilisateur choisit la version cible.
+2. Warden vérifie chaque mod et plugin installé pour la version cible et le loader, puis affiche un rapport : compatibles, à mettre à jour, introuvables.
+3. Après confirmation, Warden fait une sauvegarde automatique, met à jour les mods compatibles, change la version et recrée le conteneur.
+4. Un **downgrade** affiche un avertissement fort, car il risque de corrompre le monde.
+
+### 3.10 Tâches planifiées
+- Expression cron par serveur. Actions possibles : redémarrage, commande, sauvegarde.
+- Avertissements optionnels en jeu avant un redémarrage (ex. `say` à 5 min, 1 min et 10 s).
+
+### 3.11 Actions joueurs rapides
+- Depuis la liste des joueurs connectés : kick, ban, passer ou retirer op, ajouter à la whitelist, envoyer un message privé.
+
+### 3.12 Notifications Discord
+- Webhook global, avec choix des événements : crash, sauvegarde terminée ou échouée, MAJ de mod disponible, motif de log détecté, serveur démarré ou arrêté.
+
+### 3.13 Interface
+- Vue 3 + TypeScript, **responsive simple** (utilisable sur téléphone, pensée d'abord pour le bureau).
+- **FR + EN complets dès J0** via vue-i18n. Le backend renvoie des codes d'erreur, jamais des textes traduits.
+- Le design (écrans, système visuel, bibliothèque de composants) se décide **avec l'utilisateur** en J0, via le skill `impeccable`.
+
+## 4. Déploiement
+
+- **`compose.yaml`** :
+  - service `warden` : monte `docker.sock` et `WARDEN_DATA_DIR` au même chemin, rejoint le réseau `warden` ;
+  - service `caddy` dans le **profil `proxy`**, activé par `docker compose --profile proxy up -d`.
+- **Configuration de Warden** : `warden.yaml` pré-rempli (§ 2.5). Les variables d'environnement `WARDEN_*` peuvent surcharger n'importe quelle clé. Seul `WARDEN_DATA_DIR` est obligatoirement une variable d'environnement, puisqu'il indique où se trouve le YAML.
+- **Mise à jour de Warden :** `docker compose pull && docker compose up -d`. Les migrations de base s'appliquent au démarrage.
+
+## 5. Tests
+
+| Niveau | Outil | Portée |
+|---|---|---|
+| Round-trip config | `testing` + corpus de fichiers réels | `server.properties`, YAML Paper et `warden.yaml` : lire puis écrire sans modification donne un fichier **identique à l'octet près** ; modifier une clé ne change que sa ligne ; les clés inconnues et les échappements sont conservés |
+| Unitaires Go | `testing` | Écrits en **TDD** : schéma de config, parsing des logs, allocation de ports, résolution des dépendances de mods, rétention des sauvegardes… |
+| Intégration Go | **testcontainers-go**, vrai Docker | Cycle de vie d'un serveur itzg réel, RCON, sauvegarde et restauration, base SQLite |
+| APIs externes | Fixtures HTTP enregistrées | Modrinth, CurseForge, Mojang : pas d'appels réseau en CI |
+| Frontend | **Vitest** + Vue Test Utils | Composants, stores, i18n (aucune clé manquante entre FR et EN) |
+| E2E | **Playwright** | Parcours clés : premier lancement, login, création de serveur, démarrage, console, modification de config, installation d'un mod |
+| CI | **GitHub Actions** | Lint (`golangci-lint`, `eslint`, `vue-tsc`), tests unitaires, tests d'intégration, E2E, build de l'image |
+
+> Le dépôt n'a pas encore de remote GitHub : la CI tournera une fois le dépôt poussé.
+
+## 6. Structure du dépôt
+
+```
+cmd/warden/              point d'entrée
+internal/
+  api/                   handlers HTTP + WebSocket
+  auth/                  sessions, argon2id, OIDC
+  store/                 SQLite, requêtes sqlc, migrations goose
+  docker/                wrapper du SDK Docker (conteneurs, stats, événements)
+  servers/               cycle de vie, réconciliation, ports
+  mcconfig/              schéma server.properties + Paper, lecture/écriture
+  rcon/                  client RCON
+  console/               streaming logs + commandes
+  monitor/               CPU/RAM/joueurs/TPS
+  logs/                  lecture, recherche, détection de motifs
+  backups/               archive, rétention, restauration
+  mods/                  Modrinth, CurseForge, dépendances, MAJ
+  scheduler/             tâches cron
+  notify/                Discord
+  audit/                 journal des actions
+web/                     SPA Vue (embarquée via go:embed au build)
+deploy/                  compose.yaml, Caddyfile, Dockerfile
+docs/                    spec, décisions
+```
+
+## 7. Jalons
+
+Les estimations supposent un travail à temps partiel, hors apprentissage de Go. Chaque jalon est livrable et utilisable.
+
+| Jalon | Contenu | Critère « terminé » | Durée |
+|---|---|---|---|
+| **J0** Socle + design | Design de l'UI avec `impeccable` ; squelette Go + Vue ; `go:embed` ; chargement de `warden.yaml` (modèle par défaut, surcharges env, validation) ; SQLite + migrations ; compose (avec profil proxy) ; Dockerfile ; CI ; i18n FR/EN en place | `docker compose up` sert une page FR/EN ; la CI est verte | ~1 sem. |
+| **J1** Premier serveur | Premier lancement + login/mdp ; créer, démarrer, arrêter et supprimer un serveur **Vanilla** ; console live (logs + RCON) ; audit enregistré | Je crée un serveur Vanilla depuis l'UI, je m'y connecte en jeu et je tape une commande dans la console | ~1,5 sem. |
+| **J2** Configuration | Formulaire `server.properties` complet + réglages Paper/Spigot ; listes whitelist/ops/bans ; types Paper, Fabric, NeoForge ; RAM préremplie ; ports auto ; EULA ; éditeur de secours | Je change la difficulté et le nombre de joueurs max depuis mon téléphone, sans toucher à un fichier | ~1,5 sem. |
+| **J3** Exploitation | Monitoring temps réel ; logs (historique, recherche, détection d'erreurs) ; écran d'audit ; sauvegardes manuelles et planifiées + restauration ; redémarrage auto sur crash ; démarrage auto et réconciliation | Je provoque un crash, le serveur redémarre seul et je vois l'erreur ; je restaure une sauvegarde | ~1,5 sem. |
+| **J4** Mods & versions | Recherche et installation Modrinth + CurseForge ; dépendances auto ; badges de MAJ ; activer/désactiver ; MAJ de version MC en 1 clic avec rapport de compatibilité | J'installe un mod Fabric avec ses dépendances, puis je passe le serveur à la version suivante avec une sauvegarde auto | ~2 sem. |
+| **J5** Confort | SSO OIDC ; notifications Discord + alertes sur motif ; tâches planifiées ; actions joueurs rapides | Je me connecte via Pocket ID et je reçois une notification Discord quand le serveur crash | ~1,5 sem. |
+| **v2** Modpacks | Installation de modpacks Modrinth + CurseForge | — | — |
+
+**Total v1 : ~9 semaines.**
+
+## 8. Hypothèses à valider en cours de route
+
+1. L'import manuel d'un `.jar` est limité aux mods CurseForge non redistribuables (§ 3.8). Pas d'upload libre en v1.
+2. La compression des sauvegardes utilise zstd (`.tar.zst`).
+3. Les sauvegardes sont stockées dans `WARDEN_DATA_DIR/backups`, sur le même disque que les serveurs.
