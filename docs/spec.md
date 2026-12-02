@@ -92,7 +92,7 @@ La configuration de l'instance Warden vit dans un **fichier YAML**, `WARDEN_DATA
   - `data` : UID/GID
   - `ports` : plage de ports MC
   - `defaults` : RAM par type, rétention des sauvegardes
-  - `modrinth`, `curseforge` : clé API
+  - `curseforge` : clé API (Modrinth n'en demande pas : pas de section `modrinth`)
   - `oidc`, `discord`
   - `monitoring` : intervalle de vérification des MAJ de mods
 - **Ce qui reste en base :** l'état géré par l'app (serveurs, mods installés, tâches, audit, comptes, sessions).
