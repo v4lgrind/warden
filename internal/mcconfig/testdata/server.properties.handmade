@@ -1,0 +1,13 @@
+# Fichier édité à la main
+! commentaire Java alternatif
+
+motd=\u00A7aBienvenue \: chez nous \= ok
+difficulty = hard
+gamemode:creative
+level-seed     12345
+custom-plugin-key=garde-moi
+long-value=première partie \
+    seconde partie
+path=C\:\\Serveurs\\monde
+empty=
+unicode=Привет ✓
