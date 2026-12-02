@@ -7,9 +7,13 @@ import { useServersStore } from '@/stores/servers'
 import AlertCard from '@/components/AlertCard.vue'
 import BaseButton from '@/components/BaseButton.vue'
 import ServerCard from '@/components/ServerCard.vue'
+import { useErrorText } from '@/composables/errors'
+import { ApiError } from '@/api/client'
 
 const { t } = useI18n()
 const store = useServersStore()
+const translate = useErrorText()
+const errorText = (code: string) => translate(new ApiError(0, code))
 
 const sorted = computed(() => sortForDashboard(store.servers))
 const crashed = computed(() => sorted.value.filter((s) => s.state === 'crashed'))
@@ -36,7 +40,11 @@ const fleet = computed(() => {
       <p v-if="fleet" data-test="fleet-summary">{{ fleet }}</p>
     </div>
 
-    <div v-if="store.servers.length === 0" class="empty" data-test="empty-state">
+    <p v-if="store.error" class="load-error" role="alert" data-test="load-error">{{ errorText(store.error) }}</p>
+    <div v-else-if="!store.loaded" class="grid" aria-busy="true">
+      <div v-for="n in 3" :key="n" class="skeleton" />
+    </div>
+    <div v-else-if="store.servers.length === 0" class="empty" data-test="empty-state">
       <p>{{ $t('fleet.empty') }}</p>
       <BaseButton variant="primary" @click="$router.push('/servers/new')">
         <Plus :size="18" aria-hidden="true" />
@@ -79,6 +87,24 @@ h1 {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: var(--s-5);
+}
+.load-error {
+  padding: var(--s-6);
+  border-radius: var(--r-card);
+  background: var(--bad-tint);
+  color: var(--bad);
+  font-weight: 700;
+}
+.skeleton {
+  height: 220px;
+  border-radius: var(--r-card);
+  background: var(--surface);
+  animation: breathe 1.4s ease-in-out infinite;
+}
+@keyframes breathe {
+  50% {
+    opacity: 0.55;
+  }
 }
 .empty {
   display: flex;

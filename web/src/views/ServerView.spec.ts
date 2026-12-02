@@ -1,23 +1,36 @@
-import { beforeEach, describe, expect, it } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { i18n } from '@/i18n'
 import { routes } from '@/router'
+import { mockApi, type Handler } from '@/test/mockApi'
+import { FakeWebSocket } from '@/test/fakeWebSocket'
+import { fixtureServers } from '@/test/fixtures/servers'
 import App from '@/App.vue'
 
-async function mountAt(path: string) {
+let mounted: VueWrapper | undefined
+let calls: ReturnType<typeof mockApi>['calls']
+
+async function mountAt(path: string, extra: Record<string, Handler> = {}) {
+  ;({ calls } = mockApi({ 'GET /api/servers': () => [200, fixtureServers], ...extra }))
+  FakeWebSocket.instances = []
+  vi.stubGlobal('WebSocket', FakeWebSocket)
   const router = createRouter({ history: createMemoryHistory(), routes })
   await router.push(path)
-  const wrapper = mount(App, { global: { plugins: [i18n, router] } })
+  mounted = mount(App, { global: { plugins: [i18n, router] }, attachTo: document.body })
   await flushPromises()
-  return wrapper
+  return mounted
 }
 
 describe('ServerView', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     i18n.global.locale.value = 'fr'
+  })
+  afterEach(() => {
+    mounted?.unmount()
+    vi.unstubAllGlobals()
   })
 
   it('en-tête : nom, état et phrase de santé', async () => {
@@ -59,18 +72,63 @@ describe('ServerView', () => {
     expect(header.find('[data-test="crash-icon"]').exists()).toBe(true)
   })
 
-  it('aperçu console : 8 lignes de démo et un champ de commande', async () => {
+  it('console : ouvre le WebSocket du serveur et affiche les lignes reçues', async () => {
     const w = await mountAt('/servers/survie')
-    expect(w.findAll('[data-test="console-line"]')).toHaveLength(8)
-    expect(w.find('[data-test="console-input"]').exists()).toBe(true)
+    const ws = FakeWebSocket.last()
+    expect(ws.url).toMatch(/\/api\/servers\/survie\/console$/)
+    ws.receive({ type: 'line', text: '[10:00:00 INFO]: Done (4.8s)!' })
+    await flushPromises()
+    expect(w.findAll('[data-test="console-line"]').map((l) => l.text())).toContain('[10:00:00 INFO]: Done (4.8s)!')
   })
 
-  it('envoyer une commande l’ajoute à la console', async () => {
+  it('console : envoie la commande, affiche la réponse, ↑ rappelle la précédente', async () => {
     const w = await mountAt('/servers/survie')
-    await w.get('[data-test="console-input"]').setValue('say salut')
+    const ws = FakeWebSocket.last()
+    const input = w.get('[data-test="console-input"]')
+    await input.setValue('say salut')
     await w.get('[data-test="console-form"]').trigger('submit')
+    expect(JSON.parse(ws.sent.at(-1)!)).toEqual({ type: 'command', text: 'say salut' })
+    ws.receive({ type: 'reply', text: 'There are 6 of a max of 20 players online' })
+    await flushPromises()
     const lines = w.findAll('[data-test="console-line"]').map((l) => l.text())
-    expect(lines.some((l) => l.includes('> say salut'))).toBe(true)
+    expect(lines).toContain('> say salut')
+    expect(lines).toContain('There are 6 of a max of 20 players online')
+    expect((input.element as HTMLInputElement).value).toBe('')
+    await input.trigger('keydown', { key: 'ArrowUp' })
+    expect((input.element as HTMLInputElement).value).toBe('say salut')
+  })
+
+  it('console : erreur server_not_running → message traduit', async () => {
+    const w = await mountAt('/servers/survie')
+    FakeWebSocket.last().receive({ type: 'error', code: 'server_not_running' })
+    await flushPromises()
+    expect(w.get('[data-test="console"]').text()).toContain("Le serveur n'est pas en marche")
+  })
+
+  it('suppression : confirmation inactive tant que le nom ne correspond pas, puis DELETE et retour', async () => {
+    const w = await mountAt('/servers/survie', { 'DELETE /api/servers/survie': () => [204] })
+    await w.get('[data-test="danger-open"]').trigger('click')
+    const confirm = w.get('[data-test="danger-confirm"]')
+    expect(confirm.attributes('disabled')).toBeDefined()
+    await w.get('[data-test="danger-name"]').setValue('survie')
+    expect(confirm.attributes('disabled')).toBeDefined()
+    await w.get('[data-test="danger-name"]').setValue('Survie')
+    expect(confirm.attributes('disabled')).toBeUndefined()
+    await confirm.trigger('click')
+    await flushPromises()
+    expect(calls.at(-1)).toMatchObject({ method: 'DELETE', path: '/api/servers/survie', body: { confirm: 'Survie' } })
+    expect(w.vm.$router.currentRoute.value.path).toBe('/')
+  })
+
+  it("arrêter appelle l'API", async () => {
+    const survie = fixtureServers[0]!
+    const w = await mountAt('/servers/survie', {
+      'POST /api/servers/survie/stop': () => [202, { ...survie, state: 'stopping' }],
+    })
+    const stop = w.get('[data-test="server-actions"]').findAll('.btn-secondary').find((b) => b.text() === 'Arrêter')!
+    await stop.trigger('click')
+    await flushPromises()
+    expect(calls.some((c) => c.method === 'POST' && c.path === '/api/servers/survie/stop')).toBe(true)
   })
 
   it('id inconnu → page introuvable avec retour au tableau de bord', async () => {
@@ -95,6 +153,10 @@ describe('ServerView — serveur hors ligne', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     i18n.global.locale.value = 'fr'
+  })
+  afterEach(() => {
+    mounted?.unmount()
+    vi.unstubAllGlobals()
   })
 
   it('pas de tuiles de mesure vides quand le serveur est en panne ou arrêté', async () => {

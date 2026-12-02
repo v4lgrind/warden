@@ -1,24 +1,34 @@
-import { beforeEach, describe, expect, it } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { i18n } from '@/i18n'
 import { routes } from '@/router'
-import { useServersStore } from '@/stores/servers'
+import { mockApi, type Handler } from '@/test/mockApi'
+import { fixtureServers } from '@/test/fixtures/servers'
+import type { ServerSummary } from '@/domain/server'
 import App from '@/App.vue'
 
-async function mountApp() {
+let mounted: VueWrapper | undefined
+let calls: ReturnType<typeof mockApi>['calls']
+
+async function mountApp(servers: ServerSummary[] = fixtureServers, extra: Record<string, Handler> = {}) {
+  ;({ calls } = mockApi({ 'GET /api/servers': () => [200, servers], ...extra }))
   const router = createRouter({ history: createMemoryHistory(), routes })
   await router.push('/')
-  const wrapper = mount(App, { global: { plugins: [i18n, router] }, attachTo: document.body })
+  mounted = mount(App, { global: { plugins: [i18n, router] }, attachTo: document.body })
   await flushPromises()
-  return wrapper
+  return mounted
 }
 
 describe('DashboardView', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     i18n.global.locale.value = 'fr'
+  })
+  afterEach(() => {
+    mounted?.unmount()
+    vi.unstubAllGlobals()
   })
 
   it('affiche la phrase de flotte en titre', async () => {
@@ -81,17 +91,44 @@ describe('DashboardView', () => {
   })
 
   it('état vide : propose « Créer un serveur » et explique quoi faire', async () => {
-    const w = await mountApp()
-    useServersStore().servers = []
-    await flushPromises()
+    const w = await mountApp([])
     const empty = w.get('[data-test="empty-state"]')
     expect(empty.text()).toContain("Aucun serveur pour l'instant.")
     expect(empty.get('.btn-primary').text()).toBe('Créer un serveur')
   })
 
-  it('la bannière de démo est visible', async () => {
+  it("plus de bannière de démo : les données viennent de l'API", async () => {
     const w = await mountApp()
-    expect(w.get('[data-test="demo-banner"]').text()).toContain('démonstration')
+    expect(w.find('[data-test="demo-banner"]').exists()).toBe(false)
+    expect(calls.some((c) => c.method === 'GET' && c.path === '/api/servers')).toBe(true)
+  })
+
+  it('Docker injoignable → message clair à la place de la grille', async () => {
+    mockApi({ 'GET /api/servers': () => [503, { error: { code: 'docker_unavailable' } }] })
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    await router.push('/')
+    mounted = mount(App, { global: { plugins: [i18n, router] } })
+    await flushPromises()
+    expect(mounted.get('[data-test="load-error"]').text()).toContain('Docker')
+    expect(mounted.find('[data-test="server-grid"]').exists()).toBe(false)
+  })
+
+  it("« Redémarrer » sur l'alerte appelle l'API", async () => {
+    const crashed = fixtureServers.find((s) => s.id === 'modded-create')!
+    const w = await mountApp(fixtureServers, {
+      'POST /api/servers/modded-create/restart': () => [202, { ...crashed, state: 'starting', crash: null }],
+    })
+    await w.get('[data-test="alert-card"] .btn-primary').trigger('click')
+    await flushPromises()
+    expect(calls.some((c) => c.method === 'POST' && c.path === '/api/servers/modded-create/restart')).toBe(true)
+  })
+
+  it("carte « démarrage » sans progression connue → pas de grand pourcentage", async () => {
+    const starting = { ...fixtureServers[0]!, id: 'x', name: 'X', state: 'starting' as const, players: null, startupProgress: undefined, startupEtaSeconds: undefined }
+    const w = await mountApp([starting])
+    const card = w.get('[data-test="server-card"]')
+    expect(card.find('.big').exists()).toBe(false)
+    expect(card.get('[data-test="health"]').text()).toBe('Démarrage en cours…')
   })
 
   it('changer de langue bascule les textes sans recharger', async () => {

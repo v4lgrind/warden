@@ -7,12 +7,13 @@ import DashboardView from '@/views/DashboardView.vue'
 import ComingSoonView from '@/views/ComingSoonView.vue'
 import NotFoundView from '@/views/NotFoundView.vue'
 import ServerView from '@/views/ServerView.vue'
+import CreateServerView from '@/views/CreateServerView.vue'
 
 export const routes: RouteRecordRaw[] = [
   { path: '/setup', name: 'setup', component: SetupView, meta: { bare: true, public: true } },
   { path: '/login', name: 'login', component: LoginView, meta: { bare: true, public: true } },
   { path: '/', name: 'dashboard', component: DashboardView },
-  { path: '/servers/new', name: 'server-new', component: ComingSoonView, props: { titleKey: 'actions.create', milestone: 'J1' } },
+  { path: '/servers/new', name: 'server-new', component: CreateServerView },
   { path: '/servers/:id', name: 'server', component: ServerView, props: true },
   { path: '/servers/:id/:section', name: 'server-section', component: ServerView, props: true },
   { path: '/backups', name: 'backups', component: ComingSoonView, props: { titleKey: 'nav.backups', milestone: 'J3' } },

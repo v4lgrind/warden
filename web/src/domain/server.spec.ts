@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { describeCrash, describeHealth, sortForDashboard, summarizeFleet, type ServerSummary } from './server'
-import { demoServers } from '@/mocks/servers'
+import { fixtureServers } from '@/test/fixtures/servers'
 
 function server(over: Partial<ServerSummary> = {}): ServerSummary {
   return {
@@ -11,6 +11,7 @@ function server(over: Partial<ServerSummary> = {}): ServerSummary {
     port: 25565,
     state: 'online',
     players: { online: 1, max: 20 },
+    memoryMb: 2048,
     memory: { usedMb: 1300, limitMb: 2000 },
     cpuPercent: 10,
     tps: 20,
@@ -70,7 +71,7 @@ describe('summarizeFleet', () => {
     expect(summarizeFleet([]).key).toBe('fleet.empty')
   })
   it('données de démo : un crash et 9 joueurs', () => {
-    expect(summarizeFleet(demoServers)).toEqual({ key: 'fleet.needs_you', params: { players: 9, crashed: 1 } })
+    expect(summarizeFleet(fixtureServers)).toEqual({ key: 'fleet.needs_you', params: { players: 9, crashed: 1 } })
   })
   it('tout va bien', () => {
     const list = [server({ id: 'a', players: { online: 2, max: 10 } }), server({ id: 'b', players: { online: 3, max: 10 } })]
@@ -104,5 +105,29 @@ describe('describeCrash', () => {
   it('cause inconnue : renvoie aux logs', () => {
     const s = server({ state: 'crashed', crash: { reason: 'java.lang.X', attempt: 1, maxAttempts: 3 } })
     expect(describeCrash(s)).toEqual({ key: 'crash.unknown', params: {} })
+  })
+})
+
+describe('J1 : données de l\u2019API réelle', () => {
+  it('crash sans tentatives de redémarrage → phrase simple', () => {
+    expect(describeHealth(server({ state: 'crashed', crash: { reason: 'exited:1', attempt: 0, maxAttempts: 0 } }))).toEqual({
+      key: 'health.crashed_plain',
+      params: {},
+    })
+  })
+  it.each([
+    ['image_pull_failed', { key: 'crash.image_pull_failed', params: {} }],
+    ['port_in_use', { key: 'crash.port_in_use', params: {} }],
+    ['exited:137', { key: 'crash.exited', params: { code: 137 } }],
+    ['oom', { key: 'crash.oom', params: {} }],
+    ['unhealthy', { key: 'crash.unhealthy', params: {} }],
+    ['start_failed', { key: 'crash.start_failed', params: {} }],
+    ['something_new', { key: 'crash.unknown', params: {} }],
+  ])('describeCrash(%s)', (reason, phrase) => {
+    expect(describeCrash(server({ state: 'crashed', crash: { reason, attempt: 0, maxAttempts: 0 } }))).toEqual(phrase)
+  })
+  it('joueurs inconnus (players null) comptent pour zéro', () => {
+    const list = [server({ id: 'a', players: null }), server({ id: 'b', players: { online: 3, max: 10 } })]
+    expect(summarizeFleet(list)).toEqual({ key: 'fleet.all_good', params: { players: 3, online: 2 } })
   })
 })

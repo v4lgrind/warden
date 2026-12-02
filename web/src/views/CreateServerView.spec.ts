@@ -1,0 +1,91 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import { i18n } from '@/i18n'
+import { routes } from '@/router'
+import { mockApi, type Handler } from '@/test/mockApi'
+import { fixtureServers } from '@/test/fixtures/servers'
+import App from '@/App.vue'
+
+let mounted: VueWrapper | undefined
+let calls: ReturnType<typeof mockApi>['calls']
+
+const versions = {
+  'GET /api/versions': (): [number, unknown] => [200, { latest: '26.3', versions: [{ id: '26.3', type: 'release' }, { id: '26.2', type: 'release' }] }],
+  'GET /api/versions?snapshots=1': (): [number, unknown] => [
+    200,
+    { latest: '26.3', versions: [{ id: '26.4-pre-3', type: 'snapshot' }, { id: '26.3', type: 'release' }] },
+  ],
+  'GET /api/servers/defaults': (): [number, unknown] => [200, { memoryMb: { vanilla: 2048 }, port: 25567 }],
+  'GET /api/servers': (): [number, unknown] => [200, []],
+}
+
+async function mountCreate(extra: Record<string, Handler> = {}) {
+  ;({ calls } = mockApi({ ...versions, ...extra }))
+  const router = createRouter({ history: createMemoryHistory(), routes })
+  await router.push('/servers/new')
+  mounted = mount(App, { global: { plugins: [i18n, router] }, attachTo: document.body })
+  await flushPromises()
+  return mounted
+}
+
+async function fill(w: VueWrapper) {
+  await w.get('input[name="name"]').setValue('Survie')
+  await w.get('input[name="eula"]').setValue(true)
+}
+
+describe('CreateServerView', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    i18n.global.locale.value = 'fr'
+  })
+  afterEach(() => {
+    mounted?.unmount()
+    vi.unstubAllGlobals()
+  })
+
+  it('pré-remplit la dernière version stable, 2 Go et le port libre', async () => {
+    const w = await mountCreate()
+    expect((w.get('select[name="version"]').element as HTMLSelectElement).value).toBe('26.3')
+    expect(w.findAll('select[name="version"] option').map((o) => o.text())).toEqual(['26.3', '26.2'])
+    expect((w.get('input[name="memory"]').element as HTMLInputElement).value).toBe('2')
+    expect((w.get('input[name="port"]').element as HTMLInputElement).value).toBe('25567')
+  })
+
+  it('les snapshots apparaissent avec la case', async () => {
+    const w = await mountCreate()
+    await w.get('input[name="snapshots"]').setValue(true)
+    await flushPromises()
+    expect(w.findAll('select[name="version"] option').map((o) => o.text())).toContain('26.4-pre-3')
+  })
+
+  it('EULA non cochée → bouton inactif', async () => {
+    const w = await mountCreate()
+    await w.get('input[name="name"]').setValue('Survie')
+    expect(w.get('[data-test="create-submit"]').attributes('disabled')).toBeDefined()
+    await w.get('input[name="eula"]').setValue(true)
+    expect(w.get('[data-test="create-submit"]').attributes('disabled')).toBeUndefined()
+  })
+
+  it('erreur 422 port_taken affichée sous le port', async () => {
+    const w = await mountCreate({ 'POST /api/servers': () => [422, { error: { code: 'port_taken', field: 'port' } }] })
+    await fill(w)
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    expect(w.get('[data-test="error-port"]').text()).toContain('déjà utilisé')
+  })
+
+  it('succès → envoie le bon corps puis ouvre la page du serveur', async () => {
+    const created = { ...fixtureServers[0]!, id: 'survie', state: 'starting' }
+    const w = await mountCreate({ 'POST /api/servers': () => [202, created] })
+    await fill(w)
+    await w.get('input[name="memory"]').setValue('3')
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    expect(calls.find((c) => c.method === 'POST')!.body).toEqual({
+      name: 'Survie', version: '26.3', memoryMb: 3072, port: 25567, eula: true,
+    })
+    expect(w.vm.$router.currentRoute.value.path).toBe('/servers/survie')
+  })
+})

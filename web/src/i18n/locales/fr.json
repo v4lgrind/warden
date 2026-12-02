@@ -9,7 +9,8 @@
     "lagging": "Ça rame ({tps} TPS)",
     "memory_high": "Mémoire presque pleine ({percent} %)",
     "online": "En ligne",
-    "starting_eta": "Encore environ une minute | Encore environ {minutes} minutes"
+    "starting_eta": "Encore environ une minute | Encore environ {minutes} minutes",
+    "crashed_plain": "Le serveur s'est arrêté."
   },
   "fleet": {
     "players": "Aucun joueur connecté. | {n} joueur connecté. | {n} joueurs connectés.",
@@ -38,9 +39,6 @@
     "morning": "Bonjour",
     "afternoon": "Bonjour",
     "evening": "Bonsoir"
-  },
-  "demo": {
-    "banner": "Données de démonstration : rien n'est encore branché à un vrai serveur."
   },
   "state": {
     "online": "En ligne",
@@ -92,12 +90,23 @@
     "title": "Console",
     "input_label": "Commande à envoyer au serveur",
     "placeholder": "Tape une commande, ex. say Bonjour",
-    "send": "Envoyer"
+    "send": "Envoyer",
+    "empty": "Rien pour l'instant. Les messages du serveur s'afficheront ici.",
+    "offline": "Démarre le serveur pour envoyer des commandes.",
+    "reconnecting": "Connexion à la console perdue. Reconnexion…"
   },
   "crash": {
     "mod_failed": "Le mod {mod} a fait planter le serveur.",
     "unknown": "La cause exacte est dans les logs.",
-    "when": "({when})"
+    "when": "({when})",
+    "image_pull_failed": "Le téléchargement de l'image Minecraft a échoué. Vérifie la connexion Internet de la machine.",
+    "port_in_use": "Le port est déjà utilisé par un autre programme sur la machine. Choisis un autre port.",
+    "exited": "Le serveur s’est arrêté avec le code {code}. La cause est dans la console.",
+    "oom": "Le serveur a manqué de mémoire. Donne-lui plus de RAM.",
+    "unhealthy": "Le serveur ne répond plus aux vérifications.",
+    "start_failed": "Docker n'a pas pu démarrer le serveur.",
+    "create_failed": "Docker n'a pas pu créer le conteneur du serveur.",
+    "docker_error": "Warden n'a pas pu interroger Docker."
   },
   "vitals": {
     "cpu": "Processeur : {v} %",
@@ -138,6 +147,44 @@
     "unauthenticated": "Ta session a expiré. Reconnecte-toi.",
     "not_found": "Ce serveur n'existe pas ou plus.",
     "docker_unavailable": "Warden n'arrive pas à joindre Docker. Vérifie que le socket Docker est monté.",
-    "catalog_unavailable": "Impossible de récupérer la liste des versions de Minecraft. Réessaie dans un instant."
+    "catalog_unavailable": "Impossible de récupérer la liste des versions de Minecraft. Réessaie dans un instant.",
+    "name_required": "Donne un nom au serveur.",
+    "name_too_long": "40 caractères maximum.",
+    "name_taken": "Un serveur porte déjà ce nom.",
+    "version_unknown": "Cette version n'existe pas.",
+    "memory_invalid": "Entre 0,5 et 64 Go.",
+    "port_out_of_range": "Ce port est hors de la plage autorisée dans warden.yaml.",
+    "port_taken": "Ce port est déjà utilisé par un autre serveur.",
+    "no_free_port": "Plus aucun port libre dans la plage de warden.yaml.",
+    "eula_required": "Il faut accepter l'EULA de Mojang pour lancer un serveur.",
+    "confirm_mismatch": "Le nom ne correspond pas.",
+    "server_not_running": "Le serveur n'est pas en marche : démarre-le pour envoyer des commandes.",
+    "command_failed": "La commande n'a pas pu être envoyée."
+  },
+  "danger": {
+    "title": "Supprimer ce serveur",
+    "lead": "Le serveur est arrêté, puis tout son dossier (le monde compris) est archivé dans backups/{id}/ avant d’être supprimé.",
+    "open": "Supprimer ce serveur…",
+    "confirm_label": "Pour confirmer, retape son nom : {name}",
+    "cancel": "Annuler",
+    "confirm": "Supprimer le serveur"
+  },
+  "create": {
+    "title": "Créer un serveur",
+    "lead": "Un serveur Vanilla, prêt en une minute environ. Tu pourras tout régler ensuite.",
+    "name": "Nom",
+    "name_hint": "40 caractères maximum. Visible seulement dans Warden.",
+    "version": "Version de Minecraft",
+    "version_hint": "La dernière version stable est sélectionnée.",
+    "snapshots": "Afficher les snapshots",
+    "memory": "Mémoire (Go)",
+    "memory_hint": "2 Go suffisent pour quelques joueurs en Vanilla.",
+    "port": "Port",
+    "port_hint": "Les joueurs se connectent à ton-adresse:port.",
+    "eula_before": "J'accepte le",
+    "eula_link": "contrat de licence Minecraft (EULA)",
+    "eula_after": "de Mojang.",
+    "submit": "Créer et démarrer",
+    "after": "Le premier démarrage télécharge Minecraft : compte une à deux minutes."
   }
 }

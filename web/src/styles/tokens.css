@@ -19,6 +19,7 @@
   --action-ring: rgb(200 70 31 / 0.35);
   --on-action: #ffffff;
   --on-ink: #ffffff;
+  --on-bad: #ffffff;
   --selection: rgb(200 70 31 / 0.18);
   --ground-translucent: rgb(241 238 233 / 0.94);
 
@@ -86,6 +87,7 @@
   --action-ring: rgb(232 106 64 / 0.5);
   --on-action: #ffffff;
   --on-ink: #1a1816;
+  --on-bad: #1a1816;
   --selection: rgb(232 106 64 / 0.3);
   --ground-translucent: rgb(26 24 22 / 0.92);
 

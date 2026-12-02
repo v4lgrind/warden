@@ -1,5 +1,6 @@
 <script setup lang="ts">
-const model = defineModel<string>({ required: true })
+// type="number" inputs hand back numbers through v-model
+const model = defineModel<string | number>({ required: true })
 defineProps<{
   name: string
   label: string

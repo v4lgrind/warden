@@ -30,11 +30,11 @@ const memoryRatio = computed(() =>
       </p>
     </div>
 
-    <p v-if="server.state === 'online'" class="players">
+    <p v-if="server.state === 'online' && server.players" class="players">
       <span class="big">{{ server.players.online }}</span>
       <span>{{ $t('card.players', { max: server.players.max }, server.players.online) }}</span>
     </p>
-    <p v-else-if="server.state === 'starting'" class="players">
+    <p v-else-if="server.state === 'starting' && server.startupProgress !== undefined" class="players">
       <span class="big">{{ server.startupProgress ?? 0 }}&#8239;%</span>
       <span>{{ $t('card.world_ready') }}</span>
     </p>
@@ -43,7 +43,7 @@ const memoryRatio = computed(() =>
       {{ $t('card.memory', { used: gigabytes(server.memory.usedMb), limit: gigabytes(server.memory.limitMb) }) }}
     </p>
 
-    <div v-if="server.state === 'starting'" class="meter warn" aria-hidden="true">
+    <div v-if="server.state === 'starting' && server.startupProgress !== undefined" class="meter warn" aria-hidden="true">
       <i :style="{ width: `${server.startupProgress ?? 0}%` }" />
     </div>
     <div
