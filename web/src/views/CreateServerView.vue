@@ -141,7 +141,7 @@ async function submit() {
           name="memory"
           type="number"
           :label="$t('create.memory')"
-          :hint="$t('create.memory_hint')"
+          :hint="$t(`create.memory_hints.${type}`)"
           :error="errors.memory"
         />
         <TextField v-model="port" name="port" type="number" :label="$t('create.port')" :hint="$t('create.port_hint')" :error="errors.port" />

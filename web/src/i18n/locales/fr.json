@@ -188,14 +188,13 @@
   },
   "create": {
     "title": "Créer un serveur",
-    "lead": "Un serveur Vanilla, prêt en une minute environ. Tu pourras tout régler ensuite.",
+    "lead": "Prêt en une minute environ. Tu pourras tout régler ensuite.",
     "name": "Nom",
     "name_hint": "40 caractères maximum. Visible seulement dans Warden.",
     "version": "Version de Minecraft",
     "version_hint": "La dernière version stable est sélectionnée.",
     "snapshots": "Afficher les snapshots",
     "memory": "Mémoire (Go)",
-    "memory_hint": "2 Go suffisent pour quelques joueurs en Vanilla.",
     "port": "Port",
     "port_hint": "Les joueurs se connectent à ton-adresse:port.",
     "eula_before": "J'accepte le",
@@ -209,6 +208,12 @@
       "paper": "Plugins côté serveur, meilleures performances.",
       "fabric": "Mods légers et récents. Les joueurs installent les mêmes mods.",
       "neoforge": "Gros mods et modpacks. Les joueurs installent les mêmes mods."
+    },
+    "memory_hints": {
+      "vanilla": "2 Go suffisent pour quelques joueurs en Vanilla.",
+      "paper": "2 Go suffisent pour quelques joueurs, plugins compris.",
+      "fabric": "3 Go conseillés : chaque mod consomme de la mémoire.",
+      "neoforge": "4 Go conseillés, davantage pour un gros modpack."
     }
   },
   "config": {

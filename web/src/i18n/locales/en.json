@@ -188,14 +188,13 @@
   },
   "create": {
     "title": "Create a server",
-    "lead": "A Vanilla server, ready in about a minute. You can tune everything afterwards.",
+    "lead": "Ready in about a minute. You can tune everything afterwards.",
     "name": "Name",
     "name_hint": "40 characters max. Only shown in Warden.",
     "version": "Minecraft version",
     "version_hint": "The latest stable version is selected.",
     "snapshots": "Show snapshots",
     "memory": "Memory (GB)",
-    "memory_hint": "2 GB is enough for a few players on Vanilla.",
     "port": "Port",
     "port_hint": "Players connect to your-address:port.",
     "eula_before": "I accept the Mojang",
@@ -209,6 +208,12 @@
       "paper": "Server-side plugins, better performance.",
       "fabric": "Light, up-to-date mods. Players install the same mods.",
       "neoforge": "Big mods and modpacks. Players install the same mods."
+    },
+    "memory_hints": {
+      "vanilla": "2 GB is enough for a few players on Vanilla.",
+      "paper": "2 GB is enough for a few players, plugins included.",
+      "fabric": "3 GB recommended: every mod uses memory.",
+      "neoforge": "4 GB recommended, more for a big modpack."
     }
   },
   "config": {

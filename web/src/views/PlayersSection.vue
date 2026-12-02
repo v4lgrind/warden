@@ -61,7 +61,7 @@ async function remove(kind: ListKind, e: ListEntry) {
 </script>
 
 <template>
-  <section class="players">
+  <section class="players-section">
     <p class="effect" data-test="lists-effect">
       {{ server.state === 'online' ? $t('players.effect_now') : $t('players.effect_later') }}
     </p>
@@ -113,7 +113,7 @@ async function remove(kind: ListKind, e: ListEntry) {
 </template>
 
 <style scoped>
-.players {
+.players-section {
   display: flex;
   flex-direction: column;
   gap: var(--s-4);
