@@ -4,29 +4,26 @@ test.use({ locale: 'fr-FR' })
 
 test('le tableau de bord se charge en français quand le navigateur est en fr-FR', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByTestId('fleet-summary')).toContainText('9 joueurs connectés.')
   await expect(page.locator('html')).toHaveAttribute('lang', 'fr')
+  await expect(page.getByTestId('empty-state')).toContainText("Aucun serveur pour l'instant.")
 })
 
 test('bascule en anglais puis conserve le choix après rechargement', async ({ page }) => {
   await page.goto('/')
   await page.getByTestId('locale-en').click()
-  await expect(page.getByTestId('fleet-summary')).toContainText('9 players online.')
+  await expect(page.getByTestId('empty-state')).toContainText('No servers yet.')
   await page.reload()
-  await expect(page.getByTestId('fleet-summary')).toContainText('9 players online.')
+  await expect(page.getByTestId('empty-state')).toContainText('No servers yet.')
 })
 
-test('ouvre la page serveur depuis une carte, puis rafraîchit la route profonde', async ({ page }) => {
-  await page.goto('/')
-  await page.getByRole('link', { name: 'Survie' }).click()
-  await expect(page).toHaveURL(/\/servers\/survie$/)
-  await expect(page.getByRole('heading', { level: 1, name: 'Survie' })).toBeVisible()
+test('rafraîchir une route profonde garde la page (repli SPA)', async ({ page }) => {
+  await page.goto('/servers/new')
   await page.reload()
-  await expect(page.getByRole('heading', { level: 1, name: 'Survie' })).toBeVisible()
+  await expect(page.locator('select[name=version]')).toBeVisible()
 })
 
 test('pas de défilement horizontal, en FR et en EN', async ({ page }) => {
-  for (const path of ['/', '/servers/dimanche', '/servers/modded-create']) {
+  for (const path of ['/', '/servers/new', '/backups']) {
     for (const lang of ['fr', 'en']) {
       await page.goto(path)
       await page.getByTestId(`locale-${lang}`).click()
