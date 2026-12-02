@@ -24,6 +24,9 @@ func NewRouter(d Deps) http.Handler {
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found")
 	})
+	if d.Static != nil {
+		mux.Handle("/", spaHandler(d.Static))
+	}
 	return mux
 }
 
