@@ -2,7 +2,7 @@ VERSION ?= 0.1.0-dev
 # web/node_modules can contain Go packages; never let ./... walk into it.
 PKGS := ./cmd/... ./internal/... ./web
 
-.PHONY: web build test lint
+.PHONY: web build test lint clean-check
 
 web:
 	cd web && npm ci && npm run build
@@ -15,3 +15,9 @@ test:
 
 lint:
 	golangci-lint run $(PKGS)
+
+# Build and test from a clean export of HEAD (no prior web build), as CI does.
+clean-check:
+	rm -rf .clean-check && mkdir .clean-check && git archive HEAD | tar -x -C .clean-check
+	cd .clean-check && go vet $(PKGS) && go test $(PKGS)
+	rm -rf .clean-check
