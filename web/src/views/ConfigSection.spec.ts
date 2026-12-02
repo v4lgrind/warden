@@ -98,6 +98,11 @@ describe('ConfigSection', () => {
     await flushPromises()
     expect(saved).toEqual({ changes: { difficulty: 'hard', 'max-players': '7' } })
     expect(w.find('[data-test="save-bar"]').exists()).toBe(false)
+    expect(w.text()).toContain('Enregistré.')
+    // The confirmation belongs to the tab that was saved.
+    await w.get('[data-test="config-tab-paper"]').trigger('click')
+    await flushPromises()
+    expect(w.text()).not.toContain('Enregistré.')
   })
 
   it('une erreur 422 s’affiche sous le champ concerné', async () => {

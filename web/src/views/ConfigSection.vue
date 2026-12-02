@@ -79,6 +79,7 @@ async function load(k: ConfigKind) {
 }
 onMounted(() => load('props'))
 watch(tab, (t) => {
+  saved.value = false
   if (t === 'paper' && !state.paper.loaded) void load('paper')
 })
 
