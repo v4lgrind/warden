@@ -96,7 +96,10 @@ func (s *Service) now() time.Time {
 // Wait blocks until background operations (pull, start, stop) finish. Tests use it.
 func (s *Service) Wait() { s.jobs.Wait() }
 
-func containerName(id string) string { return "warden-" + id }
+// ContainerName is the Docker container name of a server.
+func ContainerName(id string) string { return "warden-" + id }
+
+func containerName(id string) string { return ContainerName(id) }
 
 func (s *Service) serverDir(id string) string { return filepath.Join(s.DataDir, "servers", id) }
 

@@ -3,6 +3,7 @@ module warden
 go 1.27.4
 
 require (
+	github.com/coder/websocket v1.8.15
 	github.com/containerd/errdefs v1.0.0
 	github.com/klauspost/compress v1.20.5
 	github.com/moby/moby/api v1.57.0
