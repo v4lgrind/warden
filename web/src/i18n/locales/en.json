@@ -160,7 +160,23 @@
     "eula_required": "You must accept Mojang's EULA to run a server.",
     "confirm_mismatch": "The name does not match.",
     "server_not_running": "The server is not running: start it to send commands.",
-    "command_failed": "The command could not be sent."
+    "command_failed": "The command could not be sent.",
+    "config": {
+      "not_a_number": "Not a number.",
+      "out_of_range": "Value outside the allowed range.",
+      "not_allowed": "Value not allowed.",
+      "managed": "This setting is managed by Warden.",
+      "missing_key": "This setting does not exist in this file."
+    },
+    "not_paper": "This server is not a Paper server.",
+    "type_invalid": "Unknown server type.",
+    "mojang_unavailable": "Mojang is not answering: the name cannot be checked. Try again in a moment.",
+    "player_not_found": "No Minecraft player has this name.",
+    "name_invalid": "Invalid name: 1 to 16 letters, digits or _.",
+    "syntax_error": "Syntax error.",
+    "path_invalid": "Invalid path.",
+    "path_forbidden": "This file cannot be edited here.",
+    "file_too_large": "File too large (1 MiB max)."
   },
   "danger": {
     "title": "Delete this server",
@@ -187,5 +203,31 @@
     "eula_after": ".",
     "submit": "Create and start",
     "after": "The first start downloads Minecraft: allow a minute or two."
+  },
+  "config": {
+    "tabs": {
+      "server": "Server",
+      "paper": "Paper",
+      "files": "Files"
+    },
+    "search": "Search settings",
+    "show_advanced": "Show advanced settings",
+    "managed": "Managed by Warden",
+    "worldgen": "Only applies to new worlds.",
+    "other_keys": "Other keys in the file",
+    "missing": "The server has not started yet: these are the defaults, and your changes apply on first start.",
+    "saved": "Saved.",
+    "no_match": "No setting matches.",
+    "secret_placeholder": "Unchanged",
+    "save": {
+      "label": "Unsaved changes",
+      "changes": "No changes | 1 change | {n} changes",
+      "cancel": "Cancel",
+      "submit": "Save"
+    },
+    "restart": {
+      "text": "Changes apply the next time the server starts.",
+      "button": "Restart now"
+    }
   }
 }

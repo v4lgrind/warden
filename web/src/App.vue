@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { watch } from 'vue'
+import { onBeforeUnmount, watch } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 import { useServersStore } from '@/stores/servers'
 import AppTopBar from '@/components/AppTopBar.vue'
@@ -14,6 +14,7 @@ watch(
   (inApp) => (inApp ? store.startPolling() : store.stopPolling()),
   { immediate: true },
 )
+onBeforeUnmount(() => store.stopPolling())
 </script>
 
 <template>

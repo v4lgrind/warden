@@ -26,6 +26,8 @@ export interface ServerSummary {
   startupProgress?: number
   /** Estimated seconds until the server is ready, while starting. */
   startupEtaSeconds?: number
+  /** The configuration changed after the running server started. */
+  needsRestart?: boolean
 }
 
 /** An i18n key and its parameters: the UI translates, the domain decides. */

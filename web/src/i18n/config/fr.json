@@ -1,0 +1,394 @@
+{
+ "props": {
+  "max-players": {
+   "label": "Joueurs max",
+   "help": "Nombre maximum de joueurs connectés en même temps."
+  },
+  "white-list": {
+   "label": "Liste blanche",
+   "help": "Seuls les joueurs de la liste blanche peuvent se connecter."
+  },
+  "enforce-whitelist": {
+   "label": "Appliquer la liste blanche",
+   "help": "Expulse les joueurs connectés qui ne sont plus sur la liste au rechargement."
+  },
+  "online-mode": {
+   "label": "Comptes officiels uniquement",
+   "help": "Vérifie les comptes auprès de Mojang. À désactiver seulement derrière un proxy."
+  },
+  "player-idle-timeout": {
+   "label": "Expulsion pour inactivité",
+   "help": "Minutes avant d'expulser un joueur inactif (0 : jamais)."
+  },
+  "spawn-protection": {
+   "label": "Protection du spawn",
+   "help": "Rayon en blocs autour du spawn que seuls les opérateurs peuvent modifier (0 : aucune)."
+  },
+  "allow-flight": {
+   "label": "Autoriser le vol",
+   "help": "Évite d'expulser les joueurs qui volent en survie (mods, plugins)."
+  },
+  "op-permission-level": {
+   "label": "Niveau des opérateurs",
+   "help": "Niveau de permission donné par /op (1 à 4)."
+  },
+  "function-permission-level": {
+   "label": "Niveau des fonctions",
+   "help": "Niveau de permission des fonctions de datapacks."
+  },
+  "hide-online-players": {
+   "label": "Masquer les joueurs",
+   "help": "N'affiche pas la liste des joueurs dans la liste des serveurs."
+  },
+  "enforce-secure-profile": {
+   "label": "Profils signés obligatoires",
+   "help": "Refuse les joueurs sans clé de signature Mojang."
+  },
+  "prevent-proxy-connections": {
+   "label": "Bloquer les proxys",
+   "help": "Expulse les joueurs dont la connexion ne correspond pas à celle vue par Mojang."
+  },
+  "force-gamemode": {
+   "label": "Forcer le mode de jeu",
+   "help": "Remet le mode de jeu par défaut à chaque connexion."
+  },
+  "chat-spam-threshold-seconds": {
+   "label": "Seuil anti-spam du chat",
+   "help": "Au-delà, le joueur est expulsé (0 : désactivé)."
+  },
+  "command-spam-threshold-seconds": {
+   "label": "Seuil anti-spam des commandes",
+   "help": "Au-delà, le joueur est expulsé (0 : désactivé)."
+  },
+  "rate-limit": {
+   "label": "Limite de paquets",
+   "help": "Paquets par seconde avant expulsion (0 : aucune)."
+  },
+  "difficulty": {
+   "label": "Difficulté",
+   "help": "S'applique tout de suite après le redémarrage.",
+   "values": {
+    "peaceful": "Paisible",
+    "easy": "Facile",
+    "normal": "Normal",
+    "hard": "Difficile"
+   }
+  },
+  "gamemode": {
+   "label": "Mode de jeu",
+   "help": "Mode des nouveaux joueurs.",
+   "values": {
+    "survival": "Survie",
+    "creative": "Créatif",
+    "adventure": "Aventure",
+    "spectator": "Spectateur"
+   }
+  },
+  "hardcore": {
+   "label": "Hardcore",
+   "help": "Une seule vie : les joueurs morts passent spectateurs."
+  },
+  "pause-when-empty-seconds": {
+   "label": "Pause quand vide",
+   "help": "Secondes sans joueur avant de mettre le serveur en pause (-1 : jamais)."
+  },
+  "level-seed": {
+   "label": "Graine du monde",
+   "help": "Laisser vide pour une graine aléatoire."
+  },
+  "level-type": {
+   "label": "Type de monde",
+   "help": "Forme du terrain généré.",
+   "values": {
+    "minecraft:normal": "Normal",
+    "minecraft:flat": "Plat",
+    "minecraft:large_biomes": "Grands biomes",
+    "minecraft:amplified": "Amplifié",
+    "minecraft:single_biome_surface": "Biome unique"
+   }
+  },
+  "generate-structures": {
+   "label": "Générer les structures",
+   "help": "Villages, temples, etc."
+  },
+  "generator-settings": {
+   "label": "Réglages du générateur",
+   "help": "Personnalisation au format JSON (monde plat, etc.)."
+  },
+  "level-name": {
+   "label": "Dossier du monde",
+   "help": "Changer de nom charge ou crée un autre monde."
+  },
+  "max-world-size": {
+   "label": "Taille max du monde",
+   "help": "Rayon de la bordure du monde, en blocs."
+  },
+  "initial-enabled-packs": {
+   "label": "Datapacks activés au départ",
+   "help": "Liste séparée par des virgules."
+  },
+  "initial-disabled-packs": {
+   "label": "Datapacks désactivés au départ",
+   "help": "Liste séparée par des virgules."
+  },
+  "region-file-compression": {
+   "label": "Compression des régions",
+   "help": "Algorithme de compression des fichiers de région.",
+   "values": {
+    "deflate": "Deflate",
+    "lz4": "LZ4",
+    "none": "Aucune"
+   }
+  },
+  "sync-chunk-writes": {
+   "label": "Écritures synchrones",
+   "help": "Plus sûr en cas de crash, un peu plus lent."
+  },
+  "motd": {
+   "label": "Message d'accueil",
+   "help": "Affiché sous le nom du serveur dans la liste. Les codes § colorent le texte."
+  },
+  "enable-status": {
+   "label": "Visible dans la liste",
+   "help": "Le serveur répond aux demandes d'état."
+  },
+  "enable-legacy-status": {
+   "label": "État pour anciens clients",
+   "help": "Répond aux clients d'avant 1.7."
+  },
+  "enable-code-of-conduct": {
+   "label": "Code de conduite",
+   "help": "Charge les fichiers du dossier codeofconduct."
+  },
+  "bug-report-link": {
+   "label": "Lien de signalement",
+   "help": "URL proposée aux joueurs pour signaler un bug."
+  },
+  "status-contact-details": {
+   "label": "Contact du serveur",
+   "help": "Coordonnées pour les propriétaires, non affichées aux joueurs."
+  },
+  "log-ips": {
+   "label": "Adresses IP dans les logs",
+   "help": "Affiche l'IP des joueurs dans la console."
+  },
+  "view-distance": {
+   "label": "Distance d'affichage",
+   "help": "Rayon en chunks envoyé aux joueurs (3 à 32)."
+  },
+  "simulation-distance": {
+   "label": "Distance de simulation",
+   "help": "Rayon en chunks où les entités bougent (3 à 32)."
+  },
+  "entity-broadcast-range-percentage": {
+   "label": "Portée des entités",
+   "help": "Distance d'envoi des entités, en pourcentage."
+  },
+  "max-tick-time": {
+   "label": "Temps max d'un tick",
+   "help": "Millisecondes avant que le chien de garde arrête le serveur (-1 : désactivé)."
+  },
+  "network-compression-threshold": {
+   "label": "Seuil de compression réseau",
+   "help": "Taille en octets à partir de laquelle les paquets sont compressés."
+  },
+  "max-chained-neighbor-updates": {
+   "label": "Mises à jour en chaîne",
+   "help": "Limite des mises à jour de blocs voisins enchaînées."
+  },
+  "use-native-transport": {
+   "label": "Transport réseau natif",
+   "help": "Optimisation réseau sous Linux."
+  },
+  "resource-pack": {
+   "label": "Pack de ressources",
+   "help": "URL de téléchargement (250 Mio max)."
+  },
+  "resource-pack-sha1": {
+   "label": "SHA-1 du pack",
+   "help": "Empreinte pour vérifier le pack."
+  },
+  "resource-pack-id": {
+   "label": "Identifiant du pack",
+   "help": "UUID du pack, facultatif."
+  },
+  "require-resource-pack": {
+   "label": "Pack obligatoire",
+   "help": "Déconnecte les joueurs qui le refusent."
+  },
+  "resource-pack-prompt": {
+   "label": "Message du pack",
+   "help": "Texte affiché quand le pack est demandé."
+  },
+  "server-port": {
+   "label": "Port du serveur",
+   "help": "Choisi à la création."
+  },
+  "server-ip": {
+   "label": "Adresse d'écoute",
+   "help": "À laisser vide dans un conteneur."
+  },
+  "enable-rcon": {
+   "label": "RCON",
+   "help": "Utilisé par Warden pour la console."
+  },
+  "rcon.port": {
+   "label": "Port RCON",
+   "help": "Interne au conteneur."
+  },
+  "rcon.password": {
+   "label": "Mot de passe RCON",
+   "help": "Généré par Warden."
+  },
+  "broadcast-rcon-to-ops": {
+   "label": "Relayer RCON aux opérateurs",
+   "help": "Les opérateurs voient les commandes envoyées par la console Warden."
+  },
+  "broadcast-console-to-ops": {
+   "label": "Relayer la console aux opérateurs",
+   "help": "Les opérateurs voient les commandes de la console."
+  },
+  "enable-query": {
+   "label": "Protocole Query",
+   "help": "Expose des informations via le protocole query (UDP)."
+  },
+  "query.port": {
+   "label": "Port Query",
+   "help": "Port UDP du protocole query."
+  },
+  "accepts-transfers": {
+   "label": "Accepter les transferts",
+   "help": "Accepte les joueurs transférés depuis un autre serveur."
+  },
+  "allowed-connection-ids": {
+   "label": "Identifiants de connexion autorisés",
+   "help": "Liste séparée par des virgules."
+  },
+  "key-rotation-period-seconds": {
+   "label": "Rotation des clés",
+   "help": "Secondes minimum avant de régénérer les clés du serveur."
+  },
+  "enable-jmx-monitoring": {
+   "label": "Supervision JMX",
+   "help": "Expose les temps de tick via JMX."
+  },
+  "text-filtering-config": {
+   "label": "Filtre de texte",
+   "help": "Configuration du filtre de chat (Realms)."
+  },
+  "text-filtering-version": {
+   "label": "Version du filtre",
+   "help": "Format de la configuration du filtre (0 ou 1)."
+  },
+  "management-server-enabled": {
+   "label": "Protocole de gestion",
+   "help": "Active le protocole de gestion du serveur Minecraft."
+  },
+  "management-server-host": {
+   "label": "Hôte de gestion",
+   "help": "Adresse d'écoute du protocole de gestion."
+  },
+  "management-server-port": {
+   "label": "Port de gestion",
+   "help": "Port du protocole de gestion (0 : automatique)."
+  },
+  "management-server-secret": {
+   "label": "Secret de gestion",
+   "help": "Laisser vide pour le garder inchangé."
+  },
+  "management-server-tls-enabled": {
+   "label": "TLS de gestion",
+   "help": "Chiffre le protocole de gestion."
+  },
+  "management-server-tls-keystore": {
+   "label": "Keystore TLS",
+   "help": "Chemin du keystore."
+  },
+  "management-server-tls-keystore-password": {
+   "label": "Mot de passe du keystore",
+   "help": "Laisser vide pour le garder inchangé."
+  },
+  "management-server-allowed-origins": {
+   "label": "Origines autorisées",
+   "help": "Origines autorisées pour le protocole de gestion."
+  },
+  "status-heartbeat-interval": {
+   "label": "Intervalle de battement",
+   "help": "Notifications périodiques du protocole de gestion (0 : désactivé)."
+  }
+ },
+ "paper": {
+  "bukkit.yml:spawn-limits.monsters": {
+   "label": "Limite de monstres",
+   "help": "Monstres max par joueur."
+  },
+  "bukkit.yml:spawn-limits.animals": {
+   "label": "Limite d'animaux",
+   "help": "Animaux max par joueur."
+  },
+  "bukkit.yml:spawn-limits.water-animals": {
+   "label": "Limite d'animaux aquatiques",
+   "help": "Créatures aquatiques max par joueur."
+  },
+  "bukkit.yml:spawn-limits.ambient": {
+   "label": "Limite d'ambiance",
+   "help": "Chauves-souris max par joueur."
+  },
+  "bukkit.yml:ticks-per.monster-spawns": {
+   "label": "Fréquence d'apparition des monstres",
+   "help": "Ticks entre deux tentatives (plus grand = moins de calcul)."
+  },
+  "spigot.yml:world-settings.default.mob-spawn-range": {
+   "label": "Portée d'apparition",
+   "help": "Rayon en chunks où les monstres apparaissent."
+  },
+  "config/paper-world-defaults.yml:entities.spawning.per-player-mob-spawns": {
+   "label": "Apparitions par joueur",
+   "help": "Répartit les limites de monstres entre les joueurs."
+  },
+  "spigot.yml:world-settings.default.entity-activation-range.monsters": {
+   "label": "Activation des monstres",
+   "help": "Distance en blocs où les monstres sont actifs."
+  },
+  "spigot.yml:world-settings.default.entity-activation-range.animals": {
+   "label": "Activation des animaux",
+   "help": "Distance en blocs où les animaux sont actifs."
+  },
+  "spigot.yml:world-settings.default.merge-radius.item": {
+   "label": "Fusion des objets au sol",
+   "help": "Rayon de fusion des objets identiques (réduit le lag)."
+  },
+  "config/paper-world-defaults.yml:environment.optimize-explosions": {
+   "label": "Explosions optimisées",
+   "help": "Calcul plus rapide des explosions."
+  },
+  "config/paper-world-defaults.yml:misc.redstone-implementation": {
+   "label": "Moteur de redstone",
+   "help": "Alternate Current est le plus rapide.",
+   "values": {
+    "VANILLA": "Vanilla",
+    "EIGENCRAFT": "Eigencraft",
+    "ALTERNATE_CURRENT": "Alternate Current"
+   }
+  },
+  "config/paper-world-defaults.yml:chunks.max-auto-save-chunks-per-tick": {
+   "label": "Chunks sauvegardés par tick",
+   "help": "Étale la sauvegarde automatique."
+  },
+  "config/paper-world-defaults.yml:anticheat.anti-xray.enabled": {
+   "label": "Anti-xray",
+   "help": "Cache les minerais à travers les blocs."
+  }
+ },
+ "categories": {
+  "players": "Joueurs",
+  "gameplay": "Partie",
+  "world": "Monde",
+  "display": "Liste des serveurs",
+  "performance": "Performances",
+  "resourcepack": "Pack de ressources",
+  "network": "Réseau",
+  "management": "Protocole de gestion",
+  "spawning": "Apparitions"
+ }
+}

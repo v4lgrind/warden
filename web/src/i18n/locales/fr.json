@@ -160,7 +160,23 @@
     "eula_required": "Il faut accepter l'EULA de Mojang pour lancer un serveur.",
     "confirm_mismatch": "Le nom ne correspond pas.",
     "server_not_running": "Le serveur n'est pas en marche : démarre-le pour envoyer des commandes.",
-    "command_failed": "La commande n'a pas pu être envoyée."
+    "command_failed": "La commande n'a pas pu être envoyée.",
+    "config": {
+      "not_a_number": "Ce n’est pas un nombre.",
+      "out_of_range": "Valeur hors des limites autorisées.",
+      "not_allowed": "Valeur non autorisée.",
+      "managed": "Ce réglage est géré par Warden.",
+      "missing_key": "Ce réglage n’existe pas dans ce fichier."
+    },
+    "not_paper": "Ce serveur n’est pas un serveur Paper.",
+    "type_invalid": "Type de serveur inconnu.",
+    "mojang_unavailable": "Mojang ne répond pas : impossible de vérifier le pseudo. Réessaie dans un instant.",
+    "player_not_found": "Aucun joueur Minecraft ne porte ce pseudo.",
+    "name_invalid": "Pseudo invalide : 1 à 16 lettres, chiffres ou _.",
+    "syntax_error": "Erreur de syntaxe.",
+    "path_invalid": "Chemin invalide.",
+    "path_forbidden": "Ce fichier ne peut pas être modifié ici.",
+    "file_too_large": "Fichier trop volumineux (1 Mio max)."
   },
   "danger": {
     "title": "Supprimer ce serveur",
@@ -187,5 +203,31 @@
     "eula_after": "de Mojang.",
     "submit": "Créer et démarrer",
     "after": "Le premier démarrage télécharge Minecraft : compte une à deux minutes."
+  },
+  "config": {
+    "tabs": {
+      "server": "Serveur",
+      "paper": "Paper",
+      "files": "Fichiers"
+    },
+    "search": "Chercher un réglage",
+    "show_advanced": "Afficher les réglages avancés",
+    "managed": "Géré par Warden",
+    "worldgen": "S'applique seulement aux nouveaux mondes.",
+    "other_keys": "Autres clés du fichier",
+    "missing": "Le serveur n’a pas encore démarré : ces valeurs sont celles par défaut, et tes changements seront appliqués au premier démarrage.",
+    "saved": "Enregistré.",
+    "no_match": "Aucun réglage ne correspond.",
+    "secret_placeholder": "Inchangé",
+    "save": {
+      "label": "Changements non enregistrés",
+      "changes": "Aucun changement | 1 changement | {n} changements",
+      "cancel": "Annuler",
+      "submit": "Enregistrer"
+    },
+    "restart": {
+      "text": "Les changements s’appliqueront au prochain démarrage.",
+      "button": "Redémarrer maintenant"
+    }
   }
 }
