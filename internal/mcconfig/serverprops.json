@@ -1,0 +1,590 @@
+[
+ {
+  "key": "max-players",
+  "type": "int",
+  "default": "20",
+  "category": "players",
+  "advanced": false,
+  "min": 0,
+  "max": 2147483647
+ },
+ {
+  "key": "white-list",
+  "type": "bool",
+  "default": "false",
+  "category": "players",
+  "advanced": false
+ },
+ {
+  "key": "enforce-whitelist",
+  "type": "bool",
+  "default": "false",
+  "category": "players",
+  "advanced": false
+ },
+ {
+  "key": "online-mode",
+  "type": "bool",
+  "default": "true",
+  "category": "players",
+  "advanced": false
+ },
+ {
+  "key": "player-idle-timeout",
+  "type": "int",
+  "default": "0",
+  "category": "players",
+  "advanced": false,
+  "min": 0
+ },
+ {
+  "key": "spawn-protection",
+  "type": "int",
+  "default": "16",
+  "category": "players",
+  "advanced": false,
+  "min": 0
+ },
+ {
+  "key": "allow-flight",
+  "type": "bool",
+  "default": "false",
+  "category": "players",
+  "advanced": false
+ },
+ {
+  "key": "op-permission-level",
+  "type": "int",
+  "default": "4",
+  "category": "players",
+  "advanced": true,
+  "min": 0,
+  "max": 4
+ },
+ {
+  "key": "function-permission-level",
+  "type": "int",
+  "default": "2",
+  "category": "players",
+  "advanced": true,
+  "min": 1,
+  "max": 4
+ },
+ {
+  "key": "hide-online-players",
+  "type": "bool",
+  "default": "false",
+  "category": "players",
+  "advanced": true
+ },
+ {
+  "key": "enforce-secure-profile",
+  "type": "bool",
+  "default": "true",
+  "category": "players",
+  "advanced": true
+ },
+ {
+  "key": "prevent-proxy-connections",
+  "type": "bool",
+  "default": "false",
+  "category": "players",
+  "advanced": true
+ },
+ {
+  "key": "force-gamemode",
+  "type": "bool",
+  "default": "false",
+  "category": "players",
+  "advanced": true
+ },
+ {
+  "key": "chat-spam-threshold-seconds",
+  "type": "int",
+  "default": "10",
+  "category": "players",
+  "advanced": true,
+  "min": 0
+ },
+ {
+  "key": "command-spam-threshold-seconds",
+  "type": "int",
+  "default": "10",
+  "category": "players",
+  "advanced": true,
+  "min": 0
+ },
+ {
+  "key": "rate-limit",
+  "type": "int",
+  "default": "0",
+  "category": "players",
+  "advanced": true,
+  "min": 0
+ },
+ {
+  "key": "difficulty",
+  "type": "enum",
+  "default": "easy",
+  "category": "gameplay",
+  "advanced": false,
+  "values": [
+   "peaceful",
+   "easy",
+   "normal",
+   "hard"
+  ]
+ },
+ {
+  "key": "gamemode",
+  "type": "enum",
+  "default": "survival",
+  "category": "gameplay",
+  "advanced": false,
+  "values": [
+   "survival",
+   "creative",
+   "adventure",
+   "spectator"
+  ]
+ },
+ {
+  "key": "hardcore",
+  "type": "bool",
+  "default": "false",
+  "category": "gameplay",
+  "advanced": false,
+  "worldgen": true
+ },
+ {
+  "key": "pause-when-empty-seconds",
+  "type": "int",
+  "default": "60",
+  "category": "gameplay",
+  "advanced": false,
+  "min": -1
+ },
+ {
+  "key": "level-seed",
+  "type": "string",
+  "default": "",
+  "category": "world",
+  "advanced": false,
+  "worldgen": true
+ },
+ {
+  "key": "level-type",
+  "type": "enum",
+  "default": "minecraft:normal",
+  "category": "world",
+  "advanced": false,
+  "worldgen": true,
+  "values": [
+   "minecraft:normal",
+   "minecraft:flat",
+   "minecraft:large_biomes",
+   "minecraft:amplified",
+   "minecraft:single_biome_surface"
+  ]
+ },
+ {
+  "key": "generate-structures",
+  "type": "bool",
+  "default": "true",
+  "category": "world",
+  "advanced": true,
+  "worldgen": true
+ },
+ {
+  "key": "generator-settings",
+  "type": "string",
+  "default": "{}",
+  "category": "world",
+  "advanced": true,
+  "worldgen": true
+ },
+ {
+  "key": "level-name",
+  "type": "string",
+  "default": "world",
+  "category": "world",
+  "advanced": true,
+  "worldgen": true
+ },
+ {
+  "key": "max-world-size",
+  "type": "int",
+  "default": "29999984",
+  "category": "world",
+  "advanced": true,
+  "min": 1,
+  "max": 29999984
+ },
+ {
+  "key": "initial-enabled-packs",
+  "type": "string",
+  "default": "vanilla",
+  "category": "world",
+  "advanced": true,
+  "worldgen": true
+ },
+ {
+  "key": "initial-disabled-packs",
+  "type": "string",
+  "default": "",
+  "category": "world",
+  "advanced": true,
+  "worldgen": true
+ },
+ {
+  "key": "region-file-compression",
+  "type": "enum",
+  "default": "deflate",
+  "category": "world",
+  "advanced": true,
+  "values": [
+   "deflate",
+   "lz4",
+   "none"
+  ]
+ },
+ {
+  "key": "sync-chunk-writes",
+  "type": "bool",
+  "default": "true",
+  "category": "world",
+  "advanced": true
+ },
+ {
+  "key": "motd",
+  "type": "string",
+  "default": "A Minecraft Server",
+  "category": "display",
+  "advanced": false
+ },
+ {
+  "key": "enable-status",
+  "type": "bool",
+  "default": "true",
+  "category": "display",
+  "advanced": true
+ },
+ {
+  "key": "enable-legacy-status",
+  "type": "bool",
+  "default": "true",
+  "category": "display",
+  "advanced": true,
+  "minVersion": "26.4"
+ },
+ {
+  "key": "enable-code-of-conduct",
+  "type": "bool",
+  "default": "false",
+  "category": "display",
+  "advanced": true
+ },
+ {
+  "key": "bug-report-link",
+  "type": "string",
+  "default": "",
+  "category": "display",
+  "advanced": true
+ },
+ {
+  "key": "status-contact-details",
+  "type": "string",
+  "default": "",
+  "category": "display",
+  "advanced": true,
+  "minVersion": "26.4"
+ },
+ {
+  "key": "log-ips",
+  "type": "bool",
+  "default": "true",
+  "category": "display",
+  "advanced": true
+ },
+ {
+  "key": "view-distance",
+  "type": "int",
+  "default": "10",
+  "category": "performance",
+  "advanced": false,
+  "min": 3,
+  "max": 32
+ },
+ {
+  "key": "simulation-distance",
+  "type": "int",
+  "default": "10",
+  "category": "performance",
+  "advanced": false,
+  "min": 3,
+  "max": 32
+ },
+ {
+  "key": "entity-broadcast-range-percentage",
+  "type": "int",
+  "default": "100",
+  "category": "performance",
+  "advanced": true,
+  "min": 10,
+  "max": 1000
+ },
+ {
+  "key": "max-tick-time",
+  "type": "int",
+  "default": "60000",
+  "category": "performance",
+  "advanced": true,
+  "min": -1
+ },
+ {
+  "key": "network-compression-threshold",
+  "type": "int",
+  "default": "256",
+  "category": "performance",
+  "advanced": true,
+  "min": -1
+ },
+ {
+  "key": "max-chained-neighbor-updates",
+  "type": "int",
+  "default": "1000000",
+  "category": "performance",
+  "advanced": true
+ },
+ {
+  "key": "use-native-transport",
+  "type": "bool",
+  "default": "true",
+  "category": "performance",
+  "advanced": true
+ },
+ {
+  "key": "resource-pack",
+  "type": "string",
+  "default": "",
+  "category": "resourcepack",
+  "advanced": true
+ },
+ {
+  "key": "resource-pack-sha1",
+  "type": "string",
+  "default": "",
+  "category": "resourcepack",
+  "advanced": true
+ },
+ {
+  "key": "resource-pack-id",
+  "type": "string",
+  "default": "",
+  "category": "resourcepack",
+  "advanced": true
+ },
+ {
+  "key": "require-resource-pack",
+  "type": "bool",
+  "default": "false",
+  "category": "resourcepack",
+  "advanced": true
+ },
+ {
+  "key": "resource-pack-prompt",
+  "type": "string",
+  "default": "",
+  "category": "resourcepack",
+  "advanced": true
+ },
+ {
+  "key": "server-port",
+  "type": "int",
+  "default": "25565",
+  "category": "network",
+  "advanced": true,
+  "managed": true,
+  "min": 1,
+  "max": 65534
+ },
+ {
+  "key": "server-ip",
+  "type": "string",
+  "default": "",
+  "category": "network",
+  "advanced": true
+ },
+ {
+  "key": "enable-rcon",
+  "type": "bool",
+  "default": "false",
+  "category": "network",
+  "advanced": true,
+  "managed": true
+ },
+ {
+  "key": "rcon.port",
+  "type": "int",
+  "default": "25575",
+  "category": "network",
+  "advanced": true,
+  "managed": true,
+  "min": 1,
+  "max": 65534
+ },
+ {
+  "key": "rcon.password",
+  "type": "string",
+  "default": "",
+  "category": "network",
+  "advanced": true,
+  "managed": true,
+  "secret": true
+ },
+ {
+  "key": "broadcast-rcon-to-ops",
+  "type": "bool",
+  "default": "true",
+  "category": "network",
+  "advanced": true
+ },
+ {
+  "key": "broadcast-console-to-ops",
+  "type": "bool",
+  "default": "true",
+  "category": "network",
+  "advanced": true
+ },
+ {
+  "key": "enable-query",
+  "type": "bool",
+  "default": "false",
+  "category": "network",
+  "advanced": true
+ },
+ {
+  "key": "query.port",
+  "type": "int",
+  "default": "25565",
+  "category": "network",
+  "advanced": true,
+  "min": 1,
+  "max": 65534
+ },
+ {
+  "key": "accepts-transfers",
+  "type": "bool",
+  "default": "false",
+  "category": "network",
+  "advanced": true
+ },
+ {
+  "key": "allowed-connection-ids",
+  "type": "string",
+  "default": "",
+  "category": "network",
+  "advanced": true,
+  "minVersion": "26.4"
+ },
+ {
+  "key": "key-rotation-period-seconds",
+  "type": "int",
+  "default": "60",
+  "category": "network",
+  "advanced": true,
+  "minVersion": "26.4",
+  "min": 0
+ },
+ {
+  "key": "enable-jmx-monitoring",
+  "type": "bool",
+  "default": "false",
+  "category": "network",
+  "advanced": true
+ },
+ {
+  "key": "text-filtering-config",
+  "type": "string",
+  "default": "",
+  "category": "network",
+  "advanced": true
+ },
+ {
+  "key": "text-filtering-version",
+  "type": "int",
+  "default": "0",
+  "category": "network",
+  "advanced": true,
+  "min": 0,
+  "max": 1
+ },
+ {
+  "key": "management-server-enabled",
+  "type": "bool",
+  "default": "false",
+  "category": "management",
+  "advanced": true
+ },
+ {
+  "key": "management-server-host",
+  "type": "string",
+  "default": "localhost",
+  "category": "management",
+  "advanced": true
+ },
+ {
+  "key": "management-server-port",
+  "type": "int",
+  "default": "0",
+  "category": "management",
+  "advanced": true,
+  "min": 0,
+  "max": 65535
+ },
+ {
+  "key": "management-server-secret",
+  "type": "string",
+  "default": "",
+  "category": "management",
+  "advanced": true,
+  "secret": true
+ },
+ {
+  "key": "management-server-tls-enabled",
+  "type": "bool",
+  "default": "true",
+  "category": "management",
+  "advanced": true
+ },
+ {
+  "key": "management-server-tls-keystore",
+  "type": "string",
+  "default": "",
+  "category": "management",
+  "advanced": true
+ },
+ {
+  "key": "management-server-tls-keystore-password",
+  "type": "string",
+  "default": "",
+  "category": "management",
+  "advanced": true,
+  "secret": true
+ },
+ {
+  "key": "management-server-allowed-origins",
+  "type": "string",
+  "default": "",
+  "category": "management",
+  "advanced": true
+ },
+ {
+  "key": "status-heartbeat-interval",
+  "type": "int",
+  "default": "0",
+  "category": "management",
+  "advanced": true,
+  "min": 0
+ }
+]

@@ -51,10 +51,12 @@ type Server struct {
 // View is a server plus its live state.
 type View struct {
 	Server
-	State   string
-	Crash   string // stable code when State is crashed
-	Players *Players
-	Since   time.Time
+	State string
+	Crash string // stable code when State is crashed
+	// NeedsRestart is true when the configuration changed after the running server started.
+	NeedsRestart bool
+	Players      *Players
+	Since        time.Time
 }
 
 // CreateInput is what the create form sends.
@@ -220,6 +222,11 @@ func (s *Service) view(ctx context.Context, sv Server) (View, error) {
 	}
 	if v.State == StateOnline {
 		v.Players = s.playersOf(ctx, sv.ID)
+	}
+	if st.Running {
+		if changed := s.configChangedAt(ctx, sv.ID); !changed.IsZero() && changed.After(st.StartedAt) {
+			v.NeedsRestart = true
+		}
 	}
 	return v, nil
 }
