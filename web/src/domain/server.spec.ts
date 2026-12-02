@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describeHealth, sortForDashboard, summarizeFleet, type ServerSummary } from './server'
+import { describeCrash, describeHealth, sortForDashboard, summarizeFleet, type ServerSummary } from './server'
 import { demoServers } from '@/mocks/servers'
 
 function server(over: Partial<ServerSummary> = {}): ServerSummary {
@@ -26,11 +26,15 @@ describe('describeHealth', () => {
       params: { attempt: 2, max: 3 },
     })
   })
-  it('démarrage → progression', () => {
-    expect(describeHealth(server({ state: 'starting', startupProgress: 64 }))).toEqual({
-      key: 'health.starting',
-      params: { progress: 64 },
+  it('démarrage avec estimation → minutes restantes (arrondi au-dessus)', () => {
+    expect(describeHealth(server({ state: 'starting', startupProgress: 64, startupEtaSeconds: 50 }))).toEqual({
+      key: 'health.starting_eta',
+      params: { minutes: 1 },
     })
+    expect(describeHealth(server({ state: 'starting', startupEtaSeconds: 130 })).params).toEqual({ minutes: 3 })
+  })
+  it('démarrage sans estimation', () => {
+    expect(describeHealth(server({ state: 'starting' }))).toEqual({ key: 'health.starting', params: {} })
   })
   it('arrêt en cours', () => {
     expect(describeHealth(server({ state: 'stopping' })).key).toBe('health.stopping')
@@ -89,5 +93,16 @@ describe('sortForDashboard', () => {
     const list = [server({ id: 'b', name: 'B' }), server({ id: 'a', name: 'A' })]
     sortForDashboard(list)
     expect(list.map((s) => s.id)).toEqual(['b', 'a'])
+  })
+})
+
+describe('describeCrash', () => {
+  it('cause connue : le mod fautif, en mots', () => {
+    const s = server({ state: 'crashed', crash: { reason: 'java.lang.X', mod: 'create-6.0.4.jar', attempt: 1, maxAttempts: 3 } })
+    expect(describeCrash(s)).toEqual({ key: 'crash.mod_failed', params: { mod: 'create-6.0.4.jar' } })
+  })
+  it('cause inconnue : renvoie aux logs', () => {
+    const s = server({ state: 'crashed', crash: { reason: 'java.lang.X', attempt: 1, maxAttempts: 3 } })
+    expect(describeCrash(s)).toEqual({ key: 'crash.unknown', params: {} })
   })
 })

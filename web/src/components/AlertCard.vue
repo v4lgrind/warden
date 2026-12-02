@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { TriangleAlert } from 'lucide-vue-next'
-import { describeHealth, type ServerSummary } from '@/domain/server'
+import { describeCrash, describeHealth, type ServerSummary } from '@/domain/server'
 import { usePhrase } from '@/composables/phrase'
 import { useFormat } from '@/composables/format'
 import { useServersStore } from '@/stores/servers'
@@ -12,6 +12,7 @@ const phrase = usePhrase()
 const { relative } = useFormat()
 const store = useServersStore()
 const health = computed(() => phrase(describeHealth(props.server)))
+const cause = computed(() => phrase(describeCrash(props.server)))
 </script>
 
 <template>
@@ -21,7 +22,7 @@ const health = computed(() => phrase(describeHealth(props.server)))
       <h2 :id="`alert-${server.id}`">
         {{ $t('alert.title', { name: server.name, when: relative(server.stateSince) }) }}
       </h2>
-      <p v-if="server.crash"><code class="reason">{{ server.crash.reason }}</code></p>
+      <p class="cause">{{ cause }}</p>
       <p>{{ health }}</p>
     </div>
     <div class="actions">
@@ -64,12 +65,8 @@ p {
   margin-top: 2px;
   color: var(--ink-2);
 }
-.reason {
-  padding: 1px 6px;
-  border-radius: 6px;
-  background: var(--ground);
+.cause {
   color: var(--ink);
-  font: 500 var(--fs-sm) / 1.6 ui-monospace, 'SFMono-Regular', Menlo, monospace;
   overflow-wrap: anywhere;
 }
 .actions {

@@ -11,6 +11,7 @@ export function usePhrase() {
     const params: Record<string, string | number> = { ...p.params }
     if (typeof params.tps === 'number') params.tps = number(params.tps)
     if (typeof params.since === 'string') params.since = relative(params.since)
-    return t(p.key, params)
+    // Plural messages count on `minutes` (the only plural phrase param today).
+    return typeof p.params.minutes === 'number' ? t(p.key, params, p.params.minutes) : t(p.key, params)
   }
 }

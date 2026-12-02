@@ -1,14 +1,15 @@
 {
   "health": {
     "crashed": "Crashed. We already retried {attempt} of {max} times.",
-    "starting": "Starting… world {progress}% ready",
+    "starting": "Starting…",
     "stopping": "Stopping…",
     "stopped": "Stopped {since}",
     "smooth": "Running smoothly ({tps} TPS)",
     "slightly_slow": "A little slow ({tps} TPS)",
     "lagging": "Lagging ({tps} TPS)",
     "memory_high": "Memory almost full ({percent}%)",
-    "online": "Online"
+    "online": "Online",
+    "starting_eta": "About a minute left | About {minutes} minutes left"
   },
   "fleet": {
     "players": "No players online. | {n} player online. | {n} players online.",
@@ -58,7 +59,8 @@
     "subtitle": "{type} {version} · port {port}",
     "players": "of {max} players | of {max} players | of {max} players",
     "memory": "Memory: {used} of {limit} GB",
-    "memory_label": "Memory used"
+    "memory_label": "Memory used",
+    "world_ready": "of the world ready"
   },
   "alert": {
     "title": "“{name}” crashed {when}"
@@ -86,18 +88,19 @@
     "tasks": "Tasks",
     "players": "Players"
   },
-  "stat": {
-    "players": "Players",
-    "memory": "Memory",
-    "cpu": "CPU",
-    "tps": "TPS",
-    "memory_value": "{used} / {limit} GB",
-    "cpu_value": "{v}%"
-  },
   "console": {
     "title": "Console",
     "input_label": "Command to send to the server",
     "placeholder": "Type a command, e.g. say Hello",
     "send": "Send"
+  },
+  "crash": {
+    "mod_failed": "The mod {mod} crashed the server.",
+    "unknown": "The exact cause is in the logs.",
+    "when": "({when})"
+  },
+  "vitals": {
+    "cpu": "CPU: {v}%",
+    "title": "Live status"
   }
 }

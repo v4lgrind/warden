@@ -23,7 +23,7 @@ export const useServersStore = defineStore('servers', () => {
     const s = byId(id)
     if (!s) return
     s.crash = undefined
-    update(id, { state: 'starting', startupProgress: 0, players: { ...s.players, online: 0 } })
+    update(id, { state: 'starting', startupProgress: 0, startupEtaSeconds: 2, players: { ...s.players, online: 0 } })
     const timer = setInterval(() => {
       const cur = byId(id)
       if (!cur || cur.state !== 'starting') return clearInterval(timer)
@@ -36,6 +36,7 @@ export const useServersStore = defineStore('servers', () => {
       update(id, {
         state: 'online',
         startupProgress: undefined,
+        startupEtaSeconds: undefined,
         tps: 20,
         cpuPercent: 9,
         memory: { usedMb: 1024, limitMb: cur.memory?.limitMb ?? 2048 },

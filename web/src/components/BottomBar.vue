@@ -52,7 +52,7 @@ const right = [third, fourth]
     height: calc(var(--bottom-bar-h) + env(safe-area-inset-bottom));
     padding-bottom: env(safe-area-inset-bottom);
     background: var(--surface);
-    box-shadow: 0 -1px 0 var(--line), 0 -8px 24px -16px rgb(34 32 28 / 0.25);
+    box-shadow: 0 -1px 0 var(--line);
   }
 }
 a {
@@ -83,7 +83,6 @@ a[aria-current='page'] {
   border-radius: 50%;
   background: var(--action);
   color: #fff;
-  box-shadow: var(--shadow-float);
   transition: transform var(--t-fast) var(--ease-out);
 }
 .create:active .fab {

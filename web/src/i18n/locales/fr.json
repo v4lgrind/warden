@@ -1,14 +1,15 @@
 {
   "health": {
     "crashed": "Arrêt brutal. On a déjà réessayé {attempt} fois sur {max}.",
-    "starting": "Démarrage… monde prêt à {progress} %",
+    "starting": "Démarrage en cours…",
     "stopping": "Arrêt en cours…",
     "stopped": "Arrêté {since}",
     "smooth": "Tout est fluide ({tps} TPS)",
     "slightly_slow": "Un peu lent ({tps} TPS)",
     "lagging": "Ça rame ({tps} TPS)",
     "memory_high": "Mémoire presque pleine ({percent} %)",
-    "online": "En ligne"
+    "online": "En ligne",
+    "starting_eta": "Encore environ une minute | Encore environ {minutes} minutes"
   },
   "fleet": {
     "players": "Aucun joueur connecté. | {n} joueur connecté. | {n} joueurs connectés.",
@@ -58,7 +59,8 @@
     "subtitle": "{type} {version} · port {port}",
     "players": "joueur sur {max} | joueur sur {max} | joueurs sur {max}",
     "memory": "Mémoire : {used} sur {limit} Go",
-    "memory_label": "Mémoire utilisée"
+    "memory_label": "Mémoire utilisée",
+    "world_ready": "du monde prêt"
   },
   "alert": {
     "title": "« {name} » s'est arrêté brutalement {when}"
@@ -86,18 +88,19 @@
     "tasks": "Tâches",
     "players": "Joueurs"
   },
-  "stat": {
-    "players": "Joueurs",
-    "memory": "Mémoire",
-    "cpu": "CPU",
-    "tps": "TPS",
-    "memory_value": "{used} / {limit} Go",
-    "cpu_value": "{v} %"
-  },
   "console": {
     "title": "Console",
     "input_label": "Commande à envoyer au serveur",
     "placeholder": "Tape une commande, ex. say Bonjour",
     "send": "Envoyer"
+  },
+  "crash": {
+    "mod_failed": "Le mod {mod} a fait planter le serveur.",
+    "unknown": "La cause exacte est dans les logs.",
+    "when": "({when})"
+  },
+  "vitals": {
+    "cpu": "Processeur : {v} %",
+    "title": "État en direct"
   }
 }

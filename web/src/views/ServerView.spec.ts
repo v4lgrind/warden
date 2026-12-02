@@ -41,10 +41,22 @@ describe('ServerView', () => {
     expect(actions.findAll('.btn-secondary').map((b) => b.text())).toEqual(secondaries)
   })
 
-  it('4 tuiles de mesure', async () => {
+  it('état vital dans la voix des cartes, sans tuiles KPI', async () => {
     const w = await mountAt('/servers/survie')
-    const values = w.findAll('[data-test="stat-value"]').map((v) => v.text())
-    expect(values).toEqual(['6 / 20', '2,6 / 4 Go', '38 %', '19,9'])
+    const vitals = w.get('[data-test="vitals"]')
+    expect(vitals.get('.big').text()).toBe('6')
+    expect(vitals.text()).toContain('joueurs sur 20')
+    expect(vitals.get('[data-test="memory"]').text()).toBe('Mémoire : 2,6 sur 4 Go')
+    expect(vitals.text()).toContain('Processeur : 38 %')
+    expect(w.findAll('[data-test="stat-value"]')).toHaveLength(0)
+  })
+
+  it('serveur en panne : en-tête traité en alerte, avec la cause en mots', async () => {
+    const w = await mountAt('/servers/modded-create')
+    const header = w.get('[data-test="server-header"]')
+    expect(header.classes()).toContain('is-crashed')
+    expect(header.get('[data-test="crash-cause"]').text()).toContain('Le mod create-6.0.4.jar a fait planter le serveur.')
+    expect(header.find('[data-test="crash-icon"]').exists()).toBe(true)
   })
 
   it('aperçu console : 8 lignes de démo et un champ de commande', async () => {
@@ -88,7 +100,7 @@ describe('ServerView — serveur hors ligne', () => {
   it('pas de tuiles de mesure vides quand le serveur est en panne ou arrêté', async () => {
     for (const id of ['modded-create', 'test-fabric']) {
       const w = await mountAt(`/servers/${id}`)
-      expect(w.findAll('[data-test="stat-value"]')).toHaveLength(0)
+      expect(w.find('[data-test="vitals"]').exists()).toBe(false)
     }
   })
 })

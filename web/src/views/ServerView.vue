@@ -1,23 +1,20 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { ArrowLeft, SendHorizontal } from 'lucide-vue-next'
-import { describeHealth } from '@/domain/server'
+import { ArrowLeft, SendHorizontal, TriangleAlert } from 'lucide-vue-next'
+import { describeCrash, describeHealth } from '@/domain/server'
 import { usePhrase } from '@/composables/phrase'
 import { useFormat } from '@/composables/format'
 import { useServersStore } from '@/stores/servers'
 import { demoConsole } from '@/mocks/console'
 import BaseButton from '@/components/BaseButton.vue'
 import StatePill from '@/components/StatePill.vue'
-import StatTile from '@/components/StatTile.vue'
 import ComingSoonView from './ComingSoonView.vue'
 import NotFoundView from './NotFoundView.vue'
 
 const props = defineProps<{ id: string; section?: string }>()
-const { t } = useI18n()
 const store = useServersStore()
 const phrase = usePhrase()
-const { number, gigabytes } = useFormat()
+const { number, gigabytes, relative } = useFormat()
 
 const SECTIONS = [
   { id: 'overview', milestone: '' },
@@ -33,20 +30,10 @@ const server = computed(() => store.byId(props.id))
 const current = computed(() => SECTIONS.find((s) => s.id === (props.section ?? 'overview')))
 const health = computed(() => (server.value ? phrase(describeHealth(server.value)) : ''))
 
-const stats = computed(() => {
-  const s = server.value
-  if (!s) return []
-  const live = s.state === 'online'
-  const dash = '—'
-  return [
-    { label: t('stat.players'), value: live ? `${s.players.online} / ${s.players.max}` : dash },
-    {
-      label: t('stat.memory'),
-      value: s.memory ? t('stat.memory_value', { used: gigabytes(s.memory.usedMb), limit: gigabytes(s.memory.limitMb) }) : dash,
-    },
-    { label: t('stat.cpu'), value: s.cpuPercent === null ? dash : t('stat.cpu_value', { v: number(s.cpuPercent, 0) }) },
-    { label: t('stat.tps'), value: s.tps === null ? dash : number(s.tps) },
-  ]
+const cause = computed(() => (server.value ? phrase(describeCrash(server.value)) : ''))
+const memoryRatio = computed(() => {
+  const m = server.value?.memory
+  return m ? Math.min(1, m.usedMb / m.limitMb) : 0
 })
 
 const lines = ref<string[]>([])
@@ -72,14 +59,21 @@ function send() {
       {{ $t('nav.servers') }}
     </RouterLink>
 
-    <section class="header" data-test="server-header">
+    <section class="header" :class="{ 'is-crashed': server.state === 'crashed' }" data-test="server-header">
+      <div v-if="server.state === 'crashed'" class="crash-icon" data-test="crash-icon" aria-hidden="true">
+        <TriangleAlert :size="26" />
+      </div>
       <div class="who">
         <StatePill :state="server.state" />
         <h1>{{ server.name }}</h1>
         <p class="sub">
           {{ $t('card.subtitle', { type: $t(`type.${server.type}`), version: server.mcVersion, port: server.port }) }}
         </p>
-        <p class="health" data-test="health">{{ health }}</p>
+        <template v-if="server.state === 'crashed'">
+          <p class="cause" data-test="crash-cause">{{ cause }} {{ $t('crash.when', { when: relative(server.stateSince) }) }}</p>
+          <p class="sub">{{ health }}</p>
+        </template>
+        <p v-else class="health" data-test="health">{{ health }}</p>
       </div>
       <div class="actions" data-test="server-actions">
         <template v-if="server.state === 'online'">
@@ -114,9 +108,30 @@ function send() {
     <ComingSoonView v-if="current.id !== 'overview'" embedded class="embedded" :title-key="`section.${current.id}`" :milestone="current.milestone" />
 
     <template v-else>
-      <div v-if="server.state !== 'crashed' && server.state !== 'stopped'" class="stats">
-        <StatTile v-for="s in stats" :key="s.label" :label="s.label" :value="s.value" />
-      </div>
+      <section v-if="server.state === 'online'" class="vitals" data-test="vitals" aria-labelledby="vitals-title">
+        <h2 id="vitals-title" class="visually-hidden">{{ $t('vitals.title') }}</h2>
+        <p class="players">
+          <span class="big">{{ server.players.online }}</span>
+          <span>{{ $t('card.players', { max: server.players.max }, server.players.online) }}</span>
+        </p>
+        <div v-if="server.memory" class="mem">
+          <p class="meta" data-test="memory">
+            {{ $t('card.memory', { used: gigabytes(server.memory.usedMb), limit: gigabytes(server.memory.limitMb) }) }}
+          </p>
+          <div
+            class="meter"
+            :class="{ high: memoryRatio >= 0.9 }"
+            role="meter"
+            :aria-label="$t('card.memory_label')"
+            :aria-valuenow="server.memory.usedMb"
+            aria-valuemin="0"
+            :aria-valuemax="server.memory.limitMb"
+          >
+            <i :style="{ width: `${memoryRatio * 100}%` }" />
+          </div>
+        </div>
+        <p v-if="server.cpuPercent !== null" class="meta">{{ $t('vitals.cpu', { v: number(server.cpuPercent, 0) }) }}</p>
+      </section>
 
       <section class="console" aria-labelledby="console-title">
         <h2 id="console-title">{{ $t('console.title') }}</h2>
@@ -235,10 +250,74 @@ h1 {
 .embedded {
   margin: 0;
 }
-.stats {
+.header.is-crashed {
+  align-items: center;
+  justify-content: flex-start;
+}
+.header.is-crashed .actions {
+  margin-left: auto;
+}
+.crash-icon {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: var(--s-5);
+  flex: none;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--r-control);
+  background: var(--bad-tint);
+  color: var(--bad);
+}
+.cause {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+}
+.vitals {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: var(--s-8);
+  padding: var(--s-6) var(--s-8);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.players {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+  color: var(--ink-2);
+  font-weight: 600;
+}
+.big {
+  color: var(--ink);
+  font-size: var(--fs-num);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.mem {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.meta {
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+}
+.meter {
+  height: 8px;
+  border-radius: var(--r-pill);
+  background: #eee9e2;
+  overflow: hidden;
+}
+.meter i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ink);
+}
+.meter.high i {
+  background: var(--bad);
 }
 .console {
   display: flex;
@@ -304,8 +383,13 @@ h1 {
   cursor: not-allowed;
 }
 @media (max-width: 899px) {
-  .stats {
-    grid-template-columns: repeat(2, 1fr);
+  .vitals {
+    grid-template-columns: 1fr;
+    gap: var(--s-4);
+  }
+  .header.is-crashed {
+    flex-wrap: wrap;
+    align-items: flex-start;
   }
 }
 @media (max-width: 719px) {

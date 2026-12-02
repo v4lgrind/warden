@@ -51,6 +51,28 @@ describe('DashboardView', () => {
     expect(survie.get('[data-test="health"]').text()).toBe('Tout est fluide (19,9 TPS)')
   })
 
+  it("l'alerte dit la cause en mots, sans extrait d'exception", async () => {
+    const w = await mountApp()
+    const alert = w.get('[data-test="alert-card"]')
+    expect(alert.text()).toContain('Le mod create-6.0.4.jar a fait planter le serveur.')
+    expect(alert.find('code').exists()).toBe(false)
+  })
+
+  it('la carte en démarrage montre la progression en grand et le temps restant', async () => {
+    const w = await mountApp()
+    const card = w.findAll('[data-test="server-card"]').find((c) => c.text().includes('Skyblock'))!
+    expect(card.get('.big').text()).toBe('64\u202f%')
+    expect(card.get('[data-test="health"]').text()).toBe('Encore environ une minute')
+  })
+
+  it('sur une carte en ligne, le libellé mémoire précède sa barre et la phrase de santé', async () => {
+    const w = await mountApp()
+    const html = w.findAll('[data-test="server-card"]').find((c) => c.text().includes('Survie'))!.html()
+    expect(html.indexOf('data-test="memory"')).toBeGreaterThan(-1)
+    expect(html.indexOf('data-test="memory"')).toBeLessThan(html.indexOf('role="meter"'))
+    expect(html.indexOf('role="meter"')).toBeLessThan(html.indexOf('data-test="health"'))
+  })
+
   it("le seul bouton principal de l'alerte est « Redémarrer »", async () => {
     const w = await mountApp()
     const primaries = w.get('[data-test="alert-card"]').findAll('.btn-primary')

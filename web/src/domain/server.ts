@@ -14,9 +14,12 @@ export interface ServerSummary {
   tps: number | null
   /** ISO 8601 timestamp of the last state change. */
   stateSince: string
-  crash?: { reason: string; attempt: number; maxAttempts: number }
+  /** reason: raw log extract (never translated); mod: the jar identified as the culprit, if any. */
+  crash?: { reason: string; mod?: string; attempt: number; maxAttempts: number }
   /** 0–100 while starting. */
   startupProgress?: number
+  /** Estimated seconds until the server is ready, while starting. */
+  startupEtaSeconds?: number
 }
 
 /** An i18n key and its parameters: the UI translates, the domain decides. */
@@ -35,7 +38,9 @@ export function describeHealth(s: ServerSummary): Phrase {
     case 'crashed':
       return { key: 'health.crashed', params: { attempt: s.crash?.attempt ?? 0, max: s.crash?.maxAttempts ?? 0 } }
     case 'starting':
-      return { key: 'health.starting', params: { progress: s.startupProgress ?? 0 } }
+      return s.startupEtaSeconds === undefined
+        ? { key: 'health.starting', params: {} }
+        : { key: 'health.starting_eta', params: { minutes: Math.max(1, Math.ceil(s.startupEtaSeconds / 60)) } }
     case 'stopping':
       return { key: 'health.stopping', params: {} }
     case 'stopped':
@@ -48,6 +53,11 @@ export function describeHealth(s: ServerSummary): Phrase {
   if (s.tps >= TPS_SMOOTH) return { key: 'health.smooth', params: { tps: s.tps } }
   if (s.tps >= TPS_SLOW) return { key: 'health.slightly_slow', params: { tps: s.tps } }
   return { key: 'health.lagging', params: { tps: s.tps } }
+}
+
+/** The crash cause in plain words; the raw exception stays in the logs. */
+export function describeCrash(s: ServerSummary): Phrase {
+  return s.crash?.mod ? { key: 'crash.mod_failed', params: { mod: s.crash.mod } } : { key: 'crash.unknown', params: {} }
 }
 
 /** The dashboard headline: how many players, and whether anything needs the admin. */

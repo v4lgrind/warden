@@ -17,12 +17,12 @@ export const demoServers: ServerSummary[] = [
     id: 'modded-create', name: 'Modded — Create', type: 'neoforge', mcVersion: '1.21.1', port: 25567, state: 'crashed',
     players: { online: 0, max: 12 }, memory: null, cpuPercent: null, tps: null,
     stateSince: '2026-12-02T09:58:00Z',
-    crash: { reason: 'java.lang.NoSuchMethodError in create-6.0.4.jar', attempt: 2, maxAttempts: 3 },
+    crash: { reason: 'java.lang.NoSuchMethodError in create-6.0.4.jar', mod: 'create-6.0.4.jar', attempt: 2, maxAttempts: 3 },
   },
   {
     id: 'skyblock', name: 'Skyblock', type: 'paper', mcVersion: '1.21.4', port: 25569, state: 'starting',
     players: { online: 0, max: 16 }, memory: { usedMb: 1126, limitMb: 2048 }, cpuPercent: 92, tps: null,
-    stateSince: '2026-12-02T10:00:00Z', startupProgress: 64,
+    stateSince: '2026-12-02T10:00:00Z', startupProgress: 64, startupEtaSeconds: 50,
   },
   {
     id: 'test-fabric', name: 'Test Fabric', type: 'fabric', mcVersion: '1.21.10', port: 25568, state: 'stopped',

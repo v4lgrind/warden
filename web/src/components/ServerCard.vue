@@ -34,6 +34,14 @@ const memoryRatio = computed(() =>
       <span class="big">{{ server.players.online }}</span>
       <span>{{ $t('card.players', { max: server.players.max }, server.players.online) }}</span>
     </p>
+    <p v-else-if="server.state === 'starting'" class="players">
+      <span class="big">{{ server.startupProgress ?? 0 }}&#8239;%</span>
+      <span>{{ $t('card.world_ready') }}</span>
+    </p>
+
+    <p v-if="server.memory && server.state === 'online'" class="meta" data-test="memory">
+      {{ $t('card.memory', { used: gigabytes(server.memory.usedMb), limit: gigabytes(server.memory.limitMb) }) }}
+    </p>
 
     <div v-if="server.state === 'starting'" class="meter warn" aria-hidden="true">
       <i :style="{ width: `${server.startupProgress ?? 0}%` }" />
@@ -52,9 +60,6 @@ const memoryRatio = computed(() =>
     </div>
 
     <p class="health" data-test="health">{{ health }}</p>
-    <p v-if="server.memory && server.state === 'online'" class="meta">
-      {{ $t('card.memory', { used: gigabytes(server.memory.usedMb), limit: gigabytes(server.memory.limitMb) }) }}
-    </p>
 
     <BaseButton v-if="server.state === 'stopped'" class="lift" @click="store.start(server.id)">
       {{ $t('actions.start') }}
@@ -72,13 +77,10 @@ const memoryRatio = computed(() =>
   border-radius: var(--r-card);
   background: var(--surface);
   box-shadow: var(--shadow-card);
-  transition:
-    box-shadow var(--t-med) var(--ease-out),
-    transform var(--t-med) var(--ease-out);
+  transition: box-shadow var(--t-med) var(--ease-out);
 }
 .card:hover {
-  box-shadow: var(--shadow-float);
-  transform: translateY(-1px);
+  box-shadow: var(--shadow-card), 0 0 0 1px var(--line-strong);
 }
 .card > :first-child {
   align-self: flex-start;
@@ -108,6 +110,9 @@ const memoryRatio = computed(() =>
 .meta {
   color: var(--ink-2);
   font-size: var(--fs-sm);
+}
+.meta + .meter {
+  margin-top: calc(-1 * var(--s-2));
 }
 .players {
   display: flex;
