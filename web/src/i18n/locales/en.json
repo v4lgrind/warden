@@ -202,7 +202,14 @@
     "eula_link": "Minecraft End User License Agreement (EULA)",
     "eula_after": ".",
     "submit": "Create and start",
-    "after": "The first start downloads Minecraft: allow a minute or two."
+    "after": "The first start downloads Minecraft: allow a minute or two.",
+    "type": "Server type",
+    "types": {
+      "vanilla": "The official game, unmodified.",
+      "paper": "Server-side plugins, better performance.",
+      "fabric": "Light, up-to-date mods. Players install the same mods.",
+      "neoforge": "Big mods and modpacks. Players install the same mods."
+    }
   },
   "config": {
     "tabs": {
@@ -229,5 +236,41 @@
       "text": "Changes apply the next time the server starts.",
       "button": "Restart now"
     }
+  },
+  "players": {
+    "effect_now": "The server is online: changes apply immediately.",
+    "effect_later": "The server is stopped: changes apply the next time it starts.",
+    "empty": "Nobody yet.",
+    "name": "Minecraft name",
+    "ip": "IP address",
+    "reason": "Reason (optional)",
+    "add": "Add",
+    "remove": "Remove {name}",
+    "lists": {
+      "whitelist": {
+        "title": "Whitelist",
+        "lead": "The only players allowed when the whitelist is on."
+      },
+      "ops": {
+        "title": "Operators",
+        "lead": "Players who can use every command."
+      },
+      "bans": {
+        "title": "Banned players",
+        "lead": "They can no longer join."
+      },
+      "ipbans": {
+        "title": "Banned IPs",
+        "lead": "No connection from these addresses."
+      }
+    }
+  },
+  "files": {
+    "filter": "Filter files",
+    "none": "No editable configuration file yet.",
+    "pick": "Pick a file on the left.",
+    "warning": "Fallback editor for mod and plugin configs. A .bak copy of the previous version is kept.",
+    "discard": "Discard unsaved changes?",
+    "syntax_error_line": "Syntax error on line {line}: nothing was saved."
   }
 }

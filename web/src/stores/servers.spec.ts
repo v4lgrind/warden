@@ -53,7 +53,7 @@ describe('servers store', () => {
       'DELETE /api/servers/neuf': () => [204],
     })
     const store = useServersStore()
-    const v = await store.create({ name: 'Neuf', version: '26.3', memoryMb: 2048, port: 25565, eula: true })
+    const v = await store.create({ name: 'Neuf', type: 'vanilla', version: '26.3', memoryMb: 2048, port: 25565, eula: true })
     expect(v.id).toBe('neuf')
     expect(store.byId('neuf')).toBeDefined()
     await store.remove('neuf', 'Neuf')

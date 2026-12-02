@@ -202,7 +202,14 @@
     "eula_link": "contrat de licence Minecraft (EULA)",
     "eula_after": "de Mojang.",
     "submit": "Créer et démarrer",
-    "after": "Le premier démarrage télécharge Minecraft : compte une à deux minutes."
+    "after": "Le premier démarrage télécharge Minecraft : compte une à deux minutes.",
+    "type": "Type de serveur",
+    "types": {
+      "vanilla": "Le jeu officiel, sans modification.",
+      "paper": "Plugins côté serveur, meilleures performances.",
+      "fabric": "Mods légers et récents. Les joueurs installent les mêmes mods.",
+      "neoforge": "Gros mods et modpacks. Les joueurs installent les mêmes mods."
+    }
   },
   "config": {
     "tabs": {
@@ -229,5 +236,41 @@
       "text": "Les changements s’appliqueront au prochain démarrage.",
       "button": "Redémarrer maintenant"
     }
+  },
+  "players": {
+    "effect_now": "Le serveur est en ligne : les changements s’appliquent immédiatement.",
+    "effect_later": "Le serveur est arrêté : les changements seront pris en compte au prochain démarrage.",
+    "empty": "Personne pour l’instant.",
+    "name": "Pseudo Minecraft",
+    "ip": "Adresse IP",
+    "reason": "Raison (facultatif)",
+    "add": "Ajouter",
+    "remove": "Retirer {name}",
+    "lists": {
+      "whitelist": {
+        "title": "Liste blanche",
+        "lead": "Les seuls joueurs autorisés quand la liste blanche est activée."
+      },
+      "ops": {
+        "title": "Opérateurs",
+        "lead": "Joueurs qui peuvent utiliser toutes les commandes."
+      },
+      "bans": {
+        "title": "Joueurs bannis",
+        "lead": "Ils ne peuvent plus se connecter."
+      },
+      "ipbans": {
+        "title": "IP bannies",
+        "lead": "Aucune connexion depuis ces adresses."
+      }
+    }
+  },
+  "files": {
+    "filter": "Filtrer les fichiers",
+    "none": "Aucun fichier de configuration modifiable pour l’instant.",
+    "pick": "Choisis un fichier à gauche.",
+    "warning": "Éditeur de secours pour les configs de mods et de plugins. Une copie .bak de la version précédente est gardée.",
+    "discard": "Abandonner les changements non enregistrés ?",
+    "syntax_error_line": "Erreur de syntaxe ligne {line} : rien n’a été enregistré."
   }
 }

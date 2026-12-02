@@ -23,6 +23,10 @@ const router = useRouter()
 const store = useServersStore()
 const errorText = useErrorText()
 
+const TYPES = ['vanilla', 'paper', 'fabric', 'neoforge'] as const
+type ServerType = (typeof TYPES)[number]
+const type = ref<ServerType>('vanilla')
+const defaults = ref<Defaults | null>(null)
 const name = ref('')
 const version = ref('')
 const versions = ref<VersionList['versions']>([])
@@ -41,7 +45,9 @@ const FIELD: Record<string, string> = { memoryMb: 'memory' }
 
 async function loadVersions() {
   try {
-    const list = await api<VersionList>('GET', snapshots.value ? '/api/versions?snapshots=1' : '/api/versions')
+    const path =
+      type.value === 'vanilla' ? (snapshots.value ? '/api/versions?snapshots=1' : '/api/versions') : `/api/versions?type=${type.value}`
+    const list = await api<VersionList>('GET', path)
     versions.value = list.versions
     if (!list.versions.some((v) => v.id === version.value)) version.value = list.latest
   } catch (e) {
@@ -52,6 +58,7 @@ async function loadVersions() {
 onMounted(async () => {
   try {
     const [, d] = await Promise.all([loadVersions(), api<Defaults>('GET', '/api/servers/defaults')])
+    defaults.value = d
     memoryGb.value = String((d.memoryMb.vanilla ?? 2048) / 1024)
     port.value = String(d.port)
   } catch (e) {
@@ -61,6 +68,12 @@ onMounted(async () => {
   }
 })
 watch(snapshots, loadVersions)
+watch(type, async (t) => {
+  snapshots.value = false
+  version.value = ''
+  if (defaults.value) memoryGb.value = String((defaults.value.memoryMb[t] ?? 2048) / 1024)
+  await loadVersions()
+})
 
 async function submit() {
   if (!canSubmit.value) return
@@ -70,6 +83,7 @@ async function submit() {
   try {
     const created = await store.create({
       name: name.value.trim(),
+      type: type.value,
       version: version.value,
       memoryMb: Math.round(Number(String(memoryGb.value).replace(',', '.')) * 1024),
       port: Number(port.value),
@@ -95,6 +109,15 @@ async function submit() {
       <h1>{{ $t('create.title') }}</h1>
       <p class="lead">{{ $t('create.lead') }}</p>
 
+      <fieldset class="types">
+        <legend>{{ $t('create.type') }}</legend>
+        <label v-for="tp in TYPES" :key="tp" class="type" :class="{ on: type === tp }">
+          <input v-model="type" type="radio" name="type" :value="tp" />
+          <span class="type-name">{{ $t(`type.${tp}`) }}</span>
+          <span class="type-desc">{{ $t(`create.types.${tp}`) }}</span>
+        </label>
+      </fieldset>
+
       <TextField v-model="name" name="name" :label="$t('create.name')" :hint="$t('create.name_hint')" :error="errors.name" />
 
       <div class="field">
@@ -103,7 +126,7 @@ async function submit() {
           <select id="f-version" v-model="version" name="version" :aria-invalid="errors.version ? 'true' : undefined">
             <option v-for="v in versions" :key="v.id" :value="v.id">{{ v.id }}</option>
           </select>
-          <label class="check">
+          <label v-if="type === 'vanilla'" class="check">
             <input v-model="snapshots" type="checkbox" name="snapshots" />
             {{ $t('create.snapshots') }}
           </label>
@@ -184,6 +207,52 @@ h1 {
   margin-top: calc(-1 * var(--s-3));
   color: var(--ink-2);
 }
+.types {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--s-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.types legend {
+  margin-bottom: var(--s-2);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+.type {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--s-3) var(--s-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-control);
+  cursor: pointer;
+  transition: border-color var(--t-fast) var(--ease-out), background-color var(--t-fast) var(--ease-out);
+}
+.type:hover {
+  border-color: var(--ink-2);
+}
+.type.on {
+  border-color: var(--ink);
+  background: var(--ground);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.type:has(input:focus-visible) {
+  outline: 3px solid var(--action-ring);
+}
+.type input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.type-name {
+  font-weight: 800;
+}
+.type-desc {
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+}
 .field {
   display: flex;
   flex-direction: column;
@@ -248,7 +317,8 @@ select:focus-visible {
   .card {
     padding: var(--s-6);
   }
-  .pair {
+  .pair,
+  .types {
     grid-template-columns: 1fr;
   }
 }

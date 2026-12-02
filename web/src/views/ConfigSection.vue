@@ -12,6 +12,7 @@ import { useAction } from '@/composables/action'
 import ConfigField from '@/components/config/ConfigField.vue'
 import SaveBar from '@/components/config/SaveBar.vue'
 import RestartBanner from '@/components/config/RestartBanner.vue'
+import FilesPanel from './FilesPanel.vue'
 
 const props = defineProps<{ server: ServerSummary }>()
 const emit = defineEmits<{ dirty: [boolean] }>()
@@ -21,9 +22,9 @@ const errorText = useErrorText()
 const store = useServersStore()
 const restart = useAction()
 
-type Tab = 'server' | 'paper'
+type Tab = 'server' | 'paper' | 'files'
 const tab = ref<Tab>('server')
-const tabs = computed<Tab[]>(() => (props.server.type === 'paper' ? ['server', 'paper'] : ['server']))
+const tabs = computed<Tab[]>(() => (props.server.type === 'paper' ? ['server', 'paper', 'files'] : ['server', 'files']))
 
 const ORDER: Record<ConfigKind, string[]> = {
   props: ['gameplay', 'players', 'world', 'display', 'performance', 'resourcepack', 'network', 'management'],
@@ -150,7 +151,7 @@ async function save() {
     <p v-if="restart.error.value" class="error" role="alert">{{ restart.error.value }}</p>
 
     <div class="toolbar">
-      <div v-if="tabs.length > 1" class="subtabs" role="tablist">
+      <div class="subtabs" role="tablist">
         <button
           v-for="tb in tabs"
           :key="tb"
@@ -163,17 +164,19 @@ async function save() {
           {{ $t(`config.tabs.${tb}`) }}
         </button>
       </div>
-      <label class="search">
+      <label v-if="tab !== 'files'" class="search">
         <Search :size="18" aria-hidden="true" />
         <span class="visually-hidden">{{ $t('config.search') }}</span>
         <input v-model="search" type="search" data-test="config-search" :placeholder="$t('config.search')" />
       </label>
-      <label class="advanced">
+      <label v-if="tab !== 'files'" class="advanced">
         <input v-model="advanced" type="checkbox" data-test="show-advanced" />
         {{ $t('config.show_advanced') }}
       </label>
     </div>
 
+    <FilesPanel v-if="tab === 'files'" :server="server" @dirty="emit('dirty', $event)" />
+    <template v-else>
     <p v-if="loadError" class="error" role="alert">{{ loadError }}</p>
     <p v-if="kind === 'props' && current.missing" class="note">{{ $t('config.missing') }}</p>
     <p v-if="saved && !changeCount" class="note ok" role="status">{{ $t('config.saved') }}</p>
@@ -193,6 +196,7 @@ async function save() {
     </section>
 
     <SaveBar v-if="changeCount" :count="changeCount" :busy="busy" @cancel="cancel" @save="save" />
+    </template>
   </section>
 </template>
 

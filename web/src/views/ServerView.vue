@@ -12,6 +12,7 @@ import DangerZone from '@/components/DangerZone.vue'
 import StatePill from '@/components/StatePill.vue'
 import ComingSoonView from './ComingSoonView.vue'
 import ConfigSection from './ConfigSection.vue'
+import PlayersSection from './PlayersSection.vue'
 import NotFoundView from './NotFoundView.vue'
 
 const props = defineProps<{ id: string; section?: string }>()
@@ -24,12 +25,12 @@ const configDirty = ref(false)
 
 const SECTIONS = [
   { id: 'overview', milestone: '' },
-  { id: 'config', milestone: 'J2' },
+  { id: 'config', milestone: '' },
   { id: 'mods', milestone: 'J4' },
   { id: 'backups', milestone: 'J3' },
   { id: 'logs', milestone: 'J3' },
   { id: 'tasks', milestone: 'J5' },
-  { id: 'players', milestone: 'J5' },
+  { id: 'players', milestone: '' },
 ] as const
 
 const server = computed(() => store.byId(props.id))
@@ -101,6 +102,7 @@ const memoryRatio = computed(() => {
     </nav>
 
     <ConfigSection v-if="current.id === 'config'" :key="server.id" :server="server" @dirty="configDirty = $event" />
+    <PlayersSection v-else-if="current.id === 'players'" :key="`p-${server.id}`" :server="server" />
     <ComingSoonView v-else-if="current.id !== 'overview'" embedded class="embedded" :title-key="`section.${current.id}`" :milestone="current.milestone" />
 
     <template v-else>
