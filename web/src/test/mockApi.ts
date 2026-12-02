@@ -5,7 +5,7 @@ export type Handler = (body: unknown) => [number, unknown?]
 /** Stubs fetch: routes are "METHOD /path" → handler. Unknown routes answer 404. */
 export function mockApi(routes: Record<string, Handler>) {
   const calls: { method: string; path: string; body: unknown; headers: Record<string, string> }[] = []
-  const fetchMock = vi.fn(async (input: string, init: RequestInit = {}) => {
+  const fetchMock = vi.fn<(input: string, init?: RequestInit) => Promise<Response>>(async (input, init = {}) => {
     const method = (init.method ?? 'GET').toUpperCase()
     const path = input
     const body = init.body ? JSON.parse(String(init.body)) : undefined

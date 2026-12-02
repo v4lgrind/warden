@@ -27,7 +27,7 @@ describe('client API', () => {
 
   it('un 401 émet unauthenticated', async () => {
     mockApi({ 'GET /api/servers': () => [401, { error: { code: 'unauthenticated' } }] })
-    const seen = vi.fn()
+    const seen = vi.fn<() => void>()
     apiEvents.addEventListener('unauthenticated', seen)
     await api('GET', '/api/servers').catch(() => {})
     apiEvents.removeEventListener('unauthenticated', seen)
@@ -35,7 +35,7 @@ describe('client API', () => {
   })
 
   it('une panne réseau devient ApiError network', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))))
+    vi.stubGlobal('fetch', vi.fn<() => Promise<Response>>(async () => Promise.reject(new TypeError('Failed to fetch'))))
     await expect(api('GET', '/api/x')).rejects.toMatchObject({ code: 'network', status: 0 })
   })
 })
