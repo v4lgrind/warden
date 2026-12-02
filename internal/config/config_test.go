@@ -156,7 +156,56 @@ func TestSyntaxErrorReportsLine(t *testing.T) {
 func TestEnvBadValue(t *testing.T) {
 	_, err := config.Load(t.TempDir(), []string{"WARDEN_PORTS_MIN=abc"})
 	ve := asValidation(t, err)
-	if ve.Path != "ports.min" || ve.Code != "env.invalid_value" {
+	if ve.Path != "ports.min" || ve.Code != "env.invalid_value" || ve.Env != "WARDEN_PORTS_MIN" {
 		t.Fatalf("ve = %+v", ve)
+	}
+}
+
+func TestEnvForcedValueBlamesTheVariable(t *testing.T) {
+	dir := writeFile(t, "ports:\n  min: 25565\n  max: 25664\n")
+	_, err := config.Load(dir, []string{"WARDEN_PORTS_MAX=70000"})
+	ve := asValidation(t, err)
+	if ve.Path != "ports.max" || ve.Code != "ports.out_of_range" || ve.Line != 0 || ve.Env != "WARDEN_PORTS_MAX" {
+		t.Fatalf("ve = %+v", ve)
+	}
+	if !strings.Contains(ve.Error(), "WARDEN_PORTS_MAX") || strings.Contains(ve.Error(), "warden.yaml:") {
+		t.Fatalf("Error() = %q", ve.Error())
+	}
+}
+
+func TestInvertedRangeBlamesTheEnvForcedSide(t *testing.T) {
+	dir := writeFile(t, "ports:\n  min: 25565\n  max: 25664\n")
+	_, err := config.Load(dir, []string{"WARDEN_PORTS_MIN=30000"})
+	ve := asValidation(t, err)
+	if ve.Path != "ports.min" || ve.Code != "ports.range_invalid" || ve.Env != "WARDEN_PORTS_MIN" {
+		t.Fatalf("ve = %+v", ve)
+	}
+	_, err = config.Load(dir, []string{"WARDEN_PORTS_MAX=2000"})
+	ve = asValidation(t, err)
+	if ve.Path != "ports.max" || ve.Code != "ports.range_invalid" || ve.Env != "WARDEN_PORTS_MAX" {
+		t.Fatalf("ve = %+v", ve)
+	}
+}
+
+func TestValidationOfOtherValues(t *testing.T) {
+	cases := []struct {
+		yaml, path, code string
+		line             int
+	}{
+		{"server:\n  listen: banana\n", "server.listen", "server.listen_invalid", 2},
+		{"data:\n  uid: -1\n", "data.uid", "data.id_negative", 2},
+		{"data:\n  gid: -1\n", "data.gid", "data.id_negative", 2},
+		{"defaults:\n  memory_mb:\n    paper: -5\n", "defaults.memory_mb.paper", "defaults.memory_invalid", 3},
+		{"defaults:\n  backup_retention: 0\n", "defaults.backup_retention", "defaults.retention_invalid", 2},
+		{"monitoring:\n  mod_update_interval: -1h\n", "monitoring.mod_update_interval", "monitoring.interval_invalid", 2},
+	}
+	for _, c := range cases {
+		t.Run(c.path, func(t *testing.T) {
+			_, err := config.Load(writeFile(t, c.yaml), nil)
+			ve := asValidation(t, err)
+			if ve.Path != c.path || ve.Code != c.code || ve.Line != c.line {
+				t.Fatalf("ve = %+v", ve)
+			}
+		})
 	}
 }

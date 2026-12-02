@@ -15,7 +15,12 @@ type leaf struct {
 }
 
 func (l leaf) dotted() string  { return strings.Join(l.path, ".") }
-func (l leaf) envName() string { return "WARDEN_" + strings.ToUpper(strings.Join(l.path, "_")) }
+func (l leaf) envName() string { return envNameOf(l.dotted()) }
+
+// envNameOf maps a dotted path ("ports.min") to its variable ("WARDEN_PORTS_MIN").
+func envNameOf(dotted string) string {
+	return "WARDEN_" + strings.ToUpper(strings.ReplaceAll(dotted, ".", "_"))
+}
 
 // applyEnv overrides cfg from WARDEN_* variables naming a known leaf and
 // returns the dotted paths it overrode. Unknown variables are ignored.
@@ -32,7 +37,7 @@ func applyEnv(cfg *Config, environ []string) (map[string]bool, error) {
 			continue
 		}
 		if err := l.set(value); err != nil {
-			return nil, &ValidationError{Path: l.dotted(), Code: "env.invalid_value"}
+			return nil, &ValidationError{Path: l.dotted(), Code: "env.invalid_value", Env: l.envName()}
 		}
 		locked[l.dotted()] = true
 	}

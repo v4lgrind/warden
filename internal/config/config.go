@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -70,15 +71,20 @@ type Loaded struct {
 	Path   string
 }
 
-// ValidationError points at the offending key. Line is 0 when the value came
-// from the environment or a default.
+// ValidationError points at the offending key. When the value was forced by
+// an environment variable, Env names it and Line is 0; otherwise Line is the
+// key's line in warden.yaml (0 if the key is absent and a default is wrong).
 type ValidationError struct {
 	Path string
 	Line int
 	Code string
+	Env  string
 }
 
 func (e *ValidationError) Error() string {
+	if e.Env != "" {
+		return fmt.Sprintf("%s: %s: %s", e.Env, e.Path, e.Code)
+	}
 	if e.Line > 0 {
 		return fmt.Sprintf("warden.yaml:%d: %s: %s", e.Line, e.Path, e.Code)
 	}
@@ -114,7 +120,7 @@ func Load(dataDir string, environ []string) (*Loaded, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := validate(&cfg, &doc); err != nil {
+	if err := validate(&cfg, &doc, locked); err != nil {
 		return nil, err
 	}
 	return &Loaded{Config: cfg, Locked: locked, Path: path}, nil
@@ -147,9 +153,21 @@ func defaults() (Config, error) {
 	return cfg, nil
 }
 
-func validate(cfg *Config, doc *yaml.Node) error {
+func validate(cfg *Config, doc *yaml.Node, locked map[string]bool) error {
 	fail := func(path, code string) error {
+		if locked[path] {
+			return &ValidationError{Path: path, Code: code, Env: envNameOf(path)}
+		}
 		return &ValidationError{Path: path, Line: lineOf(doc, path), Code: code}
+	}
+	if _, _, err := net.SplitHostPort(cfg.Server.Listen); err != nil {
+		return fail("server.listen", "server.listen_invalid")
+	}
+	if cfg.Data.UID < 0 {
+		return fail("data.uid", "data.id_negative")
+	}
+	if cfg.Data.GID < 0 {
+		return fail("data.gid", "data.id_negative")
 	}
 	for _, p := range []struct {
 		path string
@@ -160,7 +178,22 @@ func validate(cfg *Config, doc *yaml.Node) error {
 		}
 	}
 	if cfg.Ports.Min > cfg.Ports.Max {
+		// Blame the side an environment variable forced, if only one was.
+		if locked["ports.max"] && !locked["ports.min"] {
+			return fail("ports.max", "ports.range_invalid")
+		}
 		return fail("ports.min", "ports.range_invalid")
+	}
+	for _, t := range ServerTypes {
+		if cfg.Defaults.MemoryMB[t] <= 0 {
+			return fail("defaults.memory_mb."+t, "defaults.memory_invalid")
+		}
+	}
+	if cfg.Defaults.BackupRetention < 1 {
+		return fail("defaults.backup_retention", "defaults.retention_invalid")
+	}
+	if cfg.Monitoring.ModUpdateInterval <= 0 {
+		return fail("monitoring.mod_update_interval", "monitoring.interval_invalid")
 	}
 	return nil
 }
