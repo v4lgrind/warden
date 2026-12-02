@@ -69,17 +69,17 @@ const memoryRatio = computed(() => {
       </div>
       <div class="actions" data-test="server-actions">
         <template v-if="server.state === 'online'">
-          <BaseButton @click="action.run(() => store.stop(server.id))">{{ $t('actions.stop') }}</BaseButton>
-          <BaseButton variant="primary" @click="action.run(() => store.restart(server.id))">{{ $t('actions.restart') }}</BaseButton>
+          <BaseButton @click="action.run(() => store.stop(id))">{{ $t('actions.stop') }}</BaseButton>
+          <BaseButton variant="primary" @click="action.run(() => store.restart(id))">{{ $t('actions.restart') }}</BaseButton>
         </template>
         <template v-else-if="server.state === 'crashed'">
           <BaseButton @click="$router.push(`/servers/${server.id}/logs`)">{{ $t('actions.see_logs') }}</BaseButton>
-          <BaseButton variant="primary" @click="action.run(() => store.restart(server.id))">{{ $t('actions.restart') }}</BaseButton>
+          <BaseButton variant="primary" @click="action.run(() => store.restart(id))">{{ $t('actions.restart') }}</BaseButton>
         </template>
-        <BaseButton v-else-if="server.state === 'stopped'" variant="primary" @click="action.run(() => store.start(server.id))">
+        <BaseButton v-else-if="server.state === 'stopped'" variant="primary" @click="action.run(() => store.start(id))">
           {{ $t('actions.start') }}
         </BaseButton>
-        <BaseButton v-else-if="server.state === 'starting'" @click="action.run(() => store.stop(server.id))">
+        <BaseButton v-else-if="server.state === 'starting'" @click="action.run(() => store.stop(id))">
           {{ $t('actions.stop') }}
         </BaseButton>
       </div>
