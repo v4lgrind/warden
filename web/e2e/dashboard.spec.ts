@@ -1,11 +1,6 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 
 test.use({ locale: 'fr-FR' })
-
-async function expectNoHorizontalOverflow(page: Page) {
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
-  expect(overflow).toBeLessThanOrEqual(0)
-}
 
 test('le tableau de bord se charge en français quand le navigateur est en fr-FR', async ({ page }) => {
   await page.goto('/')
@@ -35,7 +30,8 @@ test('pas de défilement horizontal, en FR et en EN', async ({ page }) => {
     for (const lang of ['fr', 'en']) {
       await page.goto(path)
       await page.getByTestId(`locale-${lang}`).click()
-      await expectNoHorizontalOverflow(page)
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+      expect(overflow, `${path} (${lang})`).toBeLessThanOrEqual(0)
     }
   }
 })
