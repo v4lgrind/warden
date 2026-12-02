@@ -1,0 +1,44 @@
+# Warden — docker compose
+#
+#   docker compose -f deploy/compose.yaml up -d                  # Warden alone (behind your own reverse proxy)
+#   docker compose -f deploy/compose.yaml --profile proxy up -d  # Warden + bundled Caddy (HTTPS)
+#
+# WARDEN_DATA_DIR must exist and be writable by WARDEN_UID:WARDEN_GID (default 1000:1000):
+#   sudo mkdir -p /srv/warden && sudo chown 1000:1000 /srv/warden
+
+services:
+  warden:
+    image: warden:local
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    user: "${WARDEN_UID:-1000}:${WARDEN_GID:-1000}"
+    environment:
+      WARDEN_DATA_DIR: ${WARDEN_DATA_DIR:-/srv/warden}
+    volumes:
+      # Same path inside and outside: Warden will bind-mount server folders by host path (J1).
+      - ${WARDEN_DATA_DIR:-/srv/warden}:${WARDEN_DATA_DIR:-/srv/warden}
+      # J1: Docker socket, so Warden can run the Minecraft containers.
+      # - /var/run/docker.sock:/var/run/docker.sock
+    ports:
+      - "${WARDEN_HTTP_PORT:-8080}:8080"
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    profiles: ["proxy"]
+    depends_on: [warden]
+    environment:
+      WARDEN_DOMAIN: ${WARDEN_DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:

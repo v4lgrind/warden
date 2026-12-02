@@ -1,0 +1,3 @@
+{$WARDEN_DOMAIN} {
+	reverse_proxy warden:8080
+}
