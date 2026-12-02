@@ -17,6 +17,8 @@ import (
 	"time"
 
 	"warden/internal/api"
+	"warden/internal/audit"
+	"warden/internal/auth"
 	"warden/internal/config"
 	"warden/internal/store"
 	"warden/web"
@@ -60,7 +62,13 @@ func run(ctx context.Context, environ []string, stderr io.Writer) error {
 		return err
 	}
 	srv := &http.Server{
-		Handler:           api.NewRouter(api.Deps{Version: version, Static: web.DistFS()}),
+		Handler: api.NewRouter(api.Deps{
+			Version:      version,
+			Static:       web.DistFS(),
+			Auth:         &auth.Store{DB: db},
+			Audit:        &audit.Recorder{DB: db},
+			LoginLimiter: auth.NewLimiter(5, time.Minute),
+		}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	_, _ = fmt.Fprintf(stderr, "listening on %s\n", ln.Addr())

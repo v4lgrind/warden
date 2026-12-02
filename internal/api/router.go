@@ -6,6 +6,9 @@ import (
 	"encoding/json"
 	"io/fs"
 	"net/http"
+
+	"warden/internal/audit"
+	"warden/internal/auth"
 )
 
 // Deps holds what the router needs from the rest of the program.
@@ -13,6 +16,10 @@ type Deps struct {
 	Version string
 	// Static is the compiled SPA (index.html at its root). Nil disables it.
 	Static fs.FS
+	// Auth enables accounts and sessions. Without it every protected route answers 401.
+	Auth         *auth.Store
+	Audit        *audit.Recorder
+	LoginLimiter *auth.Limiter
 }
 
 // NewRouter builds the top-level HTTP handler.
@@ -21,13 +28,20 @@ func NewRouter(d Deps) http.Handler {
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "version": d.Version})
 	})
+	if d.Auth != nil {
+		mux.HandleFunc("GET /api/setup", d.handleSetupStatus)
+		mux.HandleFunc("POST /api/setup", d.handleSetup)
+		mux.HandleFunc("POST /api/auth/login", d.handleLogin)
+		mux.HandleFunc("POST /api/auth/logout", d.handleLogout)
+		mux.Handle("GET /api/auth/me", requireUser(http.HandlerFunc(d.handleMe)))
+	}
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found")
 	})
 	if d.Static != nil {
 		mux.Handle("/", spaHandler(d.Static))
 	}
-	return mux
+	return withCSRF(d.withSession(mux))
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
@@ -40,4 +54,9 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 // the front end translates them.
 func writeError(w http.ResponseWriter, status int, code string) {
 	writeJSON(w, status, map[string]map[string]string{"error": {"code": code}})
+}
+
+// writeFieldError writes {"error":{"code":code,"field":field}} for form errors.
+func writeFieldError(w http.ResponseWriter, status int, code, field string) {
+	writeJSON(w, status, map[string]map[string]string{"error": {"code": code, "field": field}})
 }
