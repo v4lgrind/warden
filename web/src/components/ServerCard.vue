@@ -1,0 +1,160 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { describeHealth, type ServerSummary } from '@/domain/server'
+import { usePhrase } from '@/composables/phrase'
+import { useFormat } from '@/composables/format'
+import { useServersStore } from '@/stores/servers'
+import BaseButton from './BaseButton.vue'
+import StatePill from './StatePill.vue'
+
+const props = defineProps<{ server: ServerSummary }>()
+const phrase = usePhrase()
+const { gigabytes } = useFormat()
+const store = useServersStore()
+
+const health = computed(() => phrase(describeHealth(props.server)))
+const memoryRatio = computed(() =>
+  props.server.memory ? Math.min(1, props.server.memory.usedMb / props.server.memory.limitMb) : 0,
+)
+</script>
+
+<template>
+  <article class="card" data-test="server-card" :class="`is-${server.state}`">
+    <StatePill :state="server.state" />
+    <div>
+      <h2 class="name" data-test="server-name">
+        <RouterLink :to="`/servers/${server.id}`" class="stretched">{{ server.name }}</RouterLink>
+      </h2>
+      <p class="sub">
+        {{ $t('card.subtitle', { type: $t(`type.${server.type}`), version: server.mcVersion, port: server.port }) }}
+      </p>
+    </div>
+
+    <p v-if="server.state === 'online'" class="players">
+      <span class="big">{{ server.players.online }}</span>
+      <span>{{ $t('card.players', { max: server.players.max }, server.players.online) }}</span>
+    </p>
+
+    <div v-if="server.state === 'starting'" class="meter warn" aria-hidden="true">
+      <i :style="{ width: `${server.startupProgress ?? 0}%` }" />
+    </div>
+    <div
+      v-else-if="server.memory"
+      class="meter"
+      :class="{ high: memoryRatio >= 0.9 }"
+      role="meter"
+      :aria-label="$t('card.memory_label')"
+      :aria-valuenow="server.memory.usedMb"
+      aria-valuemin="0"
+      :aria-valuemax="server.memory.limitMb"
+    >
+      <i :style="{ width: `${memoryRatio * 100}%` }" />
+    </div>
+
+    <p class="health" data-test="health">{{ health }}</p>
+    <p v-if="server.memory && server.state === 'online'" class="meta">
+      {{ $t('card.memory', { used: gigabytes(server.memory.usedMb), limit: gigabytes(server.memory.limitMb) }) }}
+    </p>
+
+    <BaseButton v-if="server.state === 'stopped'" class="lift" @click="store.start(server.id)">
+      {{ $t('actions.start') }}
+    </BaseButton>
+  </article>
+</template>
+
+<style scoped>
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  padding: var(--s-6);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  transition:
+    box-shadow var(--t-med) var(--ease-out),
+    transform var(--t-med) var(--ease-out);
+}
+.card:hover {
+  box-shadow: var(--shadow-float);
+  transform: translateY(-1px);
+}
+.card > :first-child {
+  align-self: flex-start;
+}
+.name {
+  font-size: var(--fs-xl);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.stretched {
+  text-decoration: none;
+}
+.stretched::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-card);
+}
+.stretched:focus-visible {
+  outline: none;
+}
+.stretched:focus-visible::after {
+  outline: 3px solid var(--action-ring);
+  outline-offset: 2px;
+}
+.sub,
+.meta {
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+}
+.players {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+  flex-wrap: wrap;
+  color: var(--ink-2);
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+.big {
+  color: var(--ink);
+  font-size: var(--fs-num);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.meter {
+  height: 8px;
+  border-radius: var(--r-pill);
+  background: #eee9e2;
+  overflow: hidden;
+}
+.meter i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ink);
+  transition: width 400ms var(--ease-out);
+}
+.meter.warn i {
+  background: var(--warn);
+}
+.meter.high i {
+  background: var(--bad);
+}
+.health {
+  font-weight: 700;
+}
+.is-stopped .health {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+.lift {
+  position: relative;
+  z-index: 1;
+  align-self: flex-start;
+  margin-top: auto;
+}
+</style>

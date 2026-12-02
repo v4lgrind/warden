@@ -15,5 +15,65 @@
     "empty": "No servers yet. Create your first one, it takes a minute.",
     "needs_you": "One server needs you. | {crashed} servers need you.",
     "all_good": "Your server is running fine. | All {online} servers are running fine."
+  },
+  "app": {
+    "name": "Warden"
+  },
+  "nav": {
+    "label": "Main navigation",
+    "servers": "Servers",
+    "backups": "Backups",
+    "journal": "Activity",
+    "settings": "Settings"
+  },
+  "actions": {
+    "create": "Create a server",
+    "restart": "Restart",
+    "start": "Start",
+    "stop": "Stop",
+    "see_logs": "See what happened"
+  },
+  "greeting": {
+    "morning": "Good morning",
+    "afternoon": "Good afternoon",
+    "evening": "Good evening"
+  },
+  "demo": {
+    "banner": "Demo data: nothing is connected to a real server yet."
+  },
+  "state": {
+    "online": "Online",
+    "starting": "Starting",
+    "stopping": "Stopping",
+    "stopped": "Stopped",
+    "crashed": "Crashed"
+  },
+  "type": {
+    "vanilla": "Vanilla",
+    "paper": "Paper",
+    "fabric": "Fabric",
+    "neoforge": "NeoForge"
+  },
+  "card": {
+    "subtitle": "{type} {version} · port {port}",
+    "players": "of {max} players | of {max} players | of {max} players",
+    "memory": "Memory: {used} of {limit} GB",
+    "memory_label": "Memory used"
+  },
+  "alert": {
+    "title": "“{name}” crashed {when}"
+  },
+  "locale": {
+    "label": "Language",
+    "fr": "Français",
+    "en": "English"
+  },
+  "coming_soon": {
+    "body": "This part arrives in milestone {milestone}. Meanwhile, the rest of the interface runs on demo data.",
+    "back": "Back to servers"
+  },
+  "not_found": {
+    "title": "Page not found",
+    "body": "This address leads nowhere. The server may have been deleted or renamed."
   }
 }

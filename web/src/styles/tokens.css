@@ -1,0 +1,58 @@
+/* Warden design tokens — direction: warm consumer app (see .impeccable/surfaces). */
+:root {
+  --ground: #f1eee9;
+  --surface: #ffffff;
+  --surface-sunk: #e9e4dc;
+  --line: #e4dfd7;
+  --ink: #22201c;
+  --ink-2: #6b665f;
+
+  /* The only saturated colour: reserved for things you can press. */
+  --action: #c8461f;
+  --action-hover: #b03d1a;
+  --action-press: #9a3516;
+  --action-ring: rgb(200 70 31 / 0.35);
+
+  --ok: #2e7d4f;
+  --ok-tint: #e2f1e8;
+  --warn: #946012;
+  --warn-tint: #f7ecd9;
+  --bad: #b23a2e;
+  --bad-tint: #f6e1dd;
+  --idle: #6b665f;
+  --idle-tint: #ece9e4;
+
+  --font: 'Nunito Sans Variable', system-ui, sans-serif;
+  --fs-xs: 0.8125rem; /* 13 */
+  --fs-sm: 0.875rem; /* 14 */
+  --fs-md: 0.9375rem; /* 15 */
+  --fs-lg: 1.0625rem; /* 17 */
+  --fs-xl: 1.3125rem; /* 21 */
+  --fs-2xl: 1.625rem; /* 26 */
+  --fs-3xl: 2rem; /* 32 */
+  --fs-num: 2.5rem; /* 40 */
+
+  --r-card: 22px;
+  --r-control: 14px;
+  --r-pill: 999px;
+
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-8: 32px;
+  --s-10: 40px;
+  --s-12: 48px;
+
+  --shadow-card: 0 1px 2px rgb(34 32 28 / 0.05), 0 6px 18px -10px rgb(34 32 28 / 0.16);
+  --shadow-float: 0 2px 4px rgb(34 32 28 / 0.06), 0 12px 32px -12px rgb(34 32 28 / 0.28);
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --t-fast: 150ms;
+  --t-med: 200ms;
+
+  --content-max: 1320px;
+  --bottom-bar-h: 72px;
+}

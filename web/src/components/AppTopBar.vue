@@ -1,0 +1,47 @@
+<script setup lang="ts">
+import { Plus } from 'lucide-vue-next'
+import BaseButton from './BaseButton.vue'
+import LocaleSwitch from './LocaleSwitch.vue'
+import PillNav from './PillNav.vue'
+</script>
+
+<template>
+  <header class="topbar">
+    <RouterLink to="/" class="brand">{{ $t('app.name') }}</RouterLink>
+    <PillNav class="desk" />
+    <div class="spacer" />
+    <LocaleSwitch />
+    <BaseButton variant="primary" class="desk" @click="$router.push('/servers/new')">
+      <Plus :size="18" aria-hidden="true" />
+      {{ $t('actions.create') }}
+    </BaseButton>
+  </header>
+</template>
+
+<style scoped>
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: var(--s-6);
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: var(--s-5) var(--s-12);
+}
+.brand {
+  font-size: 1.375rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+}
+.spacer {
+  flex: 1;
+}
+@media (max-width: 719px) {
+  .topbar {
+    padding: var(--s-4) var(--s-5);
+  }
+  .desk {
+    display: none;
+  }
+}
+</style>

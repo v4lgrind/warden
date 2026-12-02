@@ -15,5 +15,65 @@
     "empty": "Aucun serveur pour l'instant. Crée le premier, ça prend une minute.",
     "needs_you": "Un serveur a besoin de toi. | {crashed} serveurs ont besoin de toi.",
     "all_good": "Tout tourne bien sur ton serveur. | Tout tourne bien sur tes {online} serveurs."
+  },
+  "app": {
+    "name": "Warden"
+  },
+  "nav": {
+    "label": "Navigation principale",
+    "servers": "Serveurs",
+    "backups": "Sauvegardes",
+    "journal": "Journal",
+    "settings": "Réglages"
+  },
+  "actions": {
+    "create": "Créer un serveur",
+    "restart": "Redémarrer",
+    "start": "Démarrer",
+    "stop": "Arrêter",
+    "see_logs": "Voir ce qui s'est passé"
+  },
+  "greeting": {
+    "morning": "Bonjour",
+    "afternoon": "Bonjour",
+    "evening": "Bonsoir"
+  },
+  "demo": {
+    "banner": "Données de démonstration : rien n'est encore branché à un vrai serveur."
+  },
+  "state": {
+    "online": "En ligne",
+    "starting": "Démarrage",
+    "stopping": "Arrêt",
+    "stopped": "Arrêté",
+    "crashed": "En panne"
+  },
+  "type": {
+    "vanilla": "Vanilla",
+    "paper": "Paper",
+    "fabric": "Fabric",
+    "neoforge": "NeoForge"
+  },
+  "card": {
+    "subtitle": "{type} {version} · port {port}",
+    "players": "joueur sur {max} | joueur sur {max} | joueurs sur {max}",
+    "memory": "Mémoire : {used} sur {limit} Go",
+    "memory_label": "Mémoire utilisée"
+  },
+  "alert": {
+    "title": "« {name} » s'est arrêté brutalement {when}"
+  },
+  "locale": {
+    "label": "Langue",
+    "fr": "Français",
+    "en": "English"
+  },
+  "coming_soon": {
+    "body": "Cette partie arrive au jalon {milestone}. En attendant, le reste de l'interface tourne sur des données de démonstration.",
+    "back": "Retour aux serveurs"
+  },
+  "not_found": {
+    "title": "Page introuvable",
+    "body": "Cette adresse ne mène nulle part. Le serveur a peut-être été supprimé ou renommé."
   }
 }

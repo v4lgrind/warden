@@ -17,7 +17,7 @@ export const demoServers: ServerSummary[] = [
     id: 'modded-create', name: 'Modded — Create', type: 'neoforge', mcVersion: '1.21.1', port: 25567, state: 'crashed',
     players: { online: 0, max: 12 }, memory: null, cpuPercent: null, tps: null,
     stateSince: '2026-12-02T09:58:00Z',
-    crash: { reason: 'Exception dans create-6.0.4.jar au chargement du monde', attempt: 2, maxAttempts: 3 },
+    crash: { reason: 'java.lang.NoSuchMethodError in create-6.0.4.jar', attempt: 2, maxAttempts: 3 },
   },
   {
     id: 'skyblock', name: 'Skyblock', type: 'paper', mcVersion: '1.21.4', port: 25569, state: 'starting',
