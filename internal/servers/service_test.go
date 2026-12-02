@@ -47,11 +47,11 @@ func newEnv(t *testing.T) *env {
 	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/mc/game/version_manifest_v2.json":
-			fmt.Fprintf(w, `{"latest":{"release":"26.3","snapshot":"26.4-pre-3"},"versions":[
+			_, _ = fmt.Fprintf(w, `{"latest":{"release":"26.3","snapshot":"26.4-pre-3"},"versions":[
 				{"id":"26.4-pre-3","type":"snapshot","url":"%[1]s/v/snap.json","releaseTime":"2026-11-20T10:00:00Z"},
 				{"id":"26.3","type":"release","url":"%[1]s/v/26.3.json","releaseTime":"2026-09-15T10:00:00Z"}]}`, srv.URL)
 		case "/v/26.3.json", "/v/snap.json":
-			fmt.Fprint(w, `{"javaVersion":{"majorVersion":25}}`)
+			_, _ = fmt.Fprint(w, `{"javaVersion":{"majorVersion":25}}`)
 		default:
 			http.NotFound(w, r)
 		}
