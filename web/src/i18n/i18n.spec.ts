@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest'
+import fr from './locales/fr.json'
+import en from './locales/en.json'
+import { detectLocale } from './index'
+
+function flatten(obj: Record<string, unknown>, prefix = ''): Record<string, unknown> {
+  return Object.entries(obj).reduce<Record<string, unknown>>((acc, [k, v]) => {
+    const key = prefix ? `${prefix}.${k}` : k
+    if (v && typeof v === 'object') Object.assign(acc, flatten(v as Record<string, unknown>, key))
+    else acc[key] = v
+    return acc
+  }, {})
+}
+
+describe('locales', () => {
+  it('fr et en ont exactement les mêmes clés', () => {
+    expect(Object.keys(flatten(fr)).sort()).toEqual(Object.keys(flatten(en)).sort())
+  })
+
+  it('aucune valeur vide', () => {
+    for (const [lang, messages] of [['fr', fr], ['en', en]] as const) {
+      for (const [key, value] of Object.entries(flatten(messages))) {
+        expect(typeof value === 'string' && value.trim().length > 0, `${lang}:${key}`).toBe(true)
+      }
+    }
+  })
+})
+
+describe('detectLocale', () => {
+  it.each([
+    [null, ['fr-CA'], 'fr'],
+    [null, ['de-DE', 'fr'], 'fr'],
+    [null, ['de'], 'en'],
+    ['en', ['fr'], 'en'],
+    ['xx', ['fr-FR'], 'fr'],
+  ] as const)('stored=%s navigator=%j → %s', (stored, langs, expected) => {
+    expect(detectLocale(stored, langs)).toBe(expected)
+  })
+})

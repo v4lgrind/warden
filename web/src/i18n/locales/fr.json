@@ -1,0 +1,19 @@
+{
+  "health": {
+    "crashed": "Arrêt brutal. On a déjà réessayé {attempt} fois sur {max}.",
+    "starting": "Démarrage… monde prêt à {progress} %",
+    "stopping": "Arrêt en cours…",
+    "stopped": "Arrêté {since}",
+    "smooth": "Tout est fluide ({tps} TPS)",
+    "slightly_slow": "Un peu lent ({tps} TPS)",
+    "lagging": "Ça rame ({tps} TPS)",
+    "memory_high": "Mémoire presque pleine ({percent} %)",
+    "online": "En ligne"
+  },
+  "fleet": {
+    "players": "Aucun joueur connecté. | {n} joueur connecté. | {n} joueurs connectés.",
+    "empty": "Aucun serveur pour l'instant. Crée le premier, ça prend une minute.",
+    "needs_you": "Un serveur a besoin de toi. | {crashed} serveurs ont besoin de toi.",
+    "all_good": "Tout tourne bien sur ton serveur. | Tout tourne bien sur tes {online} serveurs."
+  }
+}

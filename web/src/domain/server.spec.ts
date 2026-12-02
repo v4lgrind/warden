@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest'
+import { describeHealth, sortForDashboard, summarizeFleet, type ServerSummary } from './server'
+import { demoServers } from '@/mocks/servers'
+
+function server(over: Partial<ServerSummary> = {}): ServerSummary {
+  return {
+    id: 's',
+    name: 'S',
+    type: 'paper',
+    mcVersion: '1.21.10',
+    port: 25565,
+    state: 'online',
+    players: { online: 1, max: 20 },
+    memory: { usedMb: 1300, limitMb: 2000 },
+    cpuPercent: 10,
+    tps: 20,
+    stateSince: '2026-12-02T09:00:00Z',
+    ...over,
+  }
+}
+
+describe('describeHealth', () => {
+  it('crash → tentative / max', () => {
+    expect(describeHealth(server({ state: 'crashed', crash: { reason: 'x', attempt: 2, maxAttempts: 3 } }))).toEqual({
+      key: 'health.crashed',
+      params: { attempt: 2, max: 3 },
+    })
+  })
+  it('démarrage → progression', () => {
+    expect(describeHealth(server({ state: 'starting', startupProgress: 64 }))).toEqual({
+      key: 'health.starting',
+      params: { progress: 64 },
+    })
+  })
+  it('arrêt en cours', () => {
+    expect(describeHealth(server({ state: 'stopping' })).key).toBe('health.stopping')
+  })
+  it('arrêté → depuis quand', () => {
+    expect(describeHealth(server({ state: 'stopped' }))).toEqual({
+      key: 'health.stopped',
+      params: { since: '2026-12-02T09:00:00Z' },
+    })
+  })
+  it('en ligne, TPS 19,9 et mémoire 65 % → fluide', () => {
+    expect(describeHealth(server({ tps: 19.9 }))).toEqual({ key: 'health.smooth', params: { tps: 19.9 } })
+  })
+  it('TPS 18,7 → un peu lent', () => {
+    expect(describeHealth(server({ tps: 18.7 })).key).toBe('health.slightly_slow')
+  })
+  it('TPS 15 → lag', () => {
+    expect(describeHealth(server({ tps: 15 })).key).toBe('health.lagging')
+  })
+  it('mémoire ≥ 90 % prime sur fluide', () => {
+    expect(describeHealth(server({ tps: 20, memory: { usedMb: 1800, limitMb: 2000 } }))).toEqual({
+      key: 'health.memory_high',
+      params: { percent: 90 },
+    })
+  })
+  it('TPS inconnu → en ligne', () => {
+    expect(describeHealth(server({ tps: null })).key).toBe('health.online')
+  })
+})
+
+describe('summarizeFleet', () => {
+  it('aucun serveur', () => {
+    expect(summarizeFleet([]).key).toBe('fleet.empty')
+  })
+  it('données de démo : un crash et 9 joueurs', () => {
+    expect(summarizeFleet(demoServers)).toEqual({ key: 'fleet.needs_you', params: { players: 9, crashed: 1 } })
+  })
+  it('tout va bien', () => {
+    const list = [server({ id: 'a', players: { online: 2, max: 10 } }), server({ id: 'b', players: { online: 3, max: 10 } })]
+    expect(summarizeFleet(list)).toEqual({ key: 'fleet.all_good', params: { players: 5, online: 2 } })
+  })
+})
+
+describe('sortForDashboard', () => {
+  it('crash, puis transition, puis en ligne, puis arrêté ; alphabétique à égalité', () => {
+    const list = [
+      server({ id: 'z', name: 'Zeta', state: 'stopped' }),
+      server({ id: 'b', name: 'Bravo', state: 'online' }),
+      server({ id: 'a', name: 'Alpha', state: 'online' }),
+      server({ id: 's', name: 'Start', state: 'starting' }),
+      server({ id: 'c', name: 'Crash', state: 'crashed' }),
+    ]
+    expect(sortForDashboard(list).map((s) => s.id)).toEqual(['c', 's', 'a', 'b', 'z'])
+  })
+  it('ne modifie pas la liste reçue', () => {
+    const list = [server({ id: 'b', name: 'B' }), server({ id: 'a', name: 'A' })]
+    sortForDashboard(list)
+    expect(list.map((s) => s.id)).toEqual(['b', 'a'])
+  })
+})
