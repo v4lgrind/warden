@@ -26,6 +26,6 @@ test('route profonde sans session → connexion puis retour à la route', async 
   await page.locator('input[name=username]').fill(ADMIN.username)
   await page.locator('input[name=password]').fill(ADMIN.password)
   await page.locator('button[type=submit]').click()
-  await expect(page).toHaveURL(/\/servers\/new$/)
+  await expect(page).toHaveURL(/:\d+\/servers\/new$/)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Créer un serveur')
 })

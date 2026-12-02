@@ -206,11 +206,13 @@ func (d Deps) handleSetup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = d.Audit.Record(r.Context(), c.Username, "auth.setup", "", nil)
-	d.startSession(w, r, c, http.StatusCreated)
+	_ = d.startSession(w, r, c, http.StatusCreated)
 }
 
 func (d Deps) handleLogin(w http.ResponseWriter, r *http.Request) {
-	if d.LoginLimiter != nil && !d.LoginLimiter.Allow(clientIP(r)) {
+	// Only failures count: an admin signing in often is never locked out.
+	ip := clientIP(r)
+	if d.LoginLimiter != nil && d.LoginLimiter.Blocked(ip) {
 		writeError(w, http.StatusTooManyRequests, "rate_limited")
 		return
 	}
@@ -218,25 +220,29 @@ func (d Deps) handleLogin(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &c) {
 		return
 	}
-	d.startSession(w, r, c, http.StatusOK)
+	if !d.startSession(w, r, c, http.StatusOK) && d.LoginLimiter != nil {
+		d.LoginLimiter.Hit(ip)
+	}
 }
 
-func (d Deps) startSession(w http.ResponseWriter, r *http.Request, c credentials, status int) {
+// startSession logs in and sets the cookie. It reports false on bad credentials.
+func (d Deps) startSession(w http.ResponseWriter, r *http.Request, c credentials, status int) bool {
 	token, exp, err := d.Auth.Login(r.Context(), c.Username, c.Password)
 	if errors.Is(err, auth.ErrInvalidCredentials) {
 		_ = d.Audit.Record(r.Context(), c.Username, "auth.login_failed", "", nil)
 		writeError(w, http.StatusUnauthorized, "invalid_credentials")
-		return
+		return false
 	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal")
-		return
+		return true
 	}
 	if status == http.StatusOK {
 		_ = d.Audit.Record(r.Context(), c.Username, "auth.login", "", nil)
 	}
 	setSessionCookie(w, r, token, exp)
 	writeJSON(w, status, map[string]string{"username": c.Username})
+	return true
 }
 
 func (d Deps) handleLogout(w http.ResponseWriter, r *http.Request) {

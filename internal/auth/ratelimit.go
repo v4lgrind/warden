@@ -41,3 +41,32 @@ func (l *Limiter) Allow(key string) bool {
 	l.events[key] = append(kept, now)
 	return true
 }
+
+// Blocked reports whether key already reached the limit, without recording anything.
+func (l *Limiter) Blocked(key string) bool {
+	now := l.now()
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	n := 0
+	for _, t := range l.events[key] {
+		if now.Sub(t) < l.Per {
+			n++
+		}
+	}
+	return n >= l.N
+}
+
+// Hit records one event for key (e.g. a failed login).
+func (l *Limiter) Hit(key string) {
+	now := l.now()
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.events[key] = append(l.events[key], now)
+}
+
+func (l *Limiter) now() time.Time {
+	if l.Now != nil {
+		return l.Now()
+	}
+	return time.Now()
+}

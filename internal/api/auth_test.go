@@ -224,3 +224,15 @@ func TestOriginBehindHostRewritingProxy(t *testing.T) {
 		t.Fatalf("forged X-Forwarded-Host accepted: %d", code)
 	}
 }
+
+func TestSuccessfulLoginsAreNotRateLimited(t *testing.T) {
+	d, _ := authDeps(t)
+	h := api.NewRouter(d)
+	setupAdmin(t, h)
+	for i := range 8 {
+		rec := send(t, h, req{method: "POST", path: "/api/auth/login", body: `{"username":"salim","password":"long enough pw"}`})
+		if rec.Code != 200 {
+			t.Fatalf("login %d: %d %s", i+1, rec.Code, body(rec))
+		}
+	}
+}
