@@ -64,6 +64,8 @@ func writeServiceError(w http.ResponseWriter, err error) {
 		writeFieldError(w, http.StatusUnprocessableEntity, fe.Code, fe.Field)
 	case errors.Is(err, servers.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not_found")
+	case errors.Is(err, servers.ErrMojangUnavailable):
+		writeError(w, http.StatusBadGateway, "mojang_unavailable")
 	case errors.Is(err, servers.ErrNotPaper):
 		writeError(w, http.StatusConflict, "not_paper")
 	case errors.Is(err, servers.ErrNotRunning):

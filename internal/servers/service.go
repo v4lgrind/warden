@@ -20,6 +20,7 @@ import (
 	"warden/internal/config"
 	"warden/internal/docker"
 	"warden/internal/mcversions"
+	"warden/internal/mojang"
 )
 
 const (
@@ -80,6 +81,8 @@ type Service struct {
 	Now     func() time.Time
 	// PullTimeout bounds an image pull (default 15 minutes).
 	PullTimeout time.Duration
+	// Mojang resolves player names for list edits on stopped servers (nil: public API).
+	Mojang *mojang.Client
 
 	mu          sync.Mutex
 	transitions map[string]string
