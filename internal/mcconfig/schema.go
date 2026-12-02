@@ -11,7 +11,7 @@ import (
 // Field describes one server.properties key for the form.
 type Field struct {
 	Key      string   `json:"key"`
-	Type     string   `json:"type"` // bool, int, string, enum
+	Type     string   `json:"type"` // bool, int, number, string, enum
 	Default  string   `json:"default"`
 	Category string   `json:"category"`
 	Advanced bool     `json:"advanced"`
@@ -30,13 +30,31 @@ type Field struct {
 //go:embed serverprops.json
 var serverPropsJSON []byte
 
-var allFields = func() []Field {
+//go:embed papersettings.json
+var paperSettingsJSON []byte
+
+func mustFields(name string, b []byte) []Field {
 	var fs []Field
-	if err := json.Unmarshal(serverPropsJSON, &fs); err != nil {
-		panic("mcconfig: bad serverprops.json: " + err.Error())
+	if err := json.Unmarshal(b, &fs); err != nil {
+		panic("mcconfig: bad " + name + ": " + err.Error())
 	}
 	return fs
-}()
+}
+
+var (
+	allFields   = mustFields("serverprops.json", serverPropsJSON)
+	paperFields = mustFields("papersettings.json", paperSettingsJSON)
+)
+
+// PaperSchema returns the main Paper, Spigot and Bukkit settings. Each key is
+// "<file>:<dotted.yaml.path>", e.g. "bukkit.yml:spawn-limits.monsters".
+func PaperSchema() []Field { return slices.Clone(paperFields) }
+
+// SplitPaperKey splits a Paper setting key into its file and YAML path.
+func SplitPaperKey(key string) (string, []string) {
+	file, path, _ := strings.Cut(key, ":")
+	return file, strings.Split(path, ".")
+}
 
 // Schema returns the server.properties fields that exist in mcVersion.
 func Schema(mcVersion string) []Field {
@@ -67,6 +85,14 @@ func Validate(f Field, value string) error {
 	case "enum":
 		if !slices.Contains(f.Values, value) {
 			return &ValueError{"config.not_allowed"}
+		}
+	case "number":
+		x, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
+		if err != nil {
+			return &ValueError{"config.not_a_number"}
+		}
+		if (f.Min != nil && x < float64(*f.Min)) || (f.Max != nil && x > float64(*f.Max)) {
+			return &ValueError{"config.out_of_range"}
 		}
 	case "int":
 		n, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64)

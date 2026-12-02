@@ -65,3 +65,30 @@ func TestNeedsRestartInJSON(t *testing.T) {
 		t.Fatalf("needsRestart missing: %s", b)
 	}
 }
+
+func TestPaperSettingsNotPaper409(t *testing.T) {
+	e := newServersEnv(t, true)
+	e.do(t, "POST", "/api/servers", createBody)
+	e.svc.Wait()
+	rec := send(t, e.h, req{method: "GET", path: "/api/servers/survie/paper", cookie: e.cookie})
+	if rec.Code != 409 || body(rec) != `{"error":{"code":"not_paper"}}` {
+		t.Fatalf("%d %s", rec.Code, body(rec))
+	}
+	rec = send(t, e.h, req{method: "PATCH", path: "/api/servers/survie/paper", cookie: e.cookie, body: `{"changes":{}}`})
+	if rec.Code != 409 {
+		t.Fatalf("PATCH %d %s", rec.Code, body(rec))
+	}
+}
+
+func TestPaperSettingsEndpoint(t *testing.T) {
+	e := newServersEnv(t, true)
+	e.do(t, "POST", "/api/servers", createBody)
+	e.svc.Wait()
+	if _, err := e.svc.DB.Exec(`UPDATE servers SET type = 'paper' WHERE id = 'survie'`); err != nil {
+		t.Fatal(err)
+	}
+	code, obj, _ := e.do(t, "GET", "/api/servers/survie/paper", "")
+	if code != 200 || obj["fields"] == nil {
+		t.Fatalf("%d %v", code, obj)
+	}
+}

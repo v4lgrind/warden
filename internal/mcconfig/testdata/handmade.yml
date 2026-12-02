@@ -1,0 +1,16 @@
+# Bukkit-like file
+settings:
+  allow-end: true   # keep this comment
+  warn-on-overload: true
+spawn-limits:
+  monsters: 70
+  animals: 10
+world-settings:
+  default:
+    merge-radius: {item: 0.5, exp: -1.0}
+    name: 'single quoted'
+    title: "double \"quoted\""
+    empty: ''
+list:
+- a
+- b
