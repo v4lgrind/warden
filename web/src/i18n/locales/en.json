@@ -108,5 +108,36 @@
     "auto": "Automatic theme",
     "light": "Light theme",
     "dark": "Dark theme"
+  },
+  "auth": {
+    "username": "Username",
+    "password": "Password",
+    "password_hint": "At least 10 characters.",
+    "logout": "Sign out",
+    "menu_label": "{name}’s account",
+    "setup": {
+      "title": "Welcome to Warden",
+      "lead": "Create the admin account. It is the only account, so keep your password safe.",
+      "submit": "Create account"
+    },
+    "login": {
+      "title": "Sign in",
+      "lead": "Good to see you again.",
+      "submit": "Sign in"
+    }
+  },
+  "errors": {
+    "internal": "Something went wrong. Try again in a moment.",
+    "network": "Warden is not responding. Check your connection.",
+    "invalid_credentials": "Wrong username or password.",
+    "rate_limited": "Too many attempts. Try again in a minute.",
+    "password_too_short": "The password must be at least 10 characters.",
+    "username_required": "Choose a username.",
+    "already_set_up": "The admin account already exists. Sign in.",
+    "csrf_failed": "Request refused. Reload the page.",
+    "unauthenticated": "Your session expired. Sign in again.",
+    "not_found": "This server does not exist anymore.",
+    "docker_unavailable": "Warden cannot reach Docker. Check that the Docker socket is mounted.",
+    "catalog_unavailable": "Could not fetch the list of Minecraft versions. Try again in a moment."
   }
 }

@@ -108,5 +108,36 @@
     "auto": "Thème automatique",
     "light": "Thème clair",
     "dark": "Thème sombre"
+  },
+  "auth": {
+    "username": "Identifiant",
+    "password": "Mot de passe",
+    "password_hint": "10 caractères minimum.",
+    "logout": "Se déconnecter",
+    "menu_label": "Compte de {name}",
+    "setup": {
+      "title": "Bienvenue sur Warden",
+      "lead": "Crée le compte administrateur. C'est le seul compte : garde bien ton mot de passe.",
+      "submit": "Créer le compte"
+    },
+    "login": {
+      "title": "Connexion",
+      "lead": "Content de te revoir.",
+      "submit": "Se connecter"
+    }
+  },
+  "errors": {
+    "internal": "Quelque chose s'est mal passé. Réessaie dans un instant.",
+    "network": "Warden ne répond pas. Vérifie ta connexion.",
+    "invalid_credentials": "Identifiant ou mot de passe incorrect.",
+    "rate_limited": "Trop d’essais. Réessaie dans une minute.",
+    "password_too_short": "Le mot de passe doit faire au moins 10 caractères.",
+    "username_required": "Choisis un identifiant.",
+    "already_set_up": "Le compte administrateur existe déjà. Connecte-toi.",
+    "csrf_failed": "Requête refusée. Recharge la page.",
+    "unauthenticated": "Ta session a expiré. Reconnecte-toi.",
+    "not_found": "Ce serveur n'existe pas ou plus.",
+    "docker_unavailable": "Warden n'arrive pas à joindre Docker. Vérifie que le socket Docker est monté.",
+    "catalog_unavailable": "Impossible de récupérer la liste des versions de Minecraft. Réessaie dans un instant."
   }
 }
