@@ -72,8 +72,8 @@
 ### 2.3 Réseau
 
 - **Joueurs :** un port hôte par serveur, attribué automatiquement dans une plage configurable (défaut `25565–25664`) après vérification qu'il est libre. Il reste modifiable dans le formulaire.
-- **RCON :** jamais exposé sur l'hôte. Warden et les serveurs partagent le réseau Docker `warden`, et le mot de passe RCON est généré par serveur et stocké en base.
-- **Interface web :** Warden écoute en HTTP (défaut `:8080`). Sans le profil `proxy`, le reverse proxy existant de l'utilisateur pointe vers ce port.
+- **RCON :** jamais exposé, ni sur l'hôte ni sur un réseau. Warden envoie les commandes avec `docker exec <conteneur> rcon-cli …` (outil fourni par l'image itzg), ce qui marche que Warden tourne en conteneur ou sur l'hôte. Le mot de passe RCON est généré par serveur et stocké en base.
+- **Interface web :** Warden écoute en HTTP (défaut `:8080`), publié sur `127.0.0.1` par défaut. Le Caddy intégré (profil `proxy`) ou le reverse proxy de l'utilisateur sur le même hôte y accède ; `WARDEN_HTTP_BIND=0.0.0.0` seulement derrière HTTPS.
 
 ### 2.4 Sécurité
 
