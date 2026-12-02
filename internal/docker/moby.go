@@ -22,7 +22,7 @@ type moby struct{ c *client.Client }
 // NewMoby connects to the Docker daemon from the environment (DOCKER_HOST,
 // default socket) with API version negotiation.
 func NewMoby() (Engine, error) {
-	c, err := client.New(client.FromEnv, client.WithAPIVersionNegotiation())
+	c, err := client.New(client.FromEnv) // API version negotiation is on by default
 	if err != nil {
 		return nil, err
 	}

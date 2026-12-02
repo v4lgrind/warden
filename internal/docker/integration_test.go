@@ -36,9 +36,9 @@ func engine(t *testing.T) docker.Engine {
 func busybox(name string, port int, dataDir string) docker.ContainerSpec {
 	return docker.ContainerSpec{
 		Name: name, Image: "busybox:1.36",
-		Cmd:           []string{"sh", "-c", "echo hello; sleep 300"},
-		Labels:        map[string]string{"warden.managed": "true", "warden.test": "true"},
-		HostPort:      port, ContainerPort: 25565, DataDir: dataDir, MemoryLimitMB: 64,
+		Cmd:      []string{"sh", "-c", "echo hello; sleep 300"},
+		Labels:   map[string]string{"warden.managed": "true", "warden.test": "true"},
+		HostPort: port, ContainerPort: 25565, DataDir: dataDir, MemoryLimitMB: 64,
 	}
 }
 
