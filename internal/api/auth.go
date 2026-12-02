@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"warden/internal/audit"
@@ -83,24 +84,73 @@ func requireUser(next http.Handler) http.Handler {
 	})
 }
 
-// sameOrigin reports whether the Origin header, when present, matches the host.
-func sameOrigin(r *http.Request) bool {
+// trustedPeer reports whether the direct peer is a reverse proxy we trust:
+// loopback or a private network (the bundled Caddy, a proxy on the same host,
+// the compose network). Only then are X-Forwarded-* headers believed.
+func trustedPeer(r *http.Request) bool {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && (ip.IsLoopback() || ip.IsPrivate())
+}
+
+// clientIP is the address used for rate limiting: the peer, or behind a
+// trusted proxy the last address it appended to X-Forwarded-For.
+func clientIP(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	if xff := r.Header.Get("X-Forwarded-For"); xff != "" && trustedPeer(r) {
+		parts := strings.Split(xff, ",")
+		if ip := net.ParseIP(strings.TrimSpace(parts[len(parts)-1])); ip != nil {
+			return ip.String()
+		}
+	}
+	return host
+}
+
+// allowedHosts are the hosts a browser Origin may name: the request Host, the
+// public URL's host, and the X-Forwarded-Host set by a trusted proxy.
+func (d Deps) allowedHosts(r *http.Request) []string {
+	hosts := []string{r.Host}
+	if u, err := url.Parse(d.PublicURL); err == nil && u.Host != "" {
+		hosts = append(hosts, u.Host)
+	}
+	if fh := r.Header.Get("X-Forwarded-Host"); fh != "" && trustedPeer(r) {
+		hosts = append(hosts, strings.TrimSpace(strings.Split(fh, ",")[0]))
+	}
+	return hosts
+}
+
+// sameOrigin reports whether the Origin header, when present, names Warden.
+func (d Deps) sameOrigin(r *http.Request) bool {
 	o := r.Header.Get("Origin")
 	if o == "" {
 		return true
 	}
 	u, err := url.Parse(o)
-	return err == nil && u.Host == r.Host
+	if err != nil {
+		return false
+	}
+	for _, h := range d.allowedHosts(r) {
+		if strings.EqualFold(u.Host, h) {
+			return true
+		}
+	}
+	return false
 }
 
 // withCSRF requires, on state-changing API requests, the X-Warden header
 // (which a cross-site form cannot send) and a same-origin Origin header.
-func withCSRF(next http.Handler) http.Handler {
+func (d Deps) withCSRF(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
 		case http.MethodGet, http.MethodHead, http.MethodOptions:
 		default:
-			if r.Header.Get("X-Warden") != "1" || !sameOrigin(r) {
+			if r.Header.Get("X-Warden") != "1" || !d.sameOrigin(r) {
 				writeError(w, http.StatusForbidden, "csrf_failed")
 				return
 			}
@@ -133,6 +183,10 @@ func (d Deps) handleSetupStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 func (d Deps) handleSetup(w http.ResponseWriter, r *http.Request) {
+	if d.LoginLimiter != nil && !d.LoginLimiter.Allow("setup|"+clientIP(r)) {
+		writeError(w, http.StatusTooManyRequests, "rate_limited")
+		return
+	}
 	var c credentials
 	if !decodeJSON(w, r, &c) {
 		return
@@ -156,11 +210,7 @@ func (d Deps) handleSetup(w http.ResponseWriter, r *http.Request) {
 }
 
 func (d Deps) handleLogin(w http.ResponseWriter, r *http.Request) {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		host = r.RemoteAddr
-	}
-	if d.LoginLimiter != nil && !d.LoginLimiter.Allow(host) {
+	if d.LoginLimiter != nil && !d.LoginLimiter.Allow(clientIP(r)) {
 		writeError(w, http.StatusTooManyRequests, "rate_limited")
 		return
 	}

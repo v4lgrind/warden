@@ -74,12 +74,25 @@ type Service struct {
 	DataDir string
 	Audit   *audit.Recorder
 	Now     func() time.Time
+	// PullTimeout bounds an image pull (default 15 minutes).
+	PullTimeout time.Duration
 
 	mu          sync.Mutex
 	transitions map[string]string
 	players     map[string]cachedPlayers
+	ops         map[string]*job
 	jobs        sync.WaitGroup
 }
+
+// job is the one background operation (provision, start, stop, restart) a
+// server may have at a time. A new operation cancels and waits for the
+// previous one, so a Delete or Stop can never be overtaken by a slow pull.
+type job struct {
+	cancel context.CancelFunc
+	done   chan struct{}
+}
+
+const defaultPullTimeout = 15 * time.Minute
 
 type cachedPlayers struct {
 	p  Players
@@ -126,12 +139,43 @@ func (s *Service) record(ctx context.Context, action, target string, details map
 	_ = s.Audit.Record(ctx, audit.ActorFrom(ctx), action, target, details)
 }
 
-// background runs f detached from the request, tracked by Wait.
-func (s *Service) background(f func(ctx context.Context)) {
+// cancelJob cancels the server's running operation, if any, and waits for it.
+func (s *Service) cancelJob(id string) {
+	s.mu.Lock()
+	j := s.ops[id]
+	s.mu.Unlock()
+	if j != nil {
+		j.cancel()
+		<-j.done
+	}
+}
+
+// runJob replaces the server's operation with f, shown meanwhile as transition.
+// f runs detached from the request (tracked by Wait) and is cancelled if
+// another operation for the same server starts.
+func (s *Service) runJob(id, transition string, f func(ctx context.Context)) {
+	s.cancelJob(id)
+	ctx, cancel := context.WithCancel(context.Background())
+	j := &job{cancel: cancel, done: make(chan struct{})}
+	s.mu.Lock()
+	if s.ops == nil {
+		s.ops = map[string]*job{}
+	}
+	s.ops[id] = j
+	s.mu.Unlock()
+	s.setTransition(id, transition)
 	s.jobs.Add(1)
 	go func() {
 		defer s.jobs.Done()
-		f(context.Background())
+		defer close(j.done)
+		defer cancel()
+		f(ctx)
+		s.mu.Lock()
+		if s.ops[id] == j {
+			delete(s.ops, id)
+			delete(s.transitions, id)
+		}
+		s.mu.Unlock()
 	}()
 }
 
@@ -319,9 +363,15 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (View, error) {
 	}
 	s.record(ctx, "server.create", sv.ID, map[string]any{"name": sv.Name, "version": sv.MCVersion, "port": sv.Port, "memoryMb": sv.MemoryMB})
 
+	// Never take over a container left by an earlier server with the same id.
+	if err := s.Engine.Remove(ctx, containerName(sv.ID)); err != nil {
+		return View{}, err
+	}
 	image := mcversions.ImageFor(javaMajor)
-	s.setTransition(sv.ID, StateStarting)
-	s.background(func(bg context.Context) { s.provisionAndStart(bg, sv, image, rcon) })
+	if _, err := s.DB.ExecContext(ctx, `UPDATE servers SET image = ? WHERE id = ?`, image, sv.ID); err != nil {
+		return View{}, err
+	}
+	s.runJob(sv.ID, StateStarting, func(bg context.Context) { s.provisionAndStart(bg, sv, image, rcon) })
 	return s.Get(ctx, sv.ID)
 }
 
@@ -386,23 +436,51 @@ func (s *Service) setLastError(ctx context.Context, id, code string) {
 	_, _ = s.DB.ExecContext(ctx, `UPDATE servers SET last_error = ? WHERE id = ?`, v, id)
 }
 
-// provisionAndStart pulls the image, creates the container if needed and starts it.
+// stillWanted reports whether the operation should go on: not cancelled by a
+// newer operation and the server not deleted meanwhile.
+func (s *Service) stillWanted(ctx context.Context, id string) bool {
+	if ctx.Err() != nil {
+		return false
+	}
+	_, err := s.load(ctx, id)
+	return err == nil
+}
+
+// provisionAndStart pulls the image, creates the container if needed and
+// starts it. It stops quietly when cancelled (Stop, Restart or Delete won).
 func (s *Service) provisionAndStart(ctx context.Context, sv Server, image, rcon string) {
-	defer s.setTransition(sv.ID, "")
 	st, err := s.Engine.Inspect(ctx, containerName(sv.ID))
 	if err != nil {
-		s.setLastError(ctx, sv.ID, "docker_error")
+		if ctx.Err() == nil {
+			s.setLastError(ctx, sv.ID, "docker_error")
+		}
 		return
 	}
 	if !st.Exists {
-		if err := s.Engine.EnsureImage(ctx, image); err != nil {
+		timeout := s.PullTimeout
+		if timeout == 0 {
+			timeout = defaultPullTimeout
+		}
+		pullCtx, cancel := context.WithTimeout(ctx, timeout)
+		err := s.Engine.EnsureImage(pullCtx, image)
+		cancel()
+		if ctx.Err() != nil {
+			return
+		}
+		if err != nil {
 			s.setLastError(ctx, sv.ID, "image_pull_failed")
+			return
+		}
+		if !s.stillWanted(ctx, sv.ID) {
 			return
 		}
 		if err := s.Engine.Create(ctx, s.spec(sv, image, rcon)); err != nil {
 			s.setLastError(ctx, sv.ID, "create_failed")
 			return
 		}
+	}
+	if !s.stillWanted(ctx, sv.ID) {
+		return
 	}
 	switch err := s.Engine.Start(ctx, containerName(sv.ID)); {
 	case errors.Is(err, docker.ErrPortInUse):
@@ -414,10 +492,16 @@ func (s *Service) provisionAndStart(ctx context.Context, sv Server, image, rcon 
 	}
 }
 
+// imageAndRcon returns the image recorded at creation (falling back to the
+// catalog for servers created before it was recorded) and the RCON password.
 func (s *Service) imageAndRcon(ctx context.Context, sv Server) (string, string, error) {
 	var rcon string
-	if err := s.DB.QueryRowContext(ctx, `SELECT rcon_password FROM servers WHERE id = ?`, sv.ID).Scan(&rcon); err != nil {
+	var image sql.NullString
+	if err := s.DB.QueryRowContext(ctx, `SELECT rcon_password, image FROM servers WHERE id = ?`, sv.ID).Scan(&rcon, &image); err != nil {
 		return "", "", err
+	}
+	if image.Valid && image.String != "" {
+		return image.String, rcon, nil
 	}
 	major, err := s.Catalog.JavaMajor(ctx, sv.MCVersion)
 	if err != nil {
@@ -438,8 +522,7 @@ func (s *Service) Start(ctx context.Context, id string) error {
 	}
 	s.setLastError(ctx, id, "")
 	s.record(ctx, "server.start", id, nil)
-	s.setTransition(id, StateStarting)
-	s.background(func(bg context.Context) { s.provisionAndStart(bg, sv, image, rcon) })
+	s.runJob(id, StateStarting, func(bg context.Context) { s.provisionAndStart(bg, sv, image, rcon) })
 	return nil
 }
 
@@ -449,10 +532,9 @@ func (s *Service) Stop(ctx context.Context, id string) error {
 		return err
 	}
 	s.record(ctx, "server.stop", id, nil)
-	s.setTransition(id, StateStopping)
-	s.background(func(bg context.Context) {
-		defer s.setTransition(id, "")
-		_ = s.Engine.Stop(bg, containerName(id), stopTimeout)
+	s.runJob(id, StateStopping, func(bg context.Context) {
+		// Stopping must complete even if another operation is queued behind it.
+		_ = s.Engine.Stop(context.WithoutCancel(bg), containerName(id), stopTimeout)
 	})
 	return nil
 }
@@ -468,9 +550,11 @@ func (s *Service) Restart(ctx context.Context, id string) error {
 		return err
 	}
 	s.record(ctx, "server.restart", id, nil)
-	s.setTransition(id, StateStopping)
-	s.background(func(bg context.Context) {
-		_ = s.Engine.Stop(bg, containerName(id), stopTimeout)
+	s.runJob(id, StateStopping, func(bg context.Context) {
+		_ = s.Engine.Stop(context.WithoutCancel(bg), containerName(id), stopTimeout)
+		if bg.Err() != nil {
+			return
+		}
 		s.setLastError(bg, id, "")
 		s.setTransition(id, StateStarting)
 		s.provisionAndStart(bg, sv, image, rcon)
@@ -481,6 +565,8 @@ func (s *Service) Restart(ctx context.Context, id string) error {
 // Delete stops the server, removes its container, archives its folder into
 // backups/<id>/ and only then deletes the folder and the record.
 func (s *Service) Delete(ctx context.Context, id, confirmName string) error {
+	// Finish what we start even if the browser goes away mid-request.
+	ctx = context.WithoutCancel(ctx)
 	sv, err := s.load(ctx, id)
 	if err != nil {
 		return err
@@ -488,6 +574,8 @@ func (s *Service) Delete(ctx context.Context, id, confirmName string) error {
 	if confirmName != sv.Name {
 		return FieldError{"confirm", "confirm_mismatch"}
 	}
+	// Abort any provisioning first, so nothing recreates the container afterwards.
+	s.cancelJob(id)
 	name := containerName(id)
 	if err := s.Engine.Stop(ctx, name, stopTimeout); err != nil {
 		return err

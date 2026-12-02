@@ -30,6 +30,8 @@ type Engine struct {
 
 	// PullErr, when set, is returned by EnsureImage.
 	PullErr error
+	// PullGate, when set, makes EnsureImage block until it is closed or ctx ends.
+	PullGate chan struct{}
 	// StartErr maps a container name to the error Start returns.
 	StartErr map[string]error
 	// ExecFunc answers Exec. Default: "" and no error.
@@ -90,7 +92,17 @@ func (e *Engine) Emit(name, line string) {
 	}
 }
 
-func (e *Engine) EnsureImage(_ context.Context, image string) error {
+func (e *Engine) EnsureImage(ctx context.Context, image string) error {
+	e.mu.Lock()
+	gate := e.PullGate
+	e.mu.Unlock()
+	if gate != nil {
+		select {
+		case <-gate:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.record("pull", image)

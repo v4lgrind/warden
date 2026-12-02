@@ -31,6 +31,9 @@ var (
 	ErrInvalidSession     = errors.New("auth: invalid or expired session")
 )
 
+// hashPassword is swapped in tests to count hashes.
+var hashPassword = HashPassword
+
 // User is the authenticated admin.
 type User struct {
 	ID       int64
@@ -68,7 +71,13 @@ func (s *Store) CreateAdmin(ctx context.Context, username, pw string) error {
 	if utf8.RuneCountInString(pw) < MinPasswordLen {
 		return ErrWeakPassword
 	}
-	hash, err := HashPassword(pw)
+	// Cheap check first: hashing costs 64 MiB, so never hash once setup is done.
+	if need, err := s.NeedsSetup(ctx); err != nil {
+		return err
+	} else if !need {
+		return ErrAlreadySetUp
+	}
+	hash, err := hashPassword(pw)
 	if err != nil {
 		return err
 	}

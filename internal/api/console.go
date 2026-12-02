@@ -37,7 +37,7 @@ func (d Deps) handleConsole(w http.ResponseWriter, r *http.Request) {
 		writeServiceError(w, err)
 		return
 	}
-	conn, err := websocket.Accept(w, r, nil)
+	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: d.allowedHosts(r)})
 	if err != nil {
 		return // Accept already answered (403 on a foreign Origin)
 	}

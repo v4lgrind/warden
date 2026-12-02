@@ -25,6 +25,9 @@ type Deps struct {
 	// Servers is nil when Docker was unreachable at startup: server routes answer 503.
 	Servers *servers.Service
 	Catalog *mcversions.Catalog
+	// PublicURL is warden.yaml's server.public_url; its origin is accepted
+	// even when a reverse proxy rewrites the Host header.
+	PublicURL string
 }
 
 // NewRouter builds the top-level HTTP handler.
@@ -63,7 +66,7 @@ func NewRouter(d Deps) http.Handler {
 	if d.Static != nil {
 		mux.Handle("/", spaHandler(d.Static))
 	}
-	return withCSRF(d.withSession(mux))
+	return d.withCSRF(d.withSession(mux))
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

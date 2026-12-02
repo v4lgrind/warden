@@ -50,7 +50,7 @@ func TestOpenAppliesMigrations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v != 2 {
+	if v != 3 {
 		t.Fatalf("version = %d", v)
 	}
 	if _, err := db.Exec(`INSERT INTO audit_events(at, action, target) VALUES ('2026-12-02T10:00:00Z', 'server.start', 'survie')`); err != nil {
@@ -65,7 +65,7 @@ func TestOpenIsIdempotent(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = db.Close() }()
-	if v, _ := goose.GetDBVersion(db); v != 2 {
+	if v, _ := goose.GetDBVersion(db); v != 3 {
 		t.Fatalf("version = %d", v)
 	}
 }

@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/klauspost/compress/zstd"
@@ -25,9 +26,16 @@ import (
 )
 
 type env struct {
-	svc     *servers.Service
-	eng     *fake.Engine
-	dataDir string
+	svc         *servers.Service
+	eng         *fake.Engine
+	dataDir     string
+	catalogURL  string
+	catalogHTTP *http.Client
+	catalogDown *atomic.Bool
+}
+
+func freshCatalog(e *env) *mcversions.Catalog {
+	return &mcversions.Catalog{BaseURL: e.catalogURL, HTTP: e.catalogHTTP}
 }
 
 func newEnv(t *testing.T) *env {
@@ -43,8 +51,13 @@ func newEnv(t *testing.T) *env {
 	}
 	t.Cleanup(func() { _ = db.Close() })
 
+	down := &atomic.Bool{}
 	var srv *httptest.Server
 	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if down.Load() {
+			http.Error(w, "down", http.StatusBadGateway)
+			return
+		}
 		switch r.URL.Path {
 		case "/mc/game/version_manifest_v2.json":
 			_, _ = fmt.Fprintf(w, `{"latest":{"release":"26.3","snapshot":"26.4-pre-3"},"versions":[
@@ -65,7 +78,7 @@ func newEnv(t *testing.T) *env {
 		Audit:   &audit.Recorder{DB: db},
 	}
 	t.Cleanup(svc.Wait)
-	return &env{svc: svc, eng: eng, dataDir: dataDir}
+	return &env{svc: svc, eng: eng, dataDir: dataDir, catalogURL: srv.URL, catalogHTTP: srv.Client(), catalogDown: down}
 }
 
 func ctx() context.Context { return audit.WithActor(context.Background(), "salim") }

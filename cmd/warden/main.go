@@ -81,6 +81,7 @@ func run(ctx context.Context, environ []string, stderr io.Writer) error {
 			LoginLimiter: auth.NewLimiter(5, time.Minute),
 			Servers:      svc,
 			Catalog:      catalog,
+			PublicURL:    cfg.Config.Server.PublicURL,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}

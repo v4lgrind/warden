@@ -72,13 +72,26 @@ func Archive(srcDir, dst string) (err error) {
 		}
 		return nil
 	})
-	if err := errors.Join(walkErr, tw.Close(), zw.Close(), f.Close()); err != nil {
+	// The archive becomes the only copy once the folder is deleted: flush it to disk.
+	if err := errors.Join(walkErr, tw.Close(), zw.Close(), f.Sync(), f.Close()); err != nil {
 		return fmt.Errorf("archive %s: %w", srcDir, err)
 	}
 	if err := verify(tmp); err != nil {
 		return fmt.Errorf("archive %s: verification failed: %w", srcDir, err)
 	}
-	return os.Rename(tmp, dst)
+	if err := os.Rename(tmp, dst); err != nil {
+		return err
+	}
+	return syncDir(filepath.Dir(dst))
+}
+
+func syncDir(dir string) error {
+	d, err := os.Open(dir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = d.Close() }()
+	return d.Sync()
 }
 
 func verify(path string) error {
