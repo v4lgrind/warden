@@ -1,4 +1,6 @@
 VERSION ?= 0.1.0-dev
+# web/node_modules can contain Go packages; never let ./... walk into it.
+PKGS := ./cmd/... ./internal/... ./web
 
 .PHONY: web build test lint
 
@@ -9,7 +11,7 @@ build:
 	go build -ldflags "-X main.version=$(VERSION)" -o bin/warden ./cmd/warden
 
 test:
-	go test ./...
+	go test $(PKGS)
 
 lint:
-	golangci-lint run
+	golangci-lint run $(PKGS)
