@@ -81,3 +81,37 @@ func TestStreamWaitsForMissingContainer(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestNoiseLinesAreDropped(t *testing.T) {
+	for _, l := range []string{
+		"[14:46:53] [RCON Listener #1/INFO]: Thread RCON Client /0:0:0:0:0:0:0:1 started",
+		"[14:46:53] [RCON Client /0:0:0:0:0:0:0:1 #2/INFO]: Thread RCON Client /0:0:0:0:0:0:0:1 shutting down",
+	} {
+		if !console.IsNoise(l) {
+			t.Errorf("IsNoise(%q) = false", l)
+		}
+	}
+	for _, l := range []string{
+		"[14:46:54] [Server thread/INFO]: [Not Secure] [Rcon] Bonjour depuis Warden",
+		"[14:46:51] [Server thread/INFO]: RCON running on 0.0.0.0:25575",
+	} {
+		if console.IsNoise(l) {
+			t.Errorf("IsNoise(%q) = true", l)
+		}
+	}
+}
+
+func TestStreamSkipsNoise(t *testing.T) {
+	eng := fake.New()
+	_ = eng.Create(context.Background(), docker.ContainerSpec{Name: "warden-s"})
+	_ = eng.Start(context.Background(), "warden-s")
+	eng.Emit("warden-s", "[RCON Listener #1/INFO]: Thread RCON Client /127.0.0.1 started")
+	eng.Emit("warden-s", "kept")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	c := &collector{}
+	go func() { _ = console.Stream(ctx, eng, "warden-s", 200, c.emit) }()
+	if got := c.waitFor(t, 1); got[0] != "kept" {
+		t.Fatalf("lines = %q", got)
+	}
+}

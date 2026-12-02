@@ -61,8 +61,8 @@ describe('describeHealth', () => {
       params: { percent: 90 },
     })
   })
-  it('TPS inconnu → en ligne', () => {
-    expect(describeHealth(server({ tps: null })).key).toBe('health.online')
+  it('TPS inconnu → prêt, avec le port où se connecter', () => {
+    expect(describeHealth(server({ tps: null, port: 25600 }))).toEqual({ key: 'health.ready', params: { port: 25600 } })
   })
 })
 

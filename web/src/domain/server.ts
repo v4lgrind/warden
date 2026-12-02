@@ -57,7 +57,8 @@ export function describeHealth(s: ServerSummary): Phrase {
   if (s.memory && s.memory.usedMb >= MEMORY_HIGH * s.memory.limitMb) {
     return { key: 'health.memory_high', params: { percent: Math.round((100 * s.memory.usedMb) / s.memory.limitMb) } }
   }
-  if (s.tps === null) return { key: 'health.online', params: {} }
+  // No TPS yet (metrics arrive in J3): say where players connect.
+  if (s.tps === null) return { key: 'health.ready', params: { port: s.port } }
   if (s.tps >= TPS_SMOOTH) return { key: 'health.smooth', params: { tps: s.tps } }
   if (s.tps >= TPS_SLOW) return { key: 'health.slightly_slow', params: { tps: s.tps } }
   return { key: 'health.lagging', params: { tps: s.tps } }

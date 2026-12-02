@@ -10,7 +10,8 @@
     "memory_high": "Memory almost full ({percent}%)",
     "online": "Online",
     "starting_eta": "About a minute left | About {minutes} minutes left",
-    "crashed_plain": "The server stopped."
+    "crashed_plain": "The server stopped.",
+    "ready": "Ready: players can join on port {port}."
   },
   "fleet": {
     "players": "No players online. | {n} player online. | {n} players online.",

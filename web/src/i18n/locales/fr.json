@@ -10,7 +10,8 @@
     "memory_high": "Mémoire presque pleine ({percent} %)",
     "online": "En ligne",
     "starting_eta": "Encore environ une minute | Encore environ {minutes} minutes",
-    "crashed_plain": "Le serveur s'est arrêté."
+    "crashed_plain": "Le serveur s'est arrêté.",
+    "ready": "Prêt : les joueurs peuvent se connecter sur le port {port}."
   },
   "fleet": {
     "players": "Aucun joueur connecté. | {n} joueur connecté. | {n} joueurs connectés.",

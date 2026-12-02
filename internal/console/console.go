@@ -15,7 +15,13 @@ import (
 var (
 	ansi    = regexp.MustCompile(`\x1b\[[0-9;?]*[ -/]*[@-~]`)
 	section = regexp.MustCompile(`§.`)
+	// Every RCON connection (each console command, each player count) logs two
+	// "Thread RCON Client … started / shutting down" lines: pure noise for the admin.
+	rconNoise = regexp.MustCompile(`Thread RCON Client .* (started|shutting down)$`)
 )
+
+// IsNoise reports whether a cleaned log line should be hidden from the console.
+func IsNoise(line string) bool { return rconNoise.MatchString(line) }
 
 // Clean removes ANSI escape sequences, Minecraft § colour codes and trailing
 // carriage returns.
@@ -62,7 +68,11 @@ func follow(ctx context.Context, eng docker.Engine, name string, tail int, emit 
 	sc := bufio.NewScanner(rc)
 	sc.Buffer(make([]byte, 64*1024), 1024*1024)
 	for sc.Scan() {
-		if err := emit(Clean(sc.Text())); err != nil {
+		line := Clean(sc.Text())
+		if IsNoise(line) {
+			continue
+		}
+		if err := emit(line); err != nil {
 			return err
 		}
 	}
