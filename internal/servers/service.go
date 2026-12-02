@@ -1,0 +1,523 @@
+package servers
+
+import (
+	"context"
+	"crypto/rand"
+	"database/sql"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+	"unicode/utf8"
+
+	"warden/internal/audit"
+	"warden/internal/config"
+	"warden/internal/docker"
+	"warden/internal/mcversions"
+)
+
+const (
+	containerPort = 25565
+	stopTimeout   = 70 * time.Second // itzg waits STOP_DURATION=60s for a clean save
+	playersTTL    = 10 * time.Second
+	maxNameLen    = 40
+	minMemoryMB   = 512
+	maxMemoryMB   = 65536
+)
+
+var (
+	ErrNotFound   = errors.New("servers: not found")
+	ErrNotRunning = errors.New("servers: server not running")
+)
+
+// FieldError is a validation error tied to a form field.
+type FieldError struct{ Field, Code string }
+
+func (e FieldError) Error() string { return e.Field + ": " + e.Code }
+
+// Server is a persisted server definition.
+type Server struct {
+	ID, Name, Type, MCVersion string
+	Port, MemoryMB            int
+	CreatedAt                 time.Time
+	LastError                 string
+}
+
+// View is a server plus its live state.
+type View struct {
+	Server
+	State   string
+	Crash   string // stable code when State is crashed
+	Players *Players
+	Since   time.Time
+}
+
+// CreateInput is what the create form sends.
+type CreateInput struct {
+	Name, Version string
+	MemoryMB      int
+	Port          int // 0 picks the first free port
+	EULA          bool
+}
+
+// Service runs Minecraft servers.
+type Service struct {
+	DB      *sql.DB
+	Engine  docker.Engine
+	Catalog *mcversions.Catalog
+	Config  *config.Config
+	DataDir string
+	Audit   *audit.Recorder
+	Now     func() time.Time
+
+	mu          sync.Mutex
+	transitions map[string]string
+	players     map[string]cachedPlayers
+	jobs        sync.WaitGroup
+}
+
+type cachedPlayers struct {
+	p  Players
+	at time.Time
+}
+
+func (s *Service) now() time.Time {
+	if s.Now != nil {
+		return s.Now()
+	}
+	return time.Now()
+}
+
+// Wait blocks until background operations (pull, start, stop) finish. Tests use it.
+func (s *Service) Wait() { s.jobs.Wait() }
+
+func containerName(id string) string { return "warden-" + id }
+
+func (s *Service) serverDir(id string) string { return filepath.Join(s.DataDir, "servers", id) }
+
+func (s *Service) setTransition(id, t string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.transitions == nil {
+		s.transitions = map[string]string{}
+	}
+	if t == "" {
+		delete(s.transitions, id)
+	} else {
+		s.transitions[id] = t
+	}
+}
+
+func (s *Service) transition(id string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.transitions[id]
+}
+
+func (s *Service) record(ctx context.Context, action, target string, details map[string]any) {
+	_ = s.Audit.Record(ctx, audit.ActorFrom(ctx), action, target, details)
+}
+
+// background runs f detached from the request, tracked by Wait.
+func (s *Service) background(f func(ctx context.Context)) {
+	s.jobs.Add(1)
+	go func() {
+		defer s.jobs.Done()
+		f(context.Background())
+	}()
+}
+
+// ---- reads ----
+
+const selectServer = `SELECT id, name, type, mc_version, port, memory_mb, created_at, COALESCE(last_error, '') FROM servers`
+
+func scanServer(row interface{ Scan(...any) error }) (Server, error) {
+	var sv Server
+	var created string
+	if err := row.Scan(&sv.ID, &sv.Name, &sv.Type, &sv.MCVersion, &sv.Port, &sv.MemoryMB, &created, &sv.LastError); err != nil {
+		return Server{}, err
+	}
+	sv.CreatedAt, _ = time.Parse(time.RFC3339Nano, created)
+	return sv, nil
+}
+
+func (s *Service) load(ctx context.Context, id string) (Server, error) {
+	sv, err := scanServer(s.DB.QueryRowContext(ctx, selectServer+` WHERE id = ?`, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return Server{}, ErrNotFound
+	}
+	return sv, err
+}
+
+func (s *Service) view(ctx context.Context, sv Server) (View, error) {
+	st, err := s.Engine.Inspect(ctx, containerName(sv.ID))
+	if err != nil {
+		return View{}, err
+	}
+	v := View{Server: sv, State: DeriveState(st, sv.LastError, s.transition(sv.ID))}
+	if v.State == StateCrashed {
+		v.Crash = CrashReason(st, sv.LastError)
+	}
+	switch {
+	case st.Running:
+		v.Since = st.StartedAt
+	case !st.FinishedAt.IsZero():
+		v.Since = st.FinishedAt
+	default:
+		v.Since = sv.CreatedAt
+	}
+	if v.State == StateOnline {
+		v.Players = s.playersOf(ctx, sv.ID)
+	}
+	return v, nil
+}
+
+func (s *Service) playersOf(ctx context.Context, id string) *Players {
+	s.mu.Lock()
+	c, ok := s.players[id]
+	s.mu.Unlock()
+	if ok && s.now().Sub(c.at) < playersTTL {
+		return &c.p
+	}
+	out, err := s.Engine.Exec(ctx, containerName(id), "rcon-cli", "--", "list")
+	if err != nil {
+		return nil
+	}
+	p, ok := ParseList(out)
+	if !ok {
+		return nil
+	}
+	s.mu.Lock()
+	if s.players == nil {
+		s.players = map[string]cachedPlayers{}
+	}
+	s.players[id] = cachedPlayers{p: p, at: s.now()}
+	s.mu.Unlock()
+	return &p
+}
+
+// List returns every server with its live state, by name.
+func (s *Service) List(ctx context.Context) ([]View, error) {
+	rows, err := s.DB.QueryContext(ctx, selectServer+` ORDER BY name`)
+	if err != nil {
+		return nil, err
+	}
+	var all []Server
+	for rows.Next() {
+		sv, err := scanServer(rows)
+		if err != nil {
+			_ = rows.Close()
+			return nil, err
+		}
+		all = append(all, sv)
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return nil, err
+	}
+	views := make([]View, 0, len(all))
+	for _, sv := range all {
+		v, err := s.view(ctx, sv)
+		if err != nil {
+			return nil, err
+		}
+		views = append(views, v)
+	}
+	return views, nil
+}
+
+// Get returns one server with its live state.
+func (s *Service) Get(ctx context.Context, id string) (View, error) {
+	sv, err := s.load(ctx, id)
+	if err != nil {
+		return View{}, err
+	}
+	return s.view(ctx, sv)
+}
+
+// Defaults returns the memory defaults per type and the first free port.
+func (s *Service) Defaults(ctx context.Context) (map[string]int, int, error) {
+	port, err := s.freePort(ctx)
+	return s.Config.Defaults.MemoryMB, port, err
+}
+
+func (s *Service) freePort(ctx context.Context) (int, error) {
+	used := map[int]bool{}
+	rows, err := s.DB.QueryContext(ctx, `SELECT port FROM servers`)
+	if err != nil {
+		return 0, err
+	}
+	for rows.Next() {
+		var p int
+		_ = rows.Scan(&p)
+		used[p] = true
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return 0, err
+	}
+	for p := s.Config.Ports.Min; p <= s.Config.Ports.Max; p++ {
+		if !used[p] {
+			return p, nil
+		}
+	}
+	return 0, FieldError{"port", "no_free_port"}
+}
+
+// ---- lifecycle ----
+
+// Create validates the input, records the server and starts it in the
+// background (image pull, container creation, start). Failures in the
+// background show up as a crashed state with a cause.
+func (s *Service) Create(ctx context.Context, in CreateInput) (View, error) {
+	in.Name = strings.TrimSpace(in.Name)
+	switch {
+	case in.Name == "":
+		return View{}, FieldError{"name", "name_required"}
+	case utf8.RuneCountInString(in.Name) > maxNameLen:
+		return View{}, FieldError{"name", "name_too_long"}
+	}
+	javaMajor, err := s.Catalog.JavaMajor(ctx, in.Version)
+	if errors.Is(err, mcversions.ErrUnknownVersion) {
+		return View{}, FieldError{"version", "version_unknown"}
+	}
+	if err != nil {
+		return View{}, fmt.Errorf("version catalog: %w", err)
+	}
+	if in.MemoryMB < minMemoryMB || in.MemoryMB > maxMemoryMB {
+		return View{}, FieldError{"memoryMb", "memory_invalid"}
+	}
+	if in.Port == 0 {
+		if in.Port, err = s.freePort(ctx); err != nil {
+			return View{}, err
+		}
+	}
+	if in.Port < s.Config.Ports.Min || in.Port > s.Config.Ports.Max {
+		return View{}, FieldError{"port", "port_out_of_range"}
+	}
+	if !in.EULA {
+		return View{}, FieldError{"eula", "eula_required"}
+	}
+
+	pw := make([]byte, 32)
+	if _, err := rand.Read(pw); err != nil {
+		return View{}, err
+	}
+	sv := Server{Name: in.Name, Type: "vanilla", MCVersion: in.Version, Port: in.Port, MemoryMB: in.MemoryMB, CreatedAt: s.now().UTC()}
+	rcon := hex.EncodeToString(pw)
+	if sv.ID, err = s.insert(ctx, sv, rcon); err != nil {
+		return View{}, err
+	}
+	if err := os.MkdirAll(filepath.Join(s.serverDir(sv.ID), "data"), 0o755); err != nil {
+		return View{}, err
+	}
+	s.record(ctx, "server.create", sv.ID, map[string]any{"name": sv.Name, "version": sv.MCVersion, "port": sv.Port, "memoryMb": sv.MemoryMB})
+
+	image := mcversions.ImageFor(javaMajor)
+	s.setTransition(sv.ID, StateStarting)
+	s.background(func(bg context.Context) { s.provisionAndStart(bg, sv, image, rcon) })
+	return s.Get(ctx, sv.ID)
+}
+
+// insert stores the server under a unique slug derived from its name.
+func (s *Service) insert(ctx context.Context, sv Server, rcon string) (string, error) {
+	base := Slugify(sv.Name)
+	for n := 1; n < 100; n++ {
+		id := base
+		if n > 1 {
+			id = fmt.Sprintf("%s-%d", base, n)
+		}
+		_, err := s.DB.ExecContext(ctx,
+			`INSERT INTO servers(id, name, type, mc_version, port, memory_mb, rcon_password, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+			id, sv.Name, sv.Type, sv.MCVersion, sv.Port, sv.MemoryMB, rcon, sv.CreatedAt.Format(time.RFC3339Nano))
+		if err == nil {
+			return id, nil
+		}
+		msg := err.Error()
+		switch {
+		case strings.Contains(msg, "servers.name"):
+			return "", FieldError{"name", "name_taken"}
+		case strings.Contains(msg, "servers.port"):
+			return "", FieldError{"port", "port_taken"}
+		case strings.Contains(msg, "servers.id"):
+			// Same slug from a different name ("Créatif" vs "Creatif"): try the next suffix.
+			continue
+		default:
+			return "", err
+		}
+	}
+	return "", FieldError{"name", "name_taken"}
+}
+
+func (s *Service) spec(sv Server, image, rcon string) docker.ContainerSpec {
+	return docker.ContainerSpec{
+		Name:  containerName(sv.ID),
+		Image: image,
+		Env: map[string]string{
+			"EULA": "TRUE", "TYPE": "VANILLA", "VERSION": sv.MCVersion,
+			"MEMORY":      strconv.Itoa(sv.MemoryMB) + "M",
+			"UID":         strconv.Itoa(s.Config.Data.UID),
+			"GID":         strconv.Itoa(s.Config.Data.GID),
+			"ENABLE_RCON": "true", "RCON_PASSWORD": rcon,
+		},
+		Labels:        map[string]string{"warden.managed": "true", "warden.server": sv.ID},
+		HostPort:      sv.Port,
+		ContainerPort: containerPort,
+		DataDir:       filepath.Join(s.serverDir(sv.ID), "data"),
+		MemoryLimitMB: sv.MemoryMB * 5 / 4,
+		Health: &docker.HealthSpec{
+			Cmd: []string{"CMD-SHELL", "mc-health"}, Interval: 5 * time.Second,
+			StartPeriod: 300 * time.Second, Retries: 3,
+		},
+	}
+}
+
+func (s *Service) setLastError(ctx context.Context, id, code string) {
+	var v any
+	if code != "" {
+		v = code
+	}
+	_, _ = s.DB.ExecContext(ctx, `UPDATE servers SET last_error = ? WHERE id = ?`, v, id)
+}
+
+// provisionAndStart pulls the image, creates the container if needed and starts it.
+func (s *Service) provisionAndStart(ctx context.Context, sv Server, image, rcon string) {
+	defer s.setTransition(sv.ID, "")
+	st, err := s.Engine.Inspect(ctx, containerName(sv.ID))
+	if err != nil {
+		s.setLastError(ctx, sv.ID, "docker_error")
+		return
+	}
+	if !st.Exists {
+		if err := s.Engine.EnsureImage(ctx, image); err != nil {
+			s.setLastError(ctx, sv.ID, "image_pull_failed")
+			return
+		}
+		if err := s.Engine.Create(ctx, s.spec(sv, image, rcon)); err != nil {
+			s.setLastError(ctx, sv.ID, "create_failed")
+			return
+		}
+	}
+	switch err := s.Engine.Start(ctx, containerName(sv.ID)); {
+	case errors.Is(err, docker.ErrPortInUse):
+		s.setLastError(ctx, sv.ID, "port_in_use")
+	case err != nil:
+		s.setLastError(ctx, sv.ID, "start_failed")
+	default:
+		s.setLastError(ctx, sv.ID, "")
+	}
+}
+
+func (s *Service) imageAndRcon(ctx context.Context, sv Server) (string, string, error) {
+	var rcon string
+	if err := s.DB.QueryRowContext(ctx, `SELECT rcon_password FROM servers WHERE id = ?`, sv.ID).Scan(&rcon); err != nil {
+		return "", "", err
+	}
+	major, err := s.Catalog.JavaMajor(ctx, sv.MCVersion)
+	if err != nil {
+		return "", "", err
+	}
+	return mcversions.ImageFor(major), rcon, nil
+}
+
+// Start starts a stopped or crashed server, recreating its container if needed.
+func (s *Service) Start(ctx context.Context, id string) error {
+	sv, err := s.load(ctx, id)
+	if err != nil {
+		return err
+	}
+	image, rcon, err := s.imageAndRcon(ctx, sv)
+	if err != nil {
+		return err
+	}
+	s.setLastError(ctx, id, "")
+	s.record(ctx, "server.start", id, nil)
+	s.setTransition(id, StateStarting)
+	s.background(func(bg context.Context) { s.provisionAndStart(bg, sv, image, rcon) })
+	return nil
+}
+
+// Stop stops a server gracefully in the background.
+func (s *Service) Stop(ctx context.Context, id string) error {
+	if _, err := s.load(ctx, id); err != nil {
+		return err
+	}
+	s.record(ctx, "server.stop", id, nil)
+	s.setTransition(id, StateStopping)
+	s.background(func(bg context.Context) {
+		defer s.setTransition(id, "")
+		_ = s.Engine.Stop(bg, containerName(id), stopTimeout)
+	})
+	return nil
+}
+
+// Restart stops then starts a server in the background.
+func (s *Service) Restart(ctx context.Context, id string) error {
+	sv, err := s.load(ctx, id)
+	if err != nil {
+		return err
+	}
+	image, rcon, err := s.imageAndRcon(ctx, sv)
+	if err != nil {
+		return err
+	}
+	s.record(ctx, "server.restart", id, nil)
+	s.setTransition(id, StateStopping)
+	s.background(func(bg context.Context) {
+		_ = s.Engine.Stop(bg, containerName(id), stopTimeout)
+		s.setLastError(bg, id, "")
+		s.setTransition(id, StateStarting)
+		s.provisionAndStart(bg, sv, image, rcon)
+	})
+	return nil
+}
+
+// Delete stops the server, removes its container, archives its folder into
+// backups/<id>/ and only then deletes the folder and the record.
+func (s *Service) Delete(ctx context.Context, id, confirmName string) error {
+	sv, err := s.load(ctx, id)
+	if err != nil {
+		return err
+	}
+	if confirmName != sv.Name {
+		return FieldError{"confirm", "confirm_mismatch"}
+	}
+	name := containerName(id)
+	if err := s.Engine.Stop(ctx, name, stopTimeout); err != nil {
+		return err
+	}
+	if err := s.Engine.Remove(ctx, name); err != nil {
+		return err
+	}
+	stamp := s.now().UTC().Format("20060102-150405")
+	archive := filepath.Join(s.DataDir, "backups", id, fmt.Sprintf("%s-deleted-%s.tar.zst", id, stamp))
+	if err := Archive(s.serverDir(id), archive); err != nil {
+		return err
+	}
+	if err := os.RemoveAll(s.serverDir(id)); err != nil {
+		return err
+	}
+	if _, err := s.DB.ExecContext(ctx, `DELETE FROM servers WHERE id = ?`, id); err != nil {
+		return err
+	}
+	s.record(ctx, "server.delete", id, map[string]any{"archive": archive})
+	return nil
+}
+
+// Command sends a console command through rcon-cli and returns its output.
+// The command is passed as one argument so quotes and JSON survive verbatim.
+func (s *Service) Command(ctx context.Context, id, cmd string) (string, error) {
+	v, err := s.Get(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	if v.State != StateOnline {
+		return "", ErrNotRunning
+	}
+	cmd = strings.TrimPrefix(strings.TrimSpace(cmd), "/")
+	s.record(ctx, "server.command", id, map[string]any{"command": cmd})
+	return s.Engine.Exec(ctx, containerName(id), "rcon-cli", "--", cmd)
+}
