@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -62,6 +63,7 @@ type View struct {
 // CreateInput is what the create form sends.
 type CreateInput struct {
 	Name, Version string
+	Type          string // vanilla (default), paper, fabric, neoforge
 	MemoryMB      int
 	Port          int // 0 picks the first free port
 	EULA          bool
@@ -334,6 +336,22 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (View, error) {
 	case utf8.RuneCountInString(in.Name) > maxNameLen:
 		return View{}, FieldError{"name", "name_too_long"}
 	}
+	if in.Type == "" {
+		in.Type = "vanilla"
+	}
+	if !slices.Contains(mcversions.ServerTypes, in.Type) {
+		return View{}, FieldError{"type", "type_invalid"}
+	}
+	if in.Type != "vanilla" {
+		// The loader must support this Minecraft version (stable builds only).
+		_, supported, err := s.Catalog.ListFor(ctx, in.Type, false)
+		if err != nil {
+			return View{}, fmt.Errorf("version catalog: %w", err)
+		}
+		if !slices.ContainsFunc(supported, func(v mcversions.Version) bool { return v.ID == in.Version }) {
+			return View{}, FieldError{"version", "version_unknown"}
+		}
+	}
 	javaMajor, err := s.Catalog.JavaMajor(ctx, in.Version)
 	if errors.Is(err, mcversions.ErrUnknownVersion) {
 		return View{}, FieldError{"version", "version_unknown"}
@@ -360,7 +378,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (View, error) {
 	if _, err := rand.Read(pw); err != nil {
 		return View{}, err
 	}
-	sv := Server{Name: in.Name, Type: "vanilla", MCVersion: in.Version, Port: in.Port, MemoryMB: in.MemoryMB, CreatedAt: s.now().UTC()}
+	sv := Server{Name: in.Name, Type: in.Type, MCVersion: in.Version, Port: in.Port, MemoryMB: in.MemoryMB, CreatedAt: s.now().UTC()}
 	rcon := hex.EncodeToString(pw)
 	if sv.ID, err = s.insert(ctx, sv, rcon); err != nil {
 		return View{}, err
@@ -417,7 +435,7 @@ func (s *Service) spec(sv Server, image, rcon string) docker.ContainerSpec {
 		Name:  containerName(sv.ID),
 		Image: image,
 		Env: map[string]string{
-			"EULA": "TRUE", "TYPE": "VANILLA", "VERSION": sv.MCVersion,
+			"EULA": "TRUE", "TYPE": strings.ToUpper(sv.Type), "VERSION": sv.MCVersion,
 			"MEMORY":      strconv.Itoa(sv.MemoryMB) + "M",
 			"UID":         strconv.Itoa(s.Config.Data.UID),
 			"GID":         strconv.Itoa(s.Config.Data.GID),

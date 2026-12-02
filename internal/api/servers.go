@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"warden/internal/mcversions"
 	"warden/internal/servers"
 )
 
@@ -125,6 +126,7 @@ func (d Deps) handleCreateServer(w http.ResponseWriter, r *http.Request) {
 	}
 	var in struct {
 		Name     string `json:"name"`
+		Type     string `json:"type"`
 		Version  string `json:"version"`
 		MemoryMB int    `json:"memoryMb"`
 		Port     int    `json:"port"`
@@ -134,7 +136,7 @@ func (d Deps) handleCreateServer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v, err := d.Servers.Create(r.Context(), servers.CreateInput{
-		Name: in.Name, Version: in.Version, MemoryMB: in.MemoryMB, Port: in.Port, EULA: in.EULA,
+		Name: in.Name, Type: in.Type, Version: in.Version, MemoryMB: in.MemoryMB, Port: in.Port, EULA: in.EULA,
 	})
 	if err != nil {
 		writeServiceError(w, err)
@@ -185,7 +187,15 @@ func (d Deps) handleVersions(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadGateway, "catalog_unavailable")
 		return
 	}
-	latest, vs, err := d.Catalog.List(r.Context(), r.URL.Query().Get("snapshots") == "1")
+	serverType := r.URL.Query().Get("type")
+	if serverType == "" {
+		serverType = "vanilla"
+	}
+	latest, vs, err := d.Catalog.ListFor(r.Context(), serverType, r.URL.Query().Get("snapshots") == "1")
+	if errors.Is(err, mcversions.ErrUnknownType) {
+		writeError(w, http.StatusBadRequest, "type_invalid")
+		return
+	}
 	if err != nil {
 		writeError(w, http.StatusBadGateway, "catalog_unavailable")
 		return
