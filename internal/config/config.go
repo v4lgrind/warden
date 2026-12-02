@@ -1,0 +1,192 @@
+// Package config loads Warden's instance configuration from
+// <data dir>/warden.yaml, applies WARDEN_* environment overrides and
+// validates the result. Load never rewrites an existing file.
+package config
+
+import (
+	_ "embed"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"gopkg.in/yaml.v3"
+)
+
+// ExampleYAML is the commented template written on first start. It is also
+// the single source of default values.
+//
+//go:embed warden.example.yaml
+var ExampleYAML []byte
+
+// ServerTypes lists the Minecraft server types Warden manages.
+var ServerTypes = []string{"vanilla", "paper", "fabric", "neoforge"}
+
+// Config mirrors warden.yaml.
+type Config struct {
+	Server struct {
+		Listen    string `yaml:"listen"`
+		PublicURL string `yaml:"public_url"`
+	} `yaml:"server"`
+	Data struct {
+		UID int `yaml:"uid"`
+		GID int `yaml:"gid"`
+	} `yaml:"data"`
+	Ports struct {
+		Min int `yaml:"min"`
+		Max int `yaml:"max"`
+	} `yaml:"ports"`
+	Defaults struct {
+		MemoryMB        map[string]int `yaml:"memory_mb"`
+		BackupRetention int            `yaml:"backup_retention"`
+	} `yaml:"defaults"`
+	CurseForge struct {
+		APIKey string `yaml:"api_key"`
+	} `yaml:"curseforge"`
+	OIDC struct {
+		Enabled        bool   `yaml:"enabled"`
+		Issuer         string `yaml:"issuer"`
+		ClientID       string `yaml:"client_id"`
+		ClientSecret   string `yaml:"client_secret"`
+		AllowedSubject string `yaml:"allowed_subject"`
+	} `yaml:"oidc"`
+	Discord struct {
+		WebhookURL string `yaml:"webhook_url"`
+	} `yaml:"discord"`
+	Monitoring struct {
+		ModUpdateInterval time.Duration `yaml:"mod_update_interval"`
+	} `yaml:"monitoring"`
+}
+
+// Loaded is a validated configuration and where it came from.
+type Loaded struct {
+	Config Config
+	// Locked holds the dotted paths (e.g. "ports.min") forced by environment
+	// variables. The UI shows them as read-only.
+	Locked map[string]bool
+	Path   string
+}
+
+// ValidationError points at the offending key. Line is 0 when the value came
+// from the environment or a default.
+type ValidationError struct {
+	Path string
+	Line int
+	Code string
+}
+
+func (e *ValidationError) Error() string {
+	if e.Line > 0 {
+		return fmt.Sprintf("warden.yaml:%d: %s: %s", e.Line, e.Path, e.Code)
+	}
+	return fmt.Sprintf("warden.yaml: %s: %s", e.Path, e.Code)
+}
+
+const fileName = "warden.yaml"
+
+// Load reads dataDir/warden.yaml, creating it from ExampleYAML when absent,
+// then applies environ (KEY=VALUE pairs) and validates.
+func Load(dataDir string, environ []string) (*Loaded, error) {
+	path := filepath.Join(dataDir, fileName)
+	raw, err := readOrCreate(path)
+	if err != nil {
+		return nil, err
+	}
+
+	cfg, err := defaults()
+	if err != nil {
+		return nil, err
+	}
+	var doc yaml.Node
+	if err := yaml.Unmarshal(raw, &doc); err != nil {
+		return nil, fmt.Errorf("%s: %w", fileName, err)
+	}
+	if doc.Kind != 0 {
+		if err := doc.Decode(&cfg); err != nil {
+			return nil, fmt.Errorf("%s: %w", fileName, err)
+		}
+	}
+
+	locked, err := applyEnv(&cfg, environ)
+	if err != nil {
+		return nil, err
+	}
+	if err := validate(&cfg, &doc); err != nil {
+		return nil, err
+	}
+	return &Loaded{Config: cfg, Locked: locked, Path: path}, nil
+}
+
+func readOrCreate(path string) ([]byte, error) {
+	raw, err := os.ReadFile(path)
+	if err == nil {
+		return raw, nil
+	}
+	if !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := f.Write(ExampleYAML); err != nil {
+		_ = f.Close()
+		return nil, err
+	}
+	return ExampleYAML, f.Close()
+}
+
+func defaults() (Config, error) {
+	var cfg Config
+	if err := yaml.Unmarshal(ExampleYAML, &cfg); err != nil {
+		return cfg, fmt.Errorf("embedded template: %w", err)
+	}
+	return cfg, nil
+}
+
+func validate(cfg *Config, doc *yaml.Node) error {
+	fail := func(path, code string) error {
+		return &ValidationError{Path: path, Line: lineOf(doc, path), Code: code}
+	}
+	for _, p := range []struct {
+		path string
+		v    int
+	}{{"ports.min", cfg.Ports.Min}, {"ports.max", cfg.Ports.Max}} {
+		if p.v < 1024 || p.v > 65535 {
+			return fail(p.path, "ports.out_of_range")
+		}
+	}
+	if cfg.Ports.Min > cfg.Ports.Max {
+		return fail("ports.min", "ports.range_invalid")
+	}
+	return nil
+}
+
+// lineOf returns the line of the key at a dotted path, or 0 if absent.
+func lineOf(doc *yaml.Node, path string) int {
+	n := doc
+	if n.Kind == yaml.DocumentNode && len(n.Content) > 0 {
+		n = n.Content[0]
+	}
+	line := 0
+	for _, key := range strings.Split(path, ".") {
+		if n.Kind != yaml.MappingNode {
+			return 0
+		}
+		var next *yaml.Node
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			if n.Content[i].Value == key {
+				line, next = n.Content[i].Line, n.Content[i+1]
+				break
+			}
+		}
+		if next == nil {
+			return 0
+		}
+		n = next
+	}
+	return line
+}

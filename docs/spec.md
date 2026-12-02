@@ -86,7 +86,7 @@
 
 La configuration de l'instance Warden vit dans un **fichier YAML**, `WARDEN_DATA_DIR/warden.yaml`, et non en base. Elle reste modifiable au terminal, versionnable et pré-remplissable.
 
-- **Fichier par défaut fourni :** `deploy/warden.example.yaml`, commenté, avec toutes les clés et leurs valeurs par défaut. Au premier lancement, s'il n'y a pas de `warden.yaml`, Warden le crée à partir de ce modèle.
+- **Fichier par défaut fourni :** `internal/config/warden.example.yaml` (embarqué dans le binaire), commenté, avec toutes les clés et leurs valeurs par défaut. Au premier lancement, s'il n'y a pas de `warden.yaml`, Warden le crée à partir de ce modèle.
 - **Contenu :**
   - `server` : port, URL publique
   - `data` : UID/GID

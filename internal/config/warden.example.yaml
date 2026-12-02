@@ -1,0 +1,53 @@
+# Warden — configuration de l'instance / instance configuration
+#
+# FR : Ce fichier est lu au démarrage. Toute clé peut être surchargée par une
+#      variable d'environnement WARDEN_<CHEMIN> (ex. WARDEN_PORTS_MIN=26000).
+# EN : This file is read at startup. Any key can be overridden by an
+#      environment variable WARDEN_<PATH> (e.g. WARDEN_PORTS_MIN=26000).
+
+# FR : Interface web de Warden.
+# EN : Warden's web interface.
+server:
+  listen: ":8080"
+  # FR : URL publique (nécessaire pour le SSO OIDC). / EN : Public URL (required for OIDC SSO).
+  public_url: ""
+
+# FR : UID/GID des fichiers des serveurs Minecraft. / EN : UID/GID owning Minecraft server files.
+data:
+  uid: 1000
+  gid: 1000
+
+# FR : Plage de ports attribués aux serveurs Minecraft. / EN : Port range assigned to Minecraft servers.
+ports:
+  min: 25565
+  max: 25664
+
+# FR : Valeurs proposées à la création d'un serveur. / EN : Defaults offered when creating a server.
+defaults:
+  memory_mb:
+    vanilla: 2048
+    paper: 2048
+    fabric: 3072
+    neoforge: 4096
+  backup_retention: 7
+
+# FR : Clé API CurseForge (gratuite, console.curseforge.com). / EN : CurseForge API key (free, console.curseforge.com).
+curseforge:
+  api_key: ""
+
+# FR : Connexion SSO OpenID Connect (ex. Pocket ID). / EN : OpenID Connect SSO login (e.g. Pocket ID).
+oidc:
+  enabled: false
+  issuer: ""
+  client_id: ""
+  client_secret: ""
+  # FR : Seul ce `sub` est accepté comme admin. / EN : Only this `sub` is accepted as admin.
+  allowed_subject: ""
+
+# FR : Notifications Discord. / EN : Discord notifications.
+discord:
+  webhook_url: ""
+
+# FR : Surveillance. / EN : Monitoring.
+monitoring:
+  mod_update_interval: 6h
