@@ -50,6 +50,8 @@ func NewRouter(d Deps) http.Handler {
 	protected("POST /api/servers", d.handleCreateServer)
 	protected("GET /api/servers/{id}", d.handleGetServer)
 	protected("GET /api/servers/{id}/console", d.handleConsole)
+	protected("GET /api/servers/{id}/config", d.handleGetConfig)
+	protected("PATCH /api/servers/{id}/config", d.handlePatchConfig)
 	protected("DELETE /api/servers/{id}", d.handleDeleteServer)
 	protected("POST /api/servers/{id}/start", d.handleAction(func(s *servers.Service) func(*http.Request, string) error {
 		return func(r *http.Request, id string) error { return s.Start(r.Context(), id) }
