@@ -7,9 +7,9 @@ test('créer un serveur Vanilla, attendre « En ligne », taper list, l’arrêt
   test.setTimeout(8 * 60_000)
   const name = 'E2E Vanilla'
   await page.goto('/servers/new')
-  await page.fill('input[name=name]', name)
-  await page.fill('input[name=memory]', '1')
-  await page.check('input[name=eula]')
+  await page.locator('input[name=name]').fill(name)
+  await page.locator('input[name=memory]').fill('1')
+  await page.locator('input[name=eula]').check()
   await page.getByTestId('create-submit').click()
   await expect(page).toHaveURL(/\/servers\/e2e-vanilla$/)
 
