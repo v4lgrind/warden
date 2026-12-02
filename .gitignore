@@ -6,3 +6,4 @@ web/test-results/
 web/playwright-report/
 .impeccable/review/
 .clean-check/
+.impeccable/reference/
