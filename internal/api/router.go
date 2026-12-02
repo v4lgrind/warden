@@ -9,6 +9,8 @@ import (
 
 	"warden/internal/audit"
 	"warden/internal/auth"
+	"warden/internal/mcversions"
+	"warden/internal/servers"
 )
 
 // Deps holds what the router needs from the rest of the program.
@@ -20,6 +22,9 @@ type Deps struct {
 	Auth         *auth.Store
 	Audit        *audit.Recorder
 	LoginLimiter *auth.Limiter
+	// Servers is nil when Docker was unreachable at startup: server routes answer 503.
+	Servers *servers.Service
+	Catalog *mcversions.Catalog
 }
 
 // NewRouter builds the top-level HTTP handler.
@@ -35,6 +40,22 @@ func NewRouter(d Deps) http.Handler {
 		mux.HandleFunc("POST /api/auth/logout", d.handleLogout)
 		mux.Handle("GET /api/auth/me", requireUser(http.HandlerFunc(d.handleMe)))
 	}
+	protected := func(pattern string, h http.HandlerFunc) { mux.Handle(pattern, requireUser(h)) }
+	protected("GET /api/versions", d.handleVersions)
+	protected("GET /api/servers", d.handleListServers)
+	protected("GET /api/servers/defaults", d.handleDefaults)
+	protected("POST /api/servers", d.handleCreateServer)
+	protected("GET /api/servers/{id}", d.handleGetServer)
+	protected("DELETE /api/servers/{id}", d.handleDeleteServer)
+	protected("POST /api/servers/{id}/start", d.handleAction(func(s *servers.Service) func(*http.Request, string) error {
+		return func(r *http.Request, id string) error { return s.Start(r.Context(), id) }
+	}))
+	protected("POST /api/servers/{id}/stop", d.handleAction(func(s *servers.Service) func(*http.Request, string) error {
+		return func(r *http.Request, id string) error { return s.Stop(r.Context(), id) }
+	}))
+	protected("POST /api/servers/{id}/restart", d.handleAction(func(s *servers.Service) func(*http.Request, string) error {
+		return func(r *http.Request, id string) error { return s.Restart(r.Context(), id) }
+	}))
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found")
 	})

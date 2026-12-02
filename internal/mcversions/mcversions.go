@@ -21,6 +21,15 @@ const manifestTTL = time.Hour
 // ErrUnknownVersion is returned for an id absent from the manifest.
 var ErrUnknownVersion = errors.New("mcversions: unknown version")
 
+// FetchError wraps a failure to reach or read Mojang's metadata.
+type FetchError struct{ Err error }
+
+func (e *FetchError) Error() string { return "mcversions: " + e.Err.Error() }
+func (e *FetchError) Unwrap() error { return e.Err }
+
+// CatalogError marks the error as "version catalog unavailable" for the API.
+func (e *FetchError) CatalogError() bool { return true }
+
 // Version is one Minecraft version.
 type Version struct {
 	ID          string    `json:"id"`
@@ -69,6 +78,13 @@ func (c *Catalog) client() *http.Client {
 }
 
 func (c *Catalog) getJSON(ctx context.Context, url string, v any) error {
+	if err := c.fetch(ctx, url, v); err != nil {
+		return &FetchError{Err: err}
+	}
+	return nil
+}
+
+func (c *Catalog) fetch(ctx context.Context, url string, v any) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return err
@@ -79,7 +95,7 @@ func (c *Catalog) getJSON(ctx context.Context, url string, v any) error {
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("mcversions: GET %s: %s", url, resp.Status)
+		return fmt.Errorf("GET %s: %s", url, resp.Status)
 	}
 	return json.NewDecoder(resp.Body).Decode(v)
 }

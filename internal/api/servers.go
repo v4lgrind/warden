@@ -1,0 +1,198 @@
+package api
+
+import (
+	"errors"
+	"net/http"
+	"time"
+
+	"warden/internal/servers"
+)
+
+// serverJSON matches the web app's ServerSummary. Metrics (memory, CPU, TPS)
+// arrive with monitoring in J3 and are null until then.
+type serverJSON struct {
+	ID         string           `json:"id"`
+	Name       string           `json:"name"`
+	Type       string           `json:"type"`
+	MCVersion  string           `json:"mcVersion"`
+	Port       int              `json:"port"`
+	MemoryMB   int              `json:"memoryMb"`
+	State      string           `json:"state"`
+	StateSince string           `json:"stateSince"`
+	Players    *servers.Players `json:"players"`
+	Memory     any              `json:"memory"`
+	CPUPercent any              `json:"cpuPercent"`
+	TPS        any              `json:"tps"`
+	Crash      *crashJSON       `json:"crash"`
+}
+
+type crashJSON struct {
+	Reason      string `json:"reason"`
+	Attempt     int    `json:"attempt"`
+	MaxAttempts int    `json:"maxAttempts"`
+}
+
+func toJSON(v servers.View) serverJSON {
+	j := serverJSON{
+		ID: v.ID, Name: v.Name, Type: v.Type, MCVersion: v.MCVersion, Port: v.Port, MemoryMB: v.MemoryMB,
+		State: v.State, StateSince: v.Since.UTC().Format(time.RFC3339), Players: v.Players,
+	}
+	if v.Crash != "" {
+		j.Crash = &crashJSON{Reason: v.Crash}
+	}
+	return j
+}
+
+// serversAvailable answers 503 when Docker was unreachable at startup.
+func (d Deps) serversAvailable(w http.ResponseWriter) bool {
+	if d.Servers == nil {
+		writeError(w, http.StatusServiceUnavailable, "docker_unavailable")
+		return false
+	}
+	return true
+}
+
+// writeServiceError maps service errors to API errors.
+func writeServiceError(w http.ResponseWriter, err error) {
+	var fe servers.FieldError
+	switch {
+	case errors.As(err, &fe):
+		writeFieldError(w, http.StatusUnprocessableEntity, fe.Code, fe.Field)
+	case errors.Is(err, servers.ErrNotFound):
+		writeError(w, http.StatusNotFound, "not_found")
+	case errors.Is(err, servers.ErrNotRunning):
+		writeError(w, http.StatusConflict, "server_not_running")
+	case isCatalogError(err):
+		writeError(w, http.StatusBadGateway, "catalog_unavailable")
+	default:
+		writeError(w, http.StatusInternalServerError, "internal")
+	}
+}
+
+func isCatalogError(err error) bool {
+	var ce interface{ CatalogError() bool }
+	return errors.As(err, &ce)
+}
+
+func (d Deps) handleListServers(w http.ResponseWriter, r *http.Request) {
+	if !d.serversAvailable(w) {
+		return
+	}
+	views, err := d.Servers.List(r.Context())
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	out := make([]serverJSON, 0, len(views))
+	for _, v := range views {
+		out = append(out, toJSON(v))
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (d Deps) handleGetServer(w http.ResponseWriter, r *http.Request) {
+	if !d.serversAvailable(w) {
+		return
+	}
+	v, err := d.Servers.Get(r.Context(), r.PathValue("id"))
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, toJSON(v))
+}
+
+func (d Deps) handleDefaults(w http.ResponseWriter, r *http.Request) {
+	if !d.serversAvailable(w) {
+		return
+	}
+	mem, port, err := d.Servers.Defaults(r.Context())
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"memoryMb": mem, "port": port})
+}
+
+func (d Deps) handleCreateServer(w http.ResponseWriter, r *http.Request) {
+	if !d.serversAvailable(w) {
+		return
+	}
+	var in struct {
+		Name     string `json:"name"`
+		Version  string `json:"version"`
+		MemoryMB int    `json:"memoryMb"`
+		Port     int    `json:"port"`
+		EULA     bool   `json:"eula"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	v, err := d.Servers.Create(r.Context(), servers.CreateInput{
+		Name: in.Name, Version: in.Version, MemoryMB: in.MemoryMB, Port: in.Port, EULA: in.EULA,
+	})
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusAccepted, toJSON(v))
+}
+
+// handleAction runs start, stop or restart and answers with the new state.
+func (d Deps) handleAction(action func(*servers.Service) func(r *http.Request, id string) error) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !d.serversAvailable(w) {
+			return
+		}
+		id := r.PathValue("id")
+		if err := action(d.Servers)(r, id); err != nil {
+			writeServiceError(w, err)
+			return
+		}
+		v, err := d.Servers.Get(r.Context(), id)
+		if err != nil {
+			writeServiceError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusAccepted, toJSON(v))
+	}
+}
+
+func (d Deps) handleDeleteServer(w http.ResponseWriter, r *http.Request) {
+	if !d.serversAvailable(w) {
+		return
+	}
+	var in struct {
+		Confirm string `json:"confirm"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	if err := d.Servers.Delete(r.Context(), r.PathValue("id"), in.Confirm); err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (d Deps) handleVersions(w http.ResponseWriter, r *http.Request) {
+	if d.Catalog == nil {
+		writeError(w, http.StatusBadGateway, "catalog_unavailable")
+		return
+	}
+	latest, vs, err := d.Catalog.List(r.Context(), r.URL.Query().Get("snapshots") == "1")
+	if err != nil {
+		writeError(w, http.StatusBadGateway, "catalog_unavailable")
+		return
+	}
+	type versionJSON struct {
+		ID          string    `json:"id"`
+		Type        string    `json:"type"`
+		ReleaseTime time.Time `json:"releaseTime"`
+	}
+	out := make([]versionJSON, 0, len(vs))
+	for _, v := range vs {
+		out = append(out, versionJSON{v.ID, v.Type, v.ReleaseTime})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"latest": latest, "versions": out})
+}

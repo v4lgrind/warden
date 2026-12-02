@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"time"
 
+	"warden/internal/audit"
 	"warden/internal/auth"
 )
 
@@ -66,7 +67,8 @@ func (d Deps) withSession(next http.Handler) http.Handler {
 		if renewed != nil {
 			setSessionCookie(w, r, c.Value, *renewed)
 		}
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), userKey, u)))
+		ctx := audit.WithActor(context.WithValue(r.Context(), userKey, u), u.Username)
+		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 
