@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { ArrowLeft, SendHorizontal, TriangleAlert } from 'lucide-vue-next'
+import { computed } from 'vue'
+import { ArrowLeft, TriangleAlert } from 'lucide-vue-next'
 import { describeCrash, describeHealth } from '@/domain/server'
 import { usePhrase } from '@/composables/phrase'
 import { useFormat } from '@/composables/format'
 import { useServersStore } from '@/stores/servers'
-import { demoConsole } from '@/mocks/console'
+import { useAction } from '@/composables/action'
 import BaseButton from '@/components/BaseButton.vue'
+import ConsolePanel from '@/components/ConsolePanel.vue'
+import DangerZone from '@/components/DangerZone.vue'
 import StatePill from '@/components/StatePill.vue'
 import ComingSoonView from './ComingSoonView.vue'
 import NotFoundView from './NotFoundView.vue'
@@ -15,6 +17,7 @@ const props = defineProps<{ id: string; section?: string }>()
 const store = useServersStore()
 const phrase = usePhrase()
 const { number, gigabytes, relative } = useFormat()
+const action = useAction()
 
 const SECTIONS = [
   { id: 'overview', milestone: '' },
@@ -36,23 +39,11 @@ const memoryRatio = computed(() => {
   return m ? Math.min(1, m.usedMb / m.limitMb) : 0
 })
 
-const lines = ref<string[]>([])
-watch(
-  () => props.id,
-  () => (lines.value = server.value ? demoConsole(server.value) : []),
-  { immediate: true },
-)
-const command = ref('')
-function send() {
-  const c = command.value.trim()
-  if (!c) return
-  lines.value = [...lines.value.slice(-7), `> ${c}`]
-  command.value = ''
-}
 </script>
 
 <template>
-  <NotFoundView v-if="!server || !current" />
+  <main v-if="!store.loaded" class="page" aria-busy="true" />
+  <NotFoundView v-else-if="!server || !current" />
   <main v-else class="page">
     <RouterLink to="/" class="back">
       <ArrowLeft :size="18" aria-hidden="true" />
@@ -74,20 +65,21 @@ function send() {
           <p class="sub">{{ health }}</p>
         </template>
         <p v-else class="health" data-test="health">{{ health }}</p>
+        <p v-if="action.error.value" class="action-error" role="alert" data-test="action-error">{{ action.error.value }}</p>
       </div>
       <div class="actions" data-test="server-actions">
         <template v-if="server.state === 'online'">
-          <BaseButton @click="store.stop(server.id)">{{ $t('actions.stop') }}</BaseButton>
-          <BaseButton variant="primary" @click="store.restart(server.id)">{{ $t('actions.restart') }}</BaseButton>
+          <BaseButton @click="action.run(() => store.stop(id))">{{ $t('actions.stop') }}</BaseButton>
+          <BaseButton variant="primary" @click="action.run(() => store.restart(id))">{{ $t('actions.restart') }}</BaseButton>
         </template>
         <template v-else-if="server.state === 'crashed'">
           <BaseButton @click="$router.push(`/servers/${server.id}/logs`)">{{ $t('actions.see_logs') }}</BaseButton>
-          <BaseButton variant="primary" @click="store.restart(server.id)">{{ $t('actions.restart') }}</BaseButton>
+          <BaseButton variant="primary" @click="action.run(() => store.restart(id))">{{ $t('actions.restart') }}</BaseButton>
         </template>
-        <BaseButton v-else-if="server.state === 'stopped'" variant="primary" @click="store.start(server.id)">
+        <BaseButton v-else-if="server.state === 'stopped'" variant="primary" @click="action.run(() => store.start(id))">
           {{ $t('actions.start') }}
         </BaseButton>
-        <BaseButton v-else-if="server.state === 'starting'" @click="store.stop(server.id)">
+        <BaseButton v-else-if="server.state === 'starting'" @click="action.run(() => store.stop(id))">
           {{ $t('actions.stop') }}
         </BaseButton>
       </div>
@@ -108,7 +100,7 @@ function send() {
     <ComingSoonView v-if="current.id !== 'overview'" embedded class="embedded" :title-key="`section.${current.id}`" :milestone="current.milestone" />
 
     <template v-else>
-      <section v-if="server.state === 'online'" class="vitals" data-test="vitals" aria-labelledby="vitals-title">
+      <section v-if="server.state === 'online' && server.players" class="vitals" data-test="vitals" aria-labelledby="vitals-title">
         <h2 id="vitals-title" class="visually-hidden">{{ $t('vitals.title') }}</h2>
         <p class="players">
           <span class="big">{{ server.players.online }}</span>
@@ -133,30 +125,8 @@ function send() {
         <p v-if="server.cpuPercent !== null" class="meta">{{ $t('vitals.cpu', { v: number(server.cpuPercent, 0) }) }}</p>
       </section>
 
-      <section class="console" aria-labelledby="console-title">
-        <h2 id="console-title">{{ $t('console.title') }}</h2>
-        <ol class="log" aria-live="polite">
-          <li v-for="(l, i) in lines" :key="i" data-test="console-line" :class="{ err: l.includes(' ERROR]'), cmd: l.startsWith('>') }">
-            {{ l }}
-          </li>
-        </ol>
-        <form class="prompt" data-test="console-form" @submit.prevent="send">
-          <label for="console-input" class="visually-hidden">{{ $t('console.input_label') }}</label>
-          <input
-            id="console-input"
-            v-model="command"
-            data-test="console-input"
-            autocomplete="off"
-            spellcheck="false"
-            :placeholder="$t('console.placeholder')"
-            :disabled="server.state !== 'online'"
-          />
-          <BaseButton type="submit" :disabled="server.state !== 'online' || !command.trim()">
-            <SendHorizontal :size="18" aria-hidden="true" />
-            {{ $t('console.send') }}
-          </BaseButton>
-        </form>
-      </section>
+      <ConsolePanel :key="server.id" :server-id="server.id" :online="server.state === 'online'" />
+      <DangerZone :server="server" />
     </template>
   </main>
 </template>
@@ -211,6 +181,10 @@ h1 {
 }
 .health {
   font-size: var(--fs-lg);
+  font-weight: 700;
+}
+.action-error {
+  color: var(--bad);
   font-weight: 700;
 }
 .actions {
@@ -318,69 +292,6 @@ h1 {
 }
 .meter.high i {
   background: var(--bad);
-}
-.console {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-4);
-  padding: var(--s-6);
-  border-radius: var(--r-card);
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
-}
-.console h2 {
-  font-size: var(--fs-xl);
-  font-weight: 800;
-}
-.log {
-  margin: 0;
-  padding: var(--s-4) var(--s-5);
-  list-style: none;
-  border-radius: var(--r-control);
-  background: var(--ground);
-  font: 500 var(--fs-sm) / 1.7 ui-monospace, 'SFMono-Regular', Menlo, monospace;
-  overflow-x: auto;
-}
-.log li {
-  white-space: pre;
-}
-.log .err {
-  color: var(--bad);
-}
-.log .cmd {
-  color: var(--ink);
-  font-weight: 700;
-}
-.prompt {
-  display: flex;
-  gap: var(--s-3);
-}
-.prompt input {
-  flex: 1;
-  min-width: 0;
-  min-height: 44px;
-  padding: 0 var(--s-4);
-  border: 1px solid var(--line);
-  border-radius: var(--r-control);
-  background: var(--surface);
-  color: var(--ink);
-  font: 500 var(--fs-md) ui-monospace, 'SFMono-Regular', Menlo, monospace;
-  transition: border-color var(--t-fast) var(--ease-out);
-}
-.prompt input::placeholder {
-  color: var(--placeholder);
-}
-.prompt input:hover:not(:disabled) {
-  border-color: var(--line-strong);
-}
-.prompt input:focus-visible {
-  border-color: var(--action);
-  outline: 3px solid var(--action-ring);
-  outline-offset: 0;
-}
-.prompt input:disabled {
-  background: var(--ground);
-  cursor: not-allowed;
 }
 @media (max-width: 899px) {
   .vitals {

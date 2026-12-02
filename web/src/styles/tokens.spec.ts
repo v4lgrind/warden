@@ -52,6 +52,10 @@ describe('design tokens contrast', () => {
     expect(contrast(token(fg), token(bg))).toBeGreaterThanOrEqual(4.5)
   })
 
+  it('--on-bad on --bad ≥ 4.5:1', () => {
+    expect(contrast(token('on-bad'), token('bad'))).toBeGreaterThanOrEqual(4.5)
+  })
+
   it('white text on --action ≥ 4.5:1', () => {
     expect(contrast('#ffffff', token('action'))).toBeGreaterThanOrEqual(4.5)
   })
@@ -75,6 +79,7 @@ describe('dark theme tokens contrast', () => {
     ['placeholder', 'surface'],
     ['on-ink', 'ink'],
     ['on-action', 'action'],
+    ['on-bad', 'bad'],
   ])('--%s on --%s ≥ 4.5:1', (fg, bg) => {
     expect(contrast(darkToken(fg), darkToken(bg))).toBeGreaterThanOrEqual(4.5)
   })

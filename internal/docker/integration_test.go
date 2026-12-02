@@ -1,0 +1,130 @@
+//go:build integration
+
+package docker_test
+
+import (
+	"context"
+	"errors"
+	"io"
+	"net"
+	"strings"
+	"testing"
+	"time"
+
+	"warden/internal/docker"
+)
+
+func freePort(t *testing.T) int {
+	t.Helper()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = l.Close() }()
+	return l.Addr().(*net.TCPAddr).Port
+}
+
+func engine(t *testing.T) docker.Engine {
+	t.Helper()
+	e, err := docker.NewMoby()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return e
+}
+
+func busybox(name string, port int, dataDir string) docker.ContainerSpec {
+	return docker.ContainerSpec{
+		Name: name, Image: "busybox:1.36",
+		Cmd:      []string{"sh", "-c", "echo hello; sleep 300"},
+		Labels:   map[string]string{"warden.managed": "true", "warden.test": "true"},
+		HostPort: port, ContainerPort: 25565, DataDir: dataDir, MemoryLimitMB: 64,
+	}
+}
+
+func TestMobyLifecycle(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	e := engine(t)
+	name := "warden-test-lifecycle"
+	_ = e.Remove(ctx, name)
+	t.Cleanup(func() { _ = e.Remove(context.Background(), name) })
+
+	if err := e.EnsureImage(ctx, "busybox:1.36"); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Create(ctx, busybox(name, freePort(t), t.TempDir())); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Start(ctx, name); err != nil {
+		t.Fatal(err)
+	}
+	st, err := e.Inspect(ctx, name)
+	if err != nil || !st.Exists || !st.Running {
+		t.Fatalf("state = %+v err = %v", st, err)
+	}
+
+	var logs string
+	for range 20 {
+		rc, err := e.Logs(ctx, name, 10, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := io.ReadAll(rc)
+		_ = rc.Close()
+		if logs = string(b); strings.Contains(logs, "hello") {
+			break
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	if !strings.Contains(logs, "hello") {
+		t.Fatalf("logs = %q", logs)
+	}
+
+	out, err := e.Exec(ctx, name, "echo", "hi")
+	if err != nil || out != "hi\n" {
+		t.Fatalf("exec = %q err = %v", out, err)
+	}
+
+	if err := e.Stop(ctx, name, 2*time.Second); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := e.Inspect(ctx, name); st.Running {
+		t.Fatal("still running after Stop")
+	}
+	if err := e.Remove(ctx, name); err != nil {
+		t.Fatal(err)
+	}
+	if st, err := e.Inspect(ctx, name); err != nil || st.Exists {
+		t.Fatalf("after Remove: %+v %v", st, err)
+	}
+	if err := e.Remove(ctx, name); err != nil {
+		t.Fatalf("second Remove should be a no-op: %v", err)
+	}
+}
+
+func TestMobyPortInUse(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	e := engine(t)
+	port := freePort(t)
+	a, b := "warden-test-port-a", "warden-test-port-b"
+	for _, n := range []string{a, b} {
+		_ = e.Remove(ctx, n)
+		n := n
+		t.Cleanup(func() { _ = e.Remove(context.Background(), n) })
+	}
+	_ = e.EnsureImage(ctx, "busybox:1.36")
+	if err := e.Create(ctx, busybox(a, port, t.TempDir())); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Start(ctx, a); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Create(ctx, busybox(b, port, t.TempDir())); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Start(ctx, b); !errors.Is(err, docker.ErrPortInUse) {
+		t.Fatalf("err = %v, want ErrPortInUse", err)
+	}
+}

@@ -4,6 +4,7 @@ import { describeHealth, type ServerSummary } from '@/domain/server'
 import { usePhrase } from '@/composables/phrase'
 import { useFormat } from '@/composables/format'
 import { useServersStore } from '@/stores/servers'
+import { useAction } from '@/composables/action'
 import BaseButton from './BaseButton.vue'
 import StatePill from './StatePill.vue'
 
@@ -11,6 +12,7 @@ const props = defineProps<{ server: ServerSummary }>()
 const phrase = usePhrase()
 const { gigabytes } = useFormat()
 const store = useServersStore()
+const action = useAction()
 
 const health = computed(() => phrase(describeHealth(props.server)))
 const memoryRatio = computed(() =>
@@ -30,11 +32,11 @@ const memoryRatio = computed(() =>
       </p>
     </div>
 
-    <p v-if="server.state === 'online'" class="players">
+    <p v-if="server.state === 'online' && server.players" class="players">
       <span class="big">{{ server.players.online }}</span>
       <span>{{ $t('card.players', { max: server.players.max }, server.players.online) }}</span>
     </p>
-    <p v-else-if="server.state === 'starting'" class="players">
+    <p v-else-if="server.state === 'starting' && server.startupProgress !== undefined" class="players">
       <span class="big">{{ server.startupProgress ?? 0 }}&#8239;%</span>
       <span>{{ $t('card.world_ready') }}</span>
     </p>
@@ -43,7 +45,7 @@ const memoryRatio = computed(() =>
       {{ $t('card.memory', { used: gigabytes(server.memory.usedMb), limit: gigabytes(server.memory.limitMb) }) }}
     </p>
 
-    <div v-if="server.state === 'starting'" class="meter warn" aria-hidden="true">
+    <div v-if="server.state === 'starting' && server.startupProgress !== undefined" class="meter warn" aria-hidden="true">
       <i :style="{ width: `${server.startupProgress ?? 0}%` }" />
     </div>
     <div
@@ -61,7 +63,8 @@ const memoryRatio = computed(() =>
 
     <p class="health" data-test="health">{{ health }}</p>
 
-    <BaseButton v-if="server.state === 'stopped'" class="lift" @click="store.start(server.id)">
+    <p v-if="action.error.value" class="action-error" role="alert" data-test="action-error">{{ action.error.value }}</p>
+    <BaseButton v-if="server.state === 'stopped'" class="lift" @click="action.run(() => store.start(server.id))">
       {{ $t('actions.start') }}
     </BaseButton>
   </article>
@@ -155,6 +158,11 @@ const memoryRatio = computed(() =>
 .is-stopped .health {
   color: var(--ink-2);
   font-weight: 600;
+}
+.action-error {
+  color: var(--bad);
+  font-size: var(--fs-sm);
+  font-weight: 700;
 }
 .lift {
   position: relative;

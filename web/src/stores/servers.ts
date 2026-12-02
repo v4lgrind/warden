@@ -1,57 +1,100 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { api, ApiError } from '@/api/client'
 import type { ServerSummary } from '@/domain/server'
-import { demoServers } from '@/mocks/servers'
 
-const STEP_MS = 400
-const STEP_PERCENT = 20
+export interface CreateServerInput {
+  name: string
+  version: string
+  memoryMb: number
+  port: number
+  eula: boolean
+}
 
-// Demo store: actions simulate what the real server will do, so the interface
-// can be exercised before J1 wires the API.
+const POLL_MS = 5000
+const POLL_TRANSITION_MS = 2000
+
 export const useServersStore = defineStore('servers', () => {
-  const servers = ref<ServerSummary[]>(structuredClone(demoServers))
-  const isDemo = true
+  const servers = ref<ServerSummary[]>([])
+  const loaded = ref(false)
+  /** API error code of the last refresh, e.g. "docker_unavailable". */
+  const error = ref<string | null>(null)
 
   const byId = (id: string) => servers.value.find((s) => s.id === id)
 
-  function update(id: string, patch: Partial<ServerSummary>) {
-    const s = byId(id)
-    if (s) Object.assign(s, patch, { stateSince: new Date().toISOString() })
+  function upsert(v: ServerSummary) {
+    const i = servers.value.findIndex((s) => s.id === v.id)
+    if (i === -1) servers.value.push(v)
+    else servers.value[i] = v
   }
 
-  function boot(id: string) {
-    const s = byId(id)
-    if (!s) return
-    s.crash = undefined
-    update(id, { state: 'starting', startupProgress: 0, startupEtaSeconds: 2, players: { ...s.players, online: 0 } })
-    const timer = setInterval(() => {
-      const cur = byId(id)
-      if (!cur || cur.state !== 'starting') return clearInterval(timer)
-      const progress = (cur.startupProgress ?? 0) + STEP_PERCENT
-      if (progress < 100) {
-        cur.startupProgress = progress
-        return
-      }
-      clearInterval(timer)
-      update(id, {
-        state: 'online',
-        startupProgress: undefined,
-        startupEtaSeconds: undefined,
-        tps: 20,
-        cpuPercent: 9,
-        memory: { usedMb: 1024, limitMb: cur.memory?.limitMb ?? 2048 },
-      })
-    }, STEP_MS)
+  async function refresh(): Promise<void> {
+    try {
+      servers.value = await api<ServerSummary[]>('GET', '/api/servers')
+      error.value = null
+    } catch (e) {
+      error.value = e instanceof ApiError ? e.code : 'internal'
+    } finally {
+      loaded.value = true
+    }
   }
 
-  function stop(id: string) {
-    update(id, { state: 'stopping' })
-    setTimeout(() => {
-      const s = byId(id)
-      if (!s) return
-      update(id, { state: 'stopped', memory: null, cpuPercent: null, tps: null, players: { ...s.players, online: 0 } })
-    }, 2 * STEP_MS)
+  const act = (action: 'start' | 'stop' | 'restart') => async (id: string) => {
+    upsert(await api<ServerSummary>('POST', `/api/servers/${id}/${action}`))
+    schedule(0)
   }
 
-  return { servers, isDemo, byId, start: boot, restart: boot, stop }
+  async function create(input: CreateServerInput): Promise<ServerSummary> {
+    const v = await api<ServerSummary>('POST', '/api/servers', input)
+    upsert(v)
+    schedule(0)
+    return v
+  }
+
+  async function remove(id: string, confirm: string): Promise<void> {
+    await api('DELETE', `/api/servers/${id}`, { confirm })
+    servers.value = servers.value.filter((s) => s.id !== id)
+  }
+
+  // Polling: every 5 s, every 2 s while a server is starting or stopping.
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let polling = false
+
+  function schedule(delay: number) {
+    if (!polling) return
+    clearTimeout(timer)
+    timer = setTimeout(tick, delay)
+  }
+
+  async function tick() {
+    if (typeof document === 'undefined' || document.visibilityState !== 'hidden') await refresh()
+    const busy = servers.value.some((s) => s.state === 'starting' || s.state === 'stopping')
+    schedule(busy ? POLL_TRANSITION_MS : POLL_MS)
+  }
+
+  function startPolling() {
+    if (polling) return
+    polling = true
+    void tick() // first load right away, then on the timer
+  }
+
+  function stopPolling() {
+    polling = false
+    clearTimeout(timer)
+  }
+
+  return {
+    servers,
+    loaded,
+    error,
+    byId,
+    refresh,
+    start: act('start'),
+    stop: act('stop'),
+    restart: act('restart'),
+    create,
+    remove,
+    startPolling,
+    stopPolling,
+  }
 })

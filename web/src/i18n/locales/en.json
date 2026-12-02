@@ -9,7 +9,9 @@
     "lagging": "Lagging ({tps} TPS)",
     "memory_high": "Memory almost full ({percent}%)",
     "online": "Online",
-    "starting_eta": "About a minute left | About {minutes} minutes left"
+    "starting_eta": "About a minute left | About {minutes} minutes left",
+    "crashed_plain": "The server stopped.",
+    "ready": "Ready: players can join on port {port}."
   },
   "fleet": {
     "players": "No players online. | {n} player online. | {n} players online.",
@@ -38,9 +40,6 @@
     "morning": "Good morning",
     "afternoon": "Good afternoon",
     "evening": "Good evening"
-  },
-  "demo": {
-    "banner": "Demo data: nothing is connected to a real server yet."
   },
   "state": {
     "online": "Online",
@@ -92,12 +91,23 @@
     "title": "Console",
     "input_label": "Command to send to the server",
     "placeholder": "Type a command, e.g. say Hello",
-    "send": "Send"
+    "send": "Send",
+    "empty": "Nothing yet. Server messages will show up here.",
+    "offline": "Start the server to send commands.",
+    "reconnecting": "Lost the console connection. Reconnecting…"
   },
   "crash": {
     "mod_failed": "The mod {mod} crashed the server.",
     "unknown": "The exact cause is in the logs.",
-    "when": "({when})"
+    "when": "({when})",
+    "image_pull_failed": "Downloading the Minecraft image failed. Check the machine's internet connection.",
+    "port_in_use": "The port is already used by another program on the machine. Pick another port.",
+    "exited": "The server stopped with exit code {code}. The cause is in the console.",
+    "oom": "The server ran out of memory. Give it more RAM.",
+    "unhealthy": "The server stopped answering health checks.",
+    "start_failed": "Docker could not start the server.",
+    "create_failed": "Docker could not create the server's container.",
+    "docker_error": "Warden could not query Docker."
   },
   "vitals": {
     "cpu": "CPU: {v}%",
@@ -108,5 +118,74 @@
     "auto": "Automatic theme",
     "light": "Light theme",
     "dark": "Dark theme"
+  },
+  "auth": {
+    "username": "Username",
+    "password": "Password",
+    "password_hint": "At least 10 characters.",
+    "logout": "Sign out",
+    "menu_label": "{name}’s account",
+    "setup": {
+      "title": "Welcome to Warden",
+      "lead": "Create the admin account. It is the only account, so keep your password safe.",
+      "submit": "Create account"
+    },
+    "login": {
+      "title": "Sign in",
+      "lead": "Good to see you again.",
+      "submit": "Sign in"
+    }
+  },
+  "errors": {
+    "internal": "Something went wrong. Try again in a moment.",
+    "network": "Warden is not responding. Check your connection.",
+    "invalid_credentials": "Wrong username or password.",
+    "rate_limited": "Too many attempts. Try again in a minute.",
+    "password_too_short": "The password must be at least 10 characters.",
+    "username_required": "Choose a username.",
+    "already_set_up": "The admin account already exists. Sign in.",
+    "csrf_failed": "Request refused. Reload the page.",
+    "unauthenticated": "Your session expired. Sign in again.",
+    "not_found": "This server does not exist anymore.",
+    "docker_unavailable": "Warden cannot reach Docker. Check that the Docker socket is mounted.",
+    "catalog_unavailable": "Could not fetch the list of Minecraft versions. Try again in a moment.",
+    "name_required": "Give the server a name.",
+    "name_too_long": "40 characters max.",
+    "name_taken": "A server already has this name.",
+    "version_unknown": "This version does not exist.",
+    "memory_invalid": "Between 0.5 and 64 GB.",
+    "port_out_of_range": "This port is outside the range allowed in warden.yaml.",
+    "port_taken": "This port is already used by another server.",
+    "no_free_port": "No free port left in the warden.yaml range.",
+    "eula_required": "You must accept Mojang's EULA to run a server.",
+    "confirm_mismatch": "The name does not match.",
+    "server_not_running": "The server is not running: start it to send commands.",
+    "command_failed": "The command could not be sent."
+  },
+  "danger": {
+    "title": "Delete this server",
+    "lead": "The server is stopped, then its whole folder (world included) is archived to backups/{id}/ before it is deleted.",
+    "open": "Delete this server…",
+    "confirm_label": "To confirm, type its name: {name}",
+    "cancel": "Cancel",
+    "confirm": "Delete the server"
+  },
+  "create": {
+    "title": "Create a server",
+    "lead": "A Vanilla server, ready in about a minute. You can tune everything afterwards.",
+    "name": "Name",
+    "name_hint": "40 characters max. Only shown in Warden.",
+    "version": "Minecraft version",
+    "version_hint": "The latest stable version is selected.",
+    "snapshots": "Show snapshots",
+    "memory": "Memory (GB)",
+    "memory_hint": "2 GB is enough for a few players on Vanilla.",
+    "port": "Port",
+    "port_hint": "Players connect to your-address:port.",
+    "eula_before": "I accept the Mojang",
+    "eula_link": "Minecraft End User License Agreement (EULA)",
+    "eula_after": ".",
+    "submit": "Create and start",
+    "after": "The first start downloads Minecraft: allow a minute or two."
   }
 }

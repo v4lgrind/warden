@@ -4,6 +4,7 @@ import BaseButton from './BaseButton.vue'
 import LocaleSwitch from './LocaleSwitch.vue'
 import ThemeSwitch from './ThemeSwitch.vue'
 import PillNav from './PillNav.vue'
+import UserMenu from './UserMenu.vue'
 </script>
 
 <template>
@@ -13,6 +14,7 @@ import PillNav from './PillNav.vue'
     <div class="spacer" />
     <ThemeSwitch />
     <LocaleSwitch />
+    <UserMenu />
     <BaseButton variant="primary" class="desk" @click="$router.push('/servers/new')">
       <Plus :size="18" aria-hidden="true" />
       {{ $t('actions.create') }}

@@ -2,30 +2,51 @@ import process from 'node:process'
 import { defineConfig, devices } from '@playwright/test'
 
 const PORT = 8099
+export const ADMIN = { username: 'admin', password: 'e2e password 123' }
+export const AUTH_STATE = 'e2e/.auth/admin.json'
 
-// End-to-end tests run against the real Go binary serving the embedded build,
-// so they also cover go:embed and the SPA fallback.
+// End-to-end tests run against the real Go binary (embedded build, real Docker)
+// with a brand-new data directory, so the first test of the run goes through setup.
 export default defineConfig({
   testDir: './e2e',
   timeout: 30_000,
   expect: { timeout: 5_000 },
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
+  retries: process.env.CI ? 1 : 0,
+  // One Warden, one admin, shared servers: run tests one at a time.
+  workers: 1,
+  fullyParallel: false,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: `http://127.0.0.1:${PORT}`,
-    testIdAttribute: 'data-test',
     trace: 'on-first-retry',
+    testIdAttribute: 'data-test',
   },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
-    { name: 'mobile', use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } } },
+    { name: 'setup', testMatch: /global\.setup\.ts/ },
+    {
+      name: 'desktop',
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, storageState: AUTH_STATE },
+      dependencies: ['setup'],
+    },
+    {
+      name: 'mobile',
+      use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 }, storageState: AUTH_STATE },
+      dependencies: ['setup'],
+      testIgnore: /server-lifecycle/,
+    },
   ],
   webServer: {
-    command: `npm run build && cd .. && go build -o bin/warden ./cmd/warden && WARDEN_DATA_DIR=$(mktemp -d) WARDEN_SERVER_LISTEN=127.0.0.1:${PORT} ./bin/warden`,
+    // Fresh data dir each run; Minecraft runs as the current user so it can write it (CI runners are not UID 1000).
+    command: [
+      'npm run build',
+      'cd ..',
+      'go build -o bin/warden ./cmd/warden',
+      `WARDEN_DATA_DIR=$(mktemp -d) WARDEN_SERVER_LISTEN=127.0.0.1:${PORT} WARDEN_PORTS_MIN=25640 WARDEN_PORTS_MAX=25660 ` +
+        'WARDEN_DATA_UID=$(id -u) WARDEN_DATA_GID=$(id -g) ./bin/warden',
+    ].join(' && '),
     url: `http://127.0.0.1:${PORT}/api/health`,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
     timeout: 180_000,
   },
 })

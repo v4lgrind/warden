@@ -1,16 +1,26 @@
 <script setup lang="ts">
-import { RouterView } from 'vue-router'
+import { watch } from 'vue'
+import { RouterView, useRoute } from 'vue-router'
 import { useServersStore } from '@/stores/servers'
 import AppTopBar from '@/components/AppTopBar.vue'
 import BottomBar from '@/components/BottomBar.vue'
-import DemoBanner from '@/components/DemoBanner.vue'
 
 const store = useServersStore()
+const route = useRoute()
+
+// Poll the servers while the signed-in app is on screen.
+watch(
+  () => !route.meta.bare && route.matched.length > 0,
+  (inApp) => (inApp ? store.startPolling() : store.stopPolling()),
+  { immediate: true },
+)
 </script>
 
 <template>
-  <DemoBanner v-if="store.isDemo" />
-  <AppTopBar />
-  <RouterView />
-  <BottomBar />
+  <RouterView v-if="route.meta.bare" />
+  <template v-else>
+    <AppTopBar />
+    <RouterView />
+    <BottomBar />
+  </template>
 </template>

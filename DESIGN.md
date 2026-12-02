@@ -17,6 +17,7 @@ colors:
   ink-2: "#66615a"
   on-ink: "#ffffff"
   on-action: "#ffffff"
+  on-bad: "#ffffff"
   placeholder: "#7a746c"
   disabled-ink: "#a39d94"
   ok: "#276b43"
@@ -290,6 +291,7 @@ Soft, chunky and decisive.
 - **Shape:** 14px radius, 44px minimum height, 20px horizontal padding, 700 15px label, optional 18px Lucide icon with an 8px gap.
 - **Primary:** Ember Orange with white text. One per decision; it sits rightmost in an action group.
 - **Secondary:** Oat with ink text; hover darkens the fill slightly.
+- **Danger:** Brick with `on-bad` text (white in light, umber in dark), only for an irreversible action, and only after the user has retyped the target's name. It is never orange: destruction is not the page's main action.
 - **Hover / Active:** background shifts over 150ms on the shared ease-out curve; press scales to 0.97.
 - **Disabled:** loses colour entirely: Oat fill, muted text, not-allowed cursor. An orange button is never shown disabled.
 - **Loading:** a spinning Lucide loader precedes the label, the button disables and sets aria-busy.
@@ -307,7 +309,9 @@ Soft, chunky and decisive.
 - **Server card:** pill, name (Title), Meta subtitle, the one Numeral, memory or startup meter (8px pill track), the spoken status line, and for stopped servers a secondary Start button pinned to the bottom. The whole card is a stretched link; the focus ring follows the card's radius.
 
 ### Inputs / Fields
-- **Style:** 44px tall, 14px radius, 1px Seam border, white fill, monospace text (the console prompt is the only input today).
+- **Form field (`TextField`):** 700 14px label above, a 44px input with a 14px radius and a 1px Strong Seam border, then one line under it: a Driftwood hint, or a brick 700 error that replaces the hint and sets `aria-invalid`. Errors come from API codes translated through `errors.*` and land under the field the API names.
+- **Select and checkbox:** same height and radius as text inputs; checkboxes use the orange accent colour (an affordance, so the Press-Only rule holds).
+- **Console prompt:** monospace text, Seam border.
 - **Focus:** border turns Ember Orange plus the 3px orange focus ring.
 - **Disabled:** Warm Linen fill, not-allowed cursor.
 
@@ -323,8 +327,20 @@ Health is always a sentence generated from a domain Phrase key plus live paramet
 ### Crash Alert
 The one loud component, used in two places with the same anatomy: a 48px (56px in the server header) 14px-radius icon tile in brick on brick tint carrying a Lucide triangle-alert, a heavy title naming the server and when it crashed, the cause in plain words in ink, the spoken status line in Driftwood, then a secondary "See what happened" and a primary "Restart". On the dashboard it sits full width above the grid, one per crashed server, and crashed servers leave the grid. On the server page it becomes the header itself.
 
+### Access Card (setup, login)
+A 420px white card centred on Warm Linen, with no navigation: the wordmark, a Display heading that says what this step is ("Welcome to Warden", "Sign in"), one Driftwood sentence on why, the fields, a full-width orange submit and, for a whole-form error, a brick line above the button. The theme and locale switches float top right, because a stranger may land here first.
+
+### Create Form
+A single 680px white card: name, version select (latest stable preselected, "show snapshots" checkbox beside it), memory in GB and port side by side (stacked on phones), the EULA checkbox with a link to Mojang's text, then the orange "Create and start". The submit stays disabled until the EULA is ticked and a name is typed. A Driftwood line under the button sets expectations ("the first start downloads Minecraft").
+
+### Danger Zone
+The last block of the server overview: no fill, a 1px Seam border, a heading, and one sentence on exactly what will happen (the server stops, its folder is archived to `backups/<id>/`, then deleted). It opens in place, never in a modal: a field asking to retype the server's name, Cancel, and the Danger button, disabled until the name matches exactly.
+
+### Console
+A white card with a fixed-height Warm Linen well (360px; half the viewport on phones) in monospace, keeping the last 500 lines and auto-scrolling unless the reader has scrolled up. Typed commands echo in bold with a "> " prefix, replies in ok-green, errors in brick in the UI font, connection notices in Driftwood. RCON connection chatter is filtered server-side. The prompt is disabled with an explanatory placeholder while the server is not online; ↑/↓ recall history.
+
 ### Vitals Card
-Replaces KPI tiles on the server page: one white card in a three-column row of the players Numeral, the memory readout over its meter, and a CPU Meta line. It stacks to one column under 900px and only appears when the server is online.
+Replaces KPI tiles on the server page: one white card in a three-column row of the players Numeral, the memory readout over its meter, and a CPU Meta line. It stacks to one column under 900px and only appears when the server is online and its player count is known. Until metrics arrive (J3) it shows only the players; the spoken status line then names the port players join on.
 
 ## Do's and Don'ts
 

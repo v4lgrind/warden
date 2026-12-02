@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"io"
@@ -17,7 +18,12 @@ import (
 	"time"
 
 	"warden/internal/api"
+	"warden/internal/audit"
+	"warden/internal/auth"
 	"warden/internal/config"
+	"warden/internal/docker"
+	"warden/internal/mcversions"
+	"warden/internal/servers"
 	"warden/internal/store"
 	"warden/web"
 )
@@ -55,12 +61,28 @@ func run(ctx context.Context, environ []string, stderr io.Writer) error {
 	}
 	defer func() { _ = db.Close() }()
 
+	rec := &audit.Recorder{DB: db}
+	catalog := &mcversions.Catalog{}
+	svc := newServers(ctx, stderr, db, catalog, &cfg.Config, dataDir, rec)
+	if svc != nil {
+		defer svc.Wait()
+	}
+
 	ln, err := net.Listen("tcp", cfg.Config.Server.Listen)
 	if err != nil {
 		return err
 	}
 	srv := &http.Server{
-		Handler:           api.NewRouter(api.Deps{Version: version, Static: web.DistFS()}),
+		Handler: api.NewRouter(api.Deps{
+			Version:      version,
+			Static:       web.DistFS(),
+			Auth:         &auth.Store{DB: db},
+			Audit:        rec,
+			LoginLimiter: auth.NewLimiter(5, time.Minute),
+			Servers:      svc,
+			Catalog:      catalog,
+			PublicURL:    cfg.Config.Server.PublicURL,
+		}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	_, _ = fmt.Fprintf(stderr, "listening on %s\n", ln.Addr())
@@ -82,6 +104,23 @@ func run(ctx context.Context, environ []string, stderr io.Writer) error {
 		}
 		return nil
 	}
+}
+
+// newServers connects to Docker. When the daemon is unreachable Warden still
+// starts (setup, login, settings work) and server routes answer 503.
+func newServers(ctx context.Context, stderr io.Writer, db *sql.DB, catalog *mcversions.Catalog,
+	cfg *config.Config, dataDir string, rec *audit.Recorder) *servers.Service {
+	eng, err := docker.NewMoby()
+	if err == nil {
+		probeCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		_, err = eng.Inspect(probeCtx, "warden-docker-probe")
+		cancel()
+	}
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "docker unavailable, server management disabled: %v\n", err)
+		return nil
+	}
+	return &servers.Service{DB: db, Engine: eng, Catalog: catalog, Config: cfg, DataDir: dataDir, Audit: rec}
 }
 
 func lookup(environ []string, key string) string {

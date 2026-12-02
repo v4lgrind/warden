@@ -3,7 +3,7 @@ import { LoaderCircle } from 'lucide-vue-next'
 
 withDefaults(
   defineProps<{
-    variant?: 'primary' | 'secondary'
+    variant?: 'primary' | 'secondary' | 'danger'
     loading?: boolean
     disabled?: boolean
     type?: 'button' | 'submit'
@@ -61,6 +61,17 @@ withDefaults(
 /* Disabled actions lose the colour entirely. */
 .btn-primary:disabled,
 .btn-secondary:disabled {
+  background: var(--surface-sunk);
+  color: var(--disabled-ink);
+}
+.btn-danger {
+  background: var(--bad);
+  color: var(--on-bad);
+}
+.btn-danger:hover:not(:disabled) {
+  filter: brightness(0.92);
+}
+.btn-danger:disabled {
   background: var(--surface-sunk);
   color: var(--disabled-ink);
 }

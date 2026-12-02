@@ -1,0 +1,255 @@
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
+import { ArrowLeft } from 'lucide-vue-next'
+import { api, ApiError } from '@/api/client'
+import { useServersStore } from '@/stores/servers'
+import { useErrorText } from '@/composables/errors'
+import BaseButton from '@/components/BaseButton.vue'
+import TextField from '@/components/TextField.vue'
+
+interface VersionList {
+  latest: string
+  versions: { id: string; type: 'release' | 'snapshot' }[]
+}
+interface Defaults {
+  memoryMb: Record<string, number>
+  port: number
+}
+
+const { t } = useI18n()
+const router = useRouter()
+const store = useServersStore()
+const errorText = useErrorText()
+
+const name = ref('')
+const version = ref('')
+const versions = ref<VersionList['versions']>([])
+const snapshots = ref(false)
+const memoryGb = ref<string | number>('2')
+const port = ref<string | number>('')
+const eula = ref(false)
+const errors = ref<Record<string, string>>({})
+const formError = ref('')
+const busy = ref(false)
+const loading = ref(true)
+
+const canSubmit = computed(() => eula.value && name.value.trim() !== '' && version.value !== '' && !busy.value)
+// API field → form field
+const FIELD: Record<string, string> = { memoryMb: 'memory' }
+
+async function loadVersions() {
+  try {
+    const list = await api<VersionList>('GET', snapshots.value ? '/api/versions?snapshots=1' : '/api/versions')
+    versions.value = list.versions
+    if (!list.versions.some((v) => v.id === version.value)) version.value = list.latest
+  } catch (e) {
+    formError.value = errorText(e)
+  }
+}
+
+onMounted(async () => {
+  try {
+    const [, d] = await Promise.all([loadVersions(), api<Defaults>('GET', '/api/servers/defaults')])
+    memoryGb.value = String((d.memoryMb.vanilla ?? 2048) / 1024)
+    port.value = String(d.port)
+  } catch (e) {
+    formError.value = errorText(e)
+  } finally {
+    loading.value = false
+  }
+})
+watch(snapshots, loadVersions)
+
+async function submit() {
+  if (!canSubmit.value) return
+  errors.value = {}
+  formError.value = ''
+  busy.value = true
+  try {
+    const created = await store.create({
+      name: name.value.trim(),
+      version: version.value,
+      memoryMb: Math.round(Number(String(memoryGb.value).replace(',', '.')) * 1024),
+      port: Number(port.value),
+      eula: eula.value,
+    })
+    await router.push(`/servers/${created.id}`)
+  } catch (e) {
+    if (e instanceof ApiError && e.field) errors.value[FIELD[e.field] ?? e.field] = errorText(e)
+    else formError.value = errorText(e)
+  } finally {
+    busy.value = false
+  }
+}
+</script>
+
+<template>
+  <main class="page">
+    <RouterLink to="/" class="back">
+      <ArrowLeft :size="18" aria-hidden="true" />
+      {{ $t('nav.servers') }}
+    </RouterLink>
+    <form class="card" novalidate :aria-busy="loading" @submit.prevent="submit">
+      <h1>{{ $t('create.title') }}</h1>
+      <p class="lead">{{ $t('create.lead') }}</p>
+
+      <TextField v-model="name" name="name" :label="$t('create.name')" :hint="$t('create.name_hint')" :error="errors.name" />
+
+      <div class="field">
+        <label for="f-version">{{ $t('create.version') }}</label>
+        <div class="row">
+          <select id="f-version" v-model="version" name="version" :aria-invalid="errors.version ? 'true' : undefined">
+            <option v-for="v in versions" :key="v.id" :value="v.id">{{ v.id }}</option>
+          </select>
+          <label class="check">
+            <input v-model="snapshots" type="checkbox" name="snapshots" />
+            {{ $t('create.snapshots') }}
+          </label>
+        </div>
+        <p v-if="errors.version" class="error" data-test="error-version">{{ errors.version }}</p>
+        <p v-else class="hint">{{ $t('create.version_hint') }}</p>
+      </div>
+
+      <div class="pair">
+        <TextField
+          v-model="memoryGb"
+          name="memory"
+          type="number"
+          :label="$t('create.memory')"
+          :hint="$t('create.memory_hint')"
+          :error="errors.memory"
+        />
+        <TextField v-model="port" name="port" type="number" :label="$t('create.port')" :hint="$t('create.port_hint')" :error="errors.port" />
+      </div>
+
+      <label class="check eula">
+        <input v-model="eula" type="checkbox" name="eula" />
+        <span>
+          {{ $t('create.eula_before') }}
+          <a href="https://aka.ms/MinecraftEULA" target="_blank" rel="noopener noreferrer">{{ $t('create.eula_link') }}</a>
+          {{ $t('create.eula_after') }}
+        </span>
+      </label>
+      <p v-if="errors.eula" class="error" data-test="error-eula">{{ errors.eula }}</p>
+
+      <p v-if="formError" class="error" role="alert" data-test="form-error">{{ formError }}</p>
+      <BaseButton type="submit" variant="primary" data-test="create-submit" :disabled="!canSubmit" :loading="busy">
+        {{ $t('create.submit') }}
+      </BaseButton>
+      <p class="hint">{{ t('create.after') }}</p>
+    </form>
+  </main>
+</template>
+
+<style scoped>
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 0 var(--s-5) var(--s-12);
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  align-self: flex-start;
+  color: var(--ink-2);
+  font-weight: 700;
+  text-decoration: none;
+}
+.back:hover {
+  color: var(--ink);
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+  padding: var(--s-8);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.card > :deep(.btn) {
+  align-self: flex-start;
+}
+h1 {
+  font-size: var(--fs-2xl);
+  font-weight: 800;
+}
+.lead {
+  margin-top: calc(-1 * var(--s-3));
+  color: var(--ink-2);
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.field > label {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-4);
+}
+select {
+  min-width: 180px;
+  min-height: 44px;
+  padding: 0 var(--s-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-control);
+  background: var(--surface);
+  color: var(--ink);
+  font: 600 var(--fs-md) var(--font);
+}
+select:focus-visible {
+  border-color: var(--action);
+  outline: 3px solid var(--action-ring);
+  outline-offset: 0;
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-4);
+}
+.check {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+  font-size: var(--fs-md);
+  cursor: pointer;
+}
+.check input {
+  width: 18px;
+  height: 18px;
+  margin-top: 3px;
+  accent-color: var(--action);
+}
+.hint {
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+}
+.error {
+  color: var(--bad);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+@media (max-width: 719px) {
+  .page {
+    padding-bottom: calc(var(--bottom-bar-h) + var(--s-8));
+  }
+  .card {
+    padding: var(--s-6);
+  }
+  .pair {
+    grid-template-columns: 1fr;
+  }
+}
+</style>
