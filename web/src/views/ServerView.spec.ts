@@ -105,6 +105,46 @@ describe('ServerView', () => {
     expect(w.get('[data-test="console"]').text()).toContain("Le serveur n'est pas en marche")
   })
 
+  it('console : après une reconnexion, l’historique renvoyé n’est pas dupliqué', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const w = await mountAt('/servers/survie')
+      FakeWebSocket.last().receive({ type: 'line', text: 'Done (4.8s)!' })
+      await flushPromises()
+      FakeWebSocket.last().close(1006) // proxy timeout, Warden restart…
+      await vi.advanceTimersByTimeAsync(1100)
+      await flushPromises()
+      expect(FakeWebSocket.instances).toHaveLength(2)
+      FakeWebSocket.last().receive({ type: 'line', text: 'Done (4.8s)!' }) // backlog sent again
+      await flushPromises()
+      const done = w.findAll('[data-test="console-line"]').filter((l) => l.text() === 'Done (4.8s)!')
+      expect(done).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('console : session terminée (4401) → retour à la connexion', async () => {
+    const { apiEvents } = await import('@/api/client')
+    const seen = vi.fn<() => void>()
+    apiEvents.addEventListener('unauthenticated', seen)
+    await mountAt('/servers/survie')
+    FakeWebSocket.last().close(4401)
+    await flushPromises()
+    apiEvents.removeEventListener('unauthenticated', seen)
+    expect(seen).toHaveBeenCalledOnce()
+    expect(FakeWebSocket.instances).toHaveLength(1)
+  })
+
+  it('une action qui échoue affiche pourquoi', async () => {
+    const w = await mountAt('/servers/survie', {
+      'POST /api/servers/survie/restart': () => [503, { error: { code: 'docker_unavailable' } }],
+    })
+    await w.get('[data-test="server-actions"] .btn-primary').trigger('click')
+    await flushPromises()
+    expect(w.get('[data-test="action-error"]').text()).toContain('Docker')
+  })
+
   it('suppression : confirmation inactive tant que le nom ne correspond pas, puis DELETE et retour', async () => {
     const w = await mountAt('/servers/survie', { 'DELETE /api/servers/survie': () => [204] })
     await w.get('[data-test="danger-open"]').trigger('click')

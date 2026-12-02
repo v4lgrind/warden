@@ -5,6 +5,7 @@ import { describeCrash, describeHealth } from '@/domain/server'
 import { usePhrase } from '@/composables/phrase'
 import { useFormat } from '@/composables/format'
 import { useServersStore } from '@/stores/servers'
+import { useAction } from '@/composables/action'
 import BaseButton from '@/components/BaseButton.vue'
 import ConsolePanel from '@/components/ConsolePanel.vue'
 import DangerZone from '@/components/DangerZone.vue'
@@ -16,6 +17,7 @@ const props = defineProps<{ id: string; section?: string }>()
 const store = useServersStore()
 const phrase = usePhrase()
 const { number, gigabytes, relative } = useFormat()
+const action = useAction()
 
 const SECTIONS = [
   { id: 'overview', milestone: '' },
@@ -63,20 +65,21 @@ const memoryRatio = computed(() => {
           <p class="sub">{{ health }}</p>
         </template>
         <p v-else class="health" data-test="health">{{ health }}</p>
+        <p v-if="action.error.value" class="action-error" role="alert" data-test="action-error">{{ action.error.value }}</p>
       </div>
       <div class="actions" data-test="server-actions">
         <template v-if="server.state === 'online'">
-          <BaseButton @click="store.stop(server.id)">{{ $t('actions.stop') }}</BaseButton>
-          <BaseButton variant="primary" @click="store.restart(server.id)">{{ $t('actions.restart') }}</BaseButton>
+          <BaseButton @click="action.run(() => store.stop(server.id))">{{ $t('actions.stop') }}</BaseButton>
+          <BaseButton variant="primary" @click="action.run(() => store.restart(server.id))">{{ $t('actions.restart') }}</BaseButton>
         </template>
         <template v-else-if="server.state === 'crashed'">
           <BaseButton @click="$router.push(`/servers/${server.id}/logs`)">{{ $t('actions.see_logs') }}</BaseButton>
-          <BaseButton variant="primary" @click="store.restart(server.id)">{{ $t('actions.restart') }}</BaseButton>
+          <BaseButton variant="primary" @click="action.run(() => store.restart(server.id))">{{ $t('actions.restart') }}</BaseButton>
         </template>
-        <BaseButton v-else-if="server.state === 'stopped'" variant="primary" @click="store.start(server.id)">
+        <BaseButton v-else-if="server.state === 'stopped'" variant="primary" @click="action.run(() => store.start(server.id))">
           {{ $t('actions.start') }}
         </BaseButton>
-        <BaseButton v-else-if="server.state === 'starting'" @click="store.stop(server.id)">
+        <BaseButton v-else-if="server.state === 'starting'" @click="action.run(() => store.stop(server.id))">
           {{ $t('actions.stop') }}
         </BaseButton>
       </div>
@@ -178,6 +181,10 @@ h1 {
 }
 .health {
   font-size: var(--fs-lg);
+  font-weight: 700;
+}
+.action-error {
+  color: var(--bad);
   font-weight: 700;
 }
 .actions {

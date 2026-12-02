@@ -3,6 +3,7 @@ import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { SendHorizontal } from 'lucide-vue-next'
 import BaseButton from './BaseButton.vue'
+import { apiEvents } from '@/api/client'
 
 const props = defineProps<{ serverId: string; online: boolean }>()
 const { t, te } = useI18n()
@@ -25,6 +26,8 @@ let ws: WebSocket | null = null
 let retryMs = 1000
 let retryTimer: ReturnType<typeof setTimeout> | undefined
 let closed = false
+let reconnecting = false
+const CLOSE_UNAUTHENTICATED = 4401
 
 function push(text: string, kind: Kind) {
   const el = log.value
@@ -39,6 +42,9 @@ function connect() {
   ws = new WebSocket(`${proto}://${location.host}/api/servers/${props.serverId}/console`)
   ws.onopen = () => {
     retryMs = 1000
+    // The server resends its backlog on every connection: drop the old copy.
+    if (reconnecting) lines.value = lines.value.filter((l) => l.kind !== 'line')
+    reconnecting = false
   }
   ws.onmessage = (e: MessageEvent) => {
     const m = JSON.parse(String(e.data)) as { type: string; text?: string; code?: string }
@@ -46,8 +52,14 @@ function connect() {
     else if (m.type === 'reply') push(m.text ?? '', 'reply')
     else if (m.type === 'error') push(te(`errors.${m.code}`) ? t(`errors.${m.code}`) : t('errors.internal'), 'error')
   }
-  ws.onclose = () => {
+  ws.onclose = (e: CloseEvent) => {
     if (closed) return
+    if (e.code === CLOSE_UNAUTHENTICATED) {
+      closed = true
+      apiEvents.dispatchEvent(new Event('unauthenticated'))
+      return
+    }
+    reconnecting = true
     push(t('console.reconnecting'), 'status')
     retryTimer = setTimeout(connect, retryMs)
     retryMs = Math.min(retryMs * 2, 10000)

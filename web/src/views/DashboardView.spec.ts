@@ -123,6 +123,15 @@ describe('DashboardView', () => {
     expect(calls.some((c) => c.method === 'POST' && c.path === '/api/servers/modded-create/restart')).toBe(true)
   })
 
+  it("« Redémarrer » qui échoue sur l'alerte affiche pourquoi", async () => {
+    const w = await mountApp(fixtureServers, {
+      'POST /api/servers/modded-create/restart': () => [503, { error: { code: 'docker_unavailable' } }],
+    })
+    await w.get('[data-test="alert-card"] .btn-primary').trigger('click')
+    await flushPromises()
+    expect(w.get('[data-test="alert-card"] [data-test="action-error"]').text()).toContain('Docker')
+  })
+
   it("carte « démarrage » sans progression connue → pas de grand pourcentage", async () => {
     const starting = { ...fixtureServers[0]!, id: 'x', name: 'X', state: 'starting' as const, players: null, startupProgress: undefined, startupEtaSeconds: undefined }
     const w = await mountApp([starting])

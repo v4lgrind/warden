@@ -19,9 +19,9 @@ export class FakeWebSocket {
   send(data: string) {
     this.sent.push(data)
   }
-  close() {
+  close(code = 1000) {
     this.readyState = 3
-    this.onclose?.(new CloseEvent('close'))
+    this.onclose?.(new CloseEvent('close', { code }))
   }
   receive(msg: unknown) {
     this.onmessage?.(new MessageEvent('message', { data: JSON.stringify(msg) }))

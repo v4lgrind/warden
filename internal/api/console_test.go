@@ -132,3 +132,24 @@ func TestConsoleUnknownServer(t *testing.T) {
 		t.Fatalf("err=%v resp=%v", err, resp)
 	}
 }
+
+func TestConsoleClosesAfterLogout(t *testing.T) {
+	e := onlineServer(t)
+	c, _, err := dialConsole(t, e, "survie", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = c.CloseNow() }()
+	if rec := send(t, e.h, req{method: "POST", path: "/api/auth/logout", cookie: e.cookie}); rec.Code != 204 {
+		t.Fatalf("logout %d", rec.Code)
+	}
+	_ = c.Write(context.Background(), websocket.MessageText, []byte(`{"type":"command","text":"list"}`))
+	if m := read(t, c); m.Type != "error" || m.Code != "unauthenticated" {
+		t.Fatalf("got %+v", m)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	if _, _, err := c.Read(ctx); websocket.CloseStatus(err) != 4401 {
+		t.Fatalf("socket not closed with 4401: %v", err)
+	}
+}

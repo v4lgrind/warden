@@ -5,12 +5,14 @@ import { describeCrash, describeHealth, type ServerSummary } from '@/domain/serv
 import { usePhrase } from '@/composables/phrase'
 import { useFormat } from '@/composables/format'
 import { useServersStore } from '@/stores/servers'
+import { useAction } from '@/composables/action'
 import BaseButton from './BaseButton.vue'
 
 const props = defineProps<{ server: ServerSummary }>()
 const phrase = usePhrase()
 const { relative } = useFormat()
 const store = useServersStore()
+const action = useAction()
 const health = computed(() => phrase(describeHealth(props.server)))
 const cause = computed(() => phrase(describeCrash(props.server)))
 </script>
@@ -24,10 +26,11 @@ const cause = computed(() => phrase(describeCrash(props.server)))
       </h2>
       <p class="cause">{{ cause }}</p>
       <p>{{ health }}</p>
+      <p v-if="action.error.value" class="action-error" role="alert" data-test="action-error">{{ action.error.value }}</p>
     </div>
     <div class="actions">
       <BaseButton @click="$router.push(`/servers/${server.id}/logs`)">{{ $t('actions.see_logs') }}</BaseButton>
-      <BaseButton variant="primary" @click="store.restart(server.id)">{{ $t('actions.restart') }}</BaseButton>
+      <BaseButton variant="primary" @click="action.run(() => store.restart(server.id))">{{ $t('actions.restart') }}</BaseButton>
     </div>
   </section>
 </template>
@@ -68,6 +71,10 @@ p {
 .cause {
   color: var(--ink);
   overflow-wrap: anywhere;
+}
+.action-error {
+  color: var(--bad);
+  font-weight: 700;
 }
 .actions {
   display: flex;
