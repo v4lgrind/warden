@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"sort"
 	"sync"
@@ -43,12 +44,15 @@ type Catalog struct {
 	BaseURL string
 	HTTP    *http.Client
 	Now     func() time.Time
+	// Loader version lists; empty means the public defaults.
+	PaperURL, FabricURL, NeoForgeURL string
 
 	mu        sync.Mutex
 	fetchedAt time.Time
 	latest    string
 	versions  []Version // newest first, releases and snapshots only
 	java      map[string]int
+	loaders   map[string]loaderCache
 }
 
 type manifest struct {
@@ -85,19 +89,28 @@ func (c *Catalog) getJSON(ctx context.Context, url string, v any) error {
 }
 
 func (c *Catalog) fetch(ctx context.Context, url string, v any) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	b, err := c.fetchBytes(ctx, url)
 	if err != nil {
 		return err
 	}
+	return json.Unmarshal(b, v)
+}
+
+func (c *Catalog) fetchBytes(ctx context.Context, url string) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "warden")
 	resp, err := c.client().Do(req)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("GET %s: %s", url, resp.Status)
+		return nil, fmt.Errorf("GET %s: %s", url, resp.Status)
 	}
-	return json.NewDecoder(resp.Body).Decode(v)
+	return io.ReadAll(io.LimitReader(resp.Body, 8<<20))
 }
 
 // refresh loads the manifest when the cache is empty or older than an hour.

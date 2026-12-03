@@ -118,7 +118,7 @@ La configuration de l'instance Warden vit dans un **fichier YAML**, `WARDEN_DATA
 ### 3.3 Configuration (100 % formulaire)
 - **`server.properties` complet :** toutes les clés sont décrites par un schéma versionné embarqué. Chaque clé a un type, une valeur par défaut, des bornes ou des valeurs possibles, une catégorie, un libellé et une aide en FR et EN, ainsi que des versions MC min et max.
 - Une clé présente dans le fichier mais absente du schéma s'affiche comme champ texte générique : rien ne se perd.
-- Warden écrit lui-même `server.properties` (itzg est configuré pour ne pas l'écraser : `SKIP_SERVER_PROPERTIES=true`).
+- Warden écrit lui-même `server.properties`. Sans variable d'environnement de propriétés, l'image itzg laisse les valeurs existantes intactes (vérifié sur un vrai serveur 26.3, test `TestConfigPersistsAcrossRestart`). Seules les clés qu'elle gère (`enable-rcon`, `rcon.password`, `rcon.port`, `server-port`) sont en lecture seule dans le formulaire.
 - **Aucune clé ne doit être perdue.** L'écriture suit ces règles :
   - **Lecture-modification-écriture**, jamais de régénération du fichier à partir du schéma. Seules les clés modifiées changent.
   - Les clés inconnues, l'ordre des lignes, les commentaires et les lignes vides sont conservés tels quels.

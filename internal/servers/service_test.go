@@ -35,7 +35,8 @@ type env struct {
 }
 
 func freshCatalog(e *env) *mcversions.Catalog {
-	return &mcversions.Catalog{BaseURL: e.catalogURL, HTTP: e.catalogHTTP}
+	return &mcversions.Catalog{BaseURL: e.catalogURL, HTTP: e.catalogHTTP,
+		PaperURL: e.catalogURL + "/paper", FabricURL: e.catalogURL + "/fabric", NeoForgeURL: e.catalogURL + "/neoforge"}
 }
 
 func newEnv(t *testing.T) *env {
@@ -65,6 +66,12 @@ func newEnv(t *testing.T) *env {
 				{"id":"26.3","type":"release","url":"%[1]s/v/26.3.json","releaseTime":"2026-09-15T10:00:00Z"}]}`, srv.URL)
 		case "/v/26.3.json", "/v/snap.json":
 			_, _ = fmt.Fprint(w, `{"javaVersion":{"majorVersion":25}}`)
+		case "/paper":
+			_, _ = fmt.Fprint(w, `{"versions":{"26.3":["26.3","26.3-rc-1"]}}`)
+		case "/fabric":
+			_, _ = fmt.Fprint(w, `[{"version":"26.4-pre-3","stable":false},{"version":"26.3","stable":true}]`)
+		case "/neoforge":
+			_, _ = fmt.Fprint(w, `<metadata><versioning><versions><version>26.4.0.1-beta</version></versions></versioning></metadata>`)
 		default:
 			http.NotFound(w, r)
 		}
@@ -74,8 +81,9 @@ func newEnv(t *testing.T) *env {
 	eng := fake.New()
 	svc := &servers.Service{
 		DB: db, Engine: eng, DataDir: dataDir, Config: &cfg.Config,
-		Catalog: &mcversions.Catalog{BaseURL: srv.URL, HTTP: srv.Client()},
-		Audit:   &audit.Recorder{DB: db},
+		Catalog: &mcversions.Catalog{BaseURL: srv.URL, HTTP: srv.Client(),
+			PaperURL: srv.URL + "/paper", FabricURL: srv.URL + "/fabric", NeoForgeURL: srv.URL + "/neoforge"},
+		Audit: &audit.Recorder{DB: db},
 	}
 	t.Cleanup(svc.Wait)
 	return &env{svc: svc, eng: eng, dataDir: dataDir, catalogURL: srv.URL, catalogHTTP: srv.Client(), catalogDown: down}

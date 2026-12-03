@@ -4,6 +4,7 @@ export class ApiError extends Error {
     public status: number,
     public code: string,
     public field?: string,
+    public line?: number,
   ) {
     super(code)
     this.name = 'ApiError'
@@ -33,4 +34,25 @@ export async function api<T = unknown>(method: string, path: string, body?: unkn
     throw new ApiError(res.status, err?.code ?? 'internal', err?.field)
   }
   return data as T
+}
+
+/** Plain-text request (config file editor): returns the body as text. */
+export async function apiText(method: string, path: string, body?: string): Promise<string> {
+  let res: Response
+  try {
+    res = await fetch(path, {
+      method,
+      credentials: 'same-origin',
+      headers: { 'X-Warden': '1', 'Content-Type': 'text/plain; charset=utf-8' },
+      body,
+    })
+  } catch {
+    throw new ApiError(0, 'network')
+  }
+  if (res.ok) return res.status === 204 ? '' : res.text()
+  if (res.status === 401) apiEvents.dispatchEvent(new Event('unauthenticated'))
+  const data = (await res.json().catch(() => undefined)) as { error?: { code?: string; field?: string; line?: number } } | undefined
+  const err = new ApiError(res.status, data?.error?.code ?? 'internal', data?.error?.field)
+  err.line = data?.error?.line
+  throw err
 }

@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"time"
 
+	"warden/internal/mcconfig"
+	"warden/internal/mcversions"
 	"warden/internal/servers"
 )
 
@@ -24,6 +26,10 @@ type serverJSON struct {
 	CPUPercent any              `json:"cpuPercent"`
 	TPS        any              `json:"tps"`
 	Crash      *crashJSON       `json:"crash"`
+	// NeedsRestart: the configuration changed after the running server started.
+	NeedsRestart bool `json:"needsRestart"`
+	// PendingChanges: what will change at the next start ("props.difficulty", "file.config/x.json").
+	PendingChanges []string `json:"pendingChanges,omitempty"`
 }
 
 type crashJSON struct {
@@ -36,6 +42,8 @@ func toJSON(v servers.View) serverJSON {
 	j := serverJSON{
 		ID: v.ID, Name: v.Name, Type: v.Type, MCVersion: v.MCVersion, Port: v.Port, MemoryMB: v.MemoryMB,
 		State: v.State, StateSince: v.Since.UTC().Format(time.RFC3339), Players: v.Players,
+		NeedsRestart:   v.NeedsRestart,
+		PendingChanges: v.PendingChanges,
 	}
 	if v.Crash != "" {
 		j.Crash = &crashJSON{Reason: v.Crash}
@@ -60,8 +68,16 @@ func writeServiceError(w http.ResponseWriter, err error) {
 		writeFieldError(w, http.StatusUnprocessableEntity, fe.Code, fe.Field)
 	case errors.Is(err, servers.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not_found")
+	case errors.Is(err, servers.ErrMojangUnavailable):
+		writeError(w, http.StatusBadGateway, "mojang_unavailable")
+	case errors.Is(err, servers.ErrNotPaper):
+		writeError(w, http.StatusConflict, "not_paper")
 	case errors.Is(err, servers.ErrNotRunning):
 		writeError(w, http.StatusConflict, "server_not_running")
+	case errors.Is(err, servers.ErrBusy):
+		writeError(w, http.StatusConflict, "server_busy")
+	case errors.Is(err, mcconfig.ErrNotRegular):
+		writeError(w, http.StatusConflict, "file_not_regular")
 	case isCatalogError(err):
 		writeError(w, http.StatusBadGateway, "catalog_unavailable")
 	default:
@@ -120,6 +136,7 @@ func (d Deps) handleCreateServer(w http.ResponseWriter, r *http.Request) {
 	}
 	var in struct {
 		Name     string `json:"name"`
+		Type     string `json:"type"`
 		Version  string `json:"version"`
 		MemoryMB int    `json:"memoryMb"`
 		Port     int    `json:"port"`
@@ -129,7 +146,7 @@ func (d Deps) handleCreateServer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v, err := d.Servers.Create(r.Context(), servers.CreateInput{
-		Name: in.Name, Version: in.Version, MemoryMB: in.MemoryMB, Port: in.Port, EULA: in.EULA,
+		Name: in.Name, Type: in.Type, Version: in.Version, MemoryMB: in.MemoryMB, Port: in.Port, EULA: in.EULA,
 	})
 	if err != nil {
 		writeServiceError(w, err)
@@ -180,7 +197,15 @@ func (d Deps) handleVersions(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadGateway, "catalog_unavailable")
 		return
 	}
-	latest, vs, err := d.Catalog.List(r.Context(), r.URL.Query().Get("snapshots") == "1")
+	serverType := r.URL.Query().Get("type")
+	if serverType == "" {
+		serverType = "vanilla"
+	}
+	latest, vs, err := d.Catalog.ListFor(r.Context(), serverType, r.URL.Query().Get("snapshots") == "1")
+	if errors.Is(err, mcversions.ErrUnknownType) {
+		writeError(w, http.StatusBadRequest, "type_invalid")
+		return
+	}
 	if err != nil {
 		writeError(w, http.StatusBadGateway, "catalog_unavailable")
 		return

@@ -314,11 +314,13 @@ Soft, chunky and decisive.
 - **Console prompt:** monospace text, Seam border.
 - **Focus:** border turns Ember Orange plus the 3px orange focus ring.
 - **Disabled:** Warm Linen fill, not-allowed cursor.
+- **Switch:** a 52×30px pill for booleans (`role="switch"`, `aria-checked`): Warm Linen track when off, ink track when on, a white thumb that slides 22px. On is ink, not orange: a switch shows a state (Ink-Is-Active), it is not a button.
 
 ### Navigation
 - **Pill nav (desktop):** a white pill track (5px inset, ground line) holding 700 15px labels in Driftwood; hover fills Warm Linen, the current page is an ink pill with white text. The server page's section tabs reuse the same treatment and scroll horizontally on narrow screens.
 - **Locale switch:** a smaller pill track with FR / EN, same ink-pill selection.
 - **Bottom bar (under 720px):** five columns on white with a bar edge; four Lucide icons (22px) over 11px/700 labels, current item in ink; the middle slot is the 52px orange create circle.
+- **Sub-tabs:** inside a section (Configuration: Server · Paper · Files), a smaller pill track (36px items, 14px/700 labels) with the same ink-pill selection. Paper only appears for Paper servers.
 - **Back link:** an arrow icon and the parent's name in 700 Driftwood, ink on hover.
 
 ### Spoken Status Line (signature)
@@ -331,7 +333,7 @@ The one loud component, used in two places with the same anatomy: a 48px (56px i
 A 420px white card centred on Warm Linen, with no navigation: the wordmark, a Display heading that says what this step is ("Welcome to Warden", "Sign in"), one Driftwood sentence on why, the fields, a full-width orange submit and, for a whole-form error, a brick line above the button. The theme and locale switches float top right, because a stranger may land here first.
 
 ### Create Form
-A single 680px white card: name, version select (latest stable preselected, "show snapshots" checkbox beside it), memory in GB and port side by side (stacked on phones), the EULA checkbox with a link to Mojang's text, then the orange "Create and start". The submit stays disabled until the EULA is ticked and a name is typed. A Driftwood line under the button sets expectations ("the first start downloads Minecraft").
+A single 680px white card. It opens with the server type as four radio cards in a 2×2 grid (one column on phones): a 800 name and one Driftwood line on what it is for. The chosen card gets an ink border, an inset ink ring and a Warm Linen fill, never orange. Changing type reloads that type's versions and pre-fills memory (Vanilla and Paper 2 GB, Fabric 3, NeoForge 4), with a hint written for that type. Then name, version select (latest stable preselected, "show snapshots" checkbox beside it, Vanilla only), memory in GB and port side by side (stacked on phones), the EULA checkbox with a link to Mojang's text, then the orange "Create and start". The submit stays disabled until the EULA is ticked and a name is typed. A Driftwood line under the button sets expectations ("the first start downloads Minecraft").
 
 ### Danger Zone
 The last block of the server overview: no fill, a 1px Seam border, a heading, and one sentence on exactly what will happen (the server stops, its folder is archived to `backups/<id>/`, then deleted). It opens in place, never in a modal: a field asking to retype the server's name, Cancel, and the Danger button, disabled until the name matches exactly.
@@ -341,6 +343,21 @@ A white card with a fixed-height Warm Linen well (360px; half the viewport on ph
 
 ### Vitals Card
 Replaces KPI tiles on the server page: one white card in a three-column row of the players Numeral, the memory readout over its meter, and a CPU Meta line. It stacks to one column under 900px and only appears when the server is online and its player count is known. Until metrics arrive (J3) it shows only the players; the spoken status line then names the port players join on.
+
+### Settings Form (Configuration)
+Generated from the API's field list, never hand-written per key. White cards per category (Game, Players, World…) with an 800 heading; each field is a 700 label, the technical key in small Driftwood monospace on the right, the control (select for enums with translated values, number input with min/max, switch, text), then one Driftwood help line. Fields that only affect new worlds add a bold "Only applies to new worlds." Managed keys (port, RCON) are disabled with a lock icon and "Managed by Warden"; secrets show as empty password fields ("Unchanged"). Advanced settings are folded behind a checkbox; the search matches label or key and also reaches advanced ones. Keys Warden does not know appear under "Other keys in the file" as text. A changed field gets a Warm Linen tint. The MOTD shows a live preview on a dark slab with Minecraft's § colours, the server list's own look whatever the theme.
+
+### Save Bar
+Edits are never saved on change. While anything differs, a bar sticks to the bottom of the section: "N changes" in 700 ink on the left, a secondary Cancel and the orange Save on the right. Under 720px it sits above the bottom bar, full width, and the server's thumb rail (Stop/Restart) hides until the changes are saved or cancelled. A 422 lands as a brick line under the field it names; "Saved." in ok-green confirms and clears when the user switches tab.
+
+### Restart Banner
+When the configuration changed after the running server started, a warn-tint band at the top of Configuration: a Lucide rotate icon in warn, "Changes apply the next time the server starts." in 700 ink with, under it in small Driftwood, what is waiting ("Waiting: Difficulty, Max players", four labels then "and N more"), and the orange "Restart now". It disappears once the server has restarted. Not alarming: warn, never brick.
+
+### Player Lists
+Four white cards in an auto-fill grid (min 320px): whitelist, operators, banned players, banned IPs. Each has an 800 title, one Driftwood line on what the list does, rows of name (plus the ban reason in Driftwood) with a 36px round remove button that turns brick on hover, an empty sentence ("Nobody yet."), and an add form (name, a reason for bans, secondary Add). A sentence above the grid says whether changes apply now (online, by command) or at the next start (files). Unknown Minecraft names fail under the form in plain words.
+
+### File Editor
+The fallback for mod and plugin configs, in Configuration › Files: a filterable list of editable files on the left (monospace, current file as an ink pill), CodeMirror on the right with Warden's tokens (white surface, Warm Linen gutter, orange caret and focus ring), loaded on demand. It shares the Save Bar. A syntax error refuses the save, tints the line brick and names it ("Syntax error on line 3: nothing was saved."). A Driftwood line reminds that a .bak copy is kept. Under 900px the list stacks above the editor.
 
 ## Do's and Don'ts
 

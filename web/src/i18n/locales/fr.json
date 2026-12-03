@@ -160,7 +160,25 @@
     "eula_required": "Il faut accepter l'EULA de Mojang pour lancer un serveur.",
     "confirm_mismatch": "Le nom ne correspond pas.",
     "server_not_running": "Le serveur n'est pas en marche : démarre-le pour envoyer des commandes.",
-    "command_failed": "La commande n'a pas pu être envoyée."
+    "command_failed": "La commande n'a pas pu être envoyée.",
+    "config": {
+      "not_a_number": "Ce n’est pas un nombre.",
+      "out_of_range": "Valeur hors des limites autorisées.",
+      "not_allowed": "Valeur non autorisée.",
+      "managed": "Ce réglage est géré par Warden.",
+      "missing_key": "Ce réglage n’existe pas dans ce fichier."
+    },
+    "not_paper": "Ce serveur n’est pas un serveur Paper.",
+    "type_invalid": "Type de serveur inconnu.",
+    "mojang_unavailable": "Mojang ne répond pas : impossible de vérifier le pseudo. Réessaie dans un instant.",
+    "player_not_found": "Aucun joueur Minecraft ne porte ce pseudo.",
+    "name_invalid": "Pseudo invalide : 1 à 16 lettres, chiffres ou _.",
+    "syntax_error": "Erreur de syntaxe.",
+    "path_invalid": "Chemin invalide.",
+    "path_forbidden": "Ce fichier ne peut pas être modifié ici.",
+    "file_too_large": "Fichier trop volumineux (1 Mio max).",
+    "server_busy": "Le serveur démarre ou s'arrête : réessaie dans un instant.",
+    "file_not_regular": "Ce fichier a été remplacé par un lien ou un dossier : Warden refuse d'y toucher."
   },
   "danger": {
     "title": "Supprimer ce serveur",
@@ -172,20 +190,96 @@
   },
   "create": {
     "title": "Créer un serveur",
-    "lead": "Un serveur Vanilla, prêt en une minute environ. Tu pourras tout régler ensuite.",
+    "lead": "Prêt en une minute environ. Tu pourras tout régler ensuite.",
     "name": "Nom",
     "name_hint": "40 caractères maximum. Visible seulement dans Warden.",
     "version": "Version de Minecraft",
     "version_hint": "La dernière version stable est sélectionnée.",
     "snapshots": "Afficher les snapshots",
     "memory": "Mémoire (Go)",
-    "memory_hint": "2 Go suffisent pour quelques joueurs en Vanilla.",
     "port": "Port",
     "port_hint": "Les joueurs se connectent à ton-adresse:port.",
     "eula_before": "J'accepte le",
     "eula_link": "contrat de licence Minecraft (EULA)",
     "eula_after": "de Mojang.",
     "submit": "Créer et démarrer",
-    "after": "Le premier démarrage télécharge Minecraft : compte une à deux minutes."
+    "after": "Le premier démarrage télécharge Minecraft : compte une à deux minutes.",
+    "type": "Type de serveur",
+    "types": {
+      "vanilla": "Le jeu officiel, sans modification.",
+      "paper": "Plugins côté serveur, meilleures performances.",
+      "fabric": "Mods légers et récents. Les joueurs installent les mêmes mods.",
+      "neoforge": "Gros mods et modpacks. Les joueurs installent les mêmes mods."
+    },
+    "memory_hints": {
+      "vanilla": "2 Go suffisent pour quelques joueurs en Vanilla.",
+      "paper": "2 Go suffisent pour quelques joueurs, plugins compris.",
+      "fabric": "3 Go conseillés : chaque mod consomme de la mémoire.",
+      "neoforge": "4 Go conseillés, davantage pour un gros modpack."
+    }
+  },
+  "config": {
+    "tabs": {
+      "server": "Serveur",
+      "paper": "Paper",
+      "files": "Fichiers"
+    },
+    "search": "Chercher un réglage",
+    "show_advanced": "Afficher les réglages avancés",
+    "managed": "Géré par Warden",
+    "worldgen": "S'applique seulement aux nouveaux mondes.",
+    "other_keys": "Autres clés du fichier",
+    "missing": "Le serveur n’a pas encore démarré : ces valeurs sont celles par défaut, et tes changements seront appliqués au premier démarrage.",
+    "saved": "Enregistré.",
+    "no_match": "Aucun réglage ne correspond.",
+    "secret_placeholder": "Inchangé",
+    "save": {
+      "label": "Changements non enregistrés",
+      "changes": "Aucun changement | 1 changement | {n} changements",
+      "cancel": "Annuler",
+      "submit": "Enregistrer"
+    },
+    "restart": {
+      "text": "Les changements s’appliqueront au prochain démarrage.",
+      "button": "Redémarrer maintenant",
+      "pending": "En attente : {list}",
+      "more": "{list} et {n} autre | {list} et {n} autres"
+    }
+  },
+  "players": {
+    "effect_now": "Le serveur est en ligne : les changements s’appliquent immédiatement.",
+    "effect_later": "Le serveur est arrêté : les changements seront pris en compte au prochain démarrage.",
+    "empty": "Personne pour l’instant.",
+    "name": "Pseudo Minecraft",
+    "ip": "Adresse IP",
+    "reason": "Raison (facultatif)",
+    "add": "Ajouter",
+    "remove": "Retirer {name}",
+    "lists": {
+      "whitelist": {
+        "title": "Liste blanche",
+        "lead": "Les seuls joueurs autorisés quand la liste blanche est activée."
+      },
+      "ops": {
+        "title": "Opérateurs",
+        "lead": "Joueurs qui peuvent utiliser toutes les commandes."
+      },
+      "bans": {
+        "title": "Joueurs bannis",
+        "lead": "Ils ne peuvent plus se connecter."
+      },
+      "ipbans": {
+        "title": "IP bannies",
+        "lead": "Aucune connexion depuis ces adresses."
+      }
+    }
+  },
+  "files": {
+    "filter": "Filtrer les fichiers",
+    "none": "Aucun fichier de configuration modifiable pour l’instant.",
+    "pick": "Choisis un fichier à gauche.",
+    "warning": "Éditeur de secours pour les configs de mods et de plugins. Une copie .bak de la version précédente est gardée.",
+    "discard": "Abandonner les changements non enregistrés ?",
+    "syntax_error_line": "Erreur de syntaxe ligne {line} : rien n’a été enregistré."
   }
 }

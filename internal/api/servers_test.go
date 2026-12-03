@@ -27,6 +27,8 @@ func catalogServer(t *testing.T, up bool) *httptest.Server {
 			_, _ = fmt.Fprintf(w, `{"latest":{"release":"26.3","snapshot":"26.4-pre-3"},"versions":[
 				{"id":"26.4-pre-3","type":"snapshot","url":"%[1]s/v/s.json","releaseTime":"2026-11-20T10:00:00Z"},
 				{"id":"26.3","type":"release","url":"%[1]s/v/r.json","releaseTime":"2026-09-15T10:00:00Z"}]}`, srv.URL)
+		case "/paper":
+			_, _ = fmt.Fprint(w, `{"versions":{"26.3":["26.3","26.3-rc-1"]}}`)
 		default:
 			_, _ = fmt.Fprint(w, `{"javaVersion":{"majorVersion":25}}`)
 		}
@@ -51,7 +53,7 @@ func newServersEnv(t *testing.T, catalogUp bool) *serversEnv {
 		t.Fatal(err)
 	}
 	cs := catalogServer(t, catalogUp)
-	cat := &mcversions.Catalog{BaseURL: cs.URL, HTTP: cs.Client()}
+	cat := &mcversions.Catalog{BaseURL: cs.URL, HTTP: cs.Client(), PaperURL: cs.URL + "/paper"}
 	eng := fake.New()
 	svc := &servers.Service{DB: db, Engine: eng, Catalog: cat, Config: &cfg.Config, DataDir: dataDir, Audit: d.Audit}
 	t.Cleanup(svc.Wait)
@@ -211,5 +213,29 @@ func TestServersRequireAuth(t *testing.T) {
 	e := newServersEnv(t, true)
 	if rec := send(t, e.h, req{method: "GET", path: "/api/servers"}); rec.Code != 401 {
 		t.Fatalf("%d", rec.Code)
+	}
+}
+
+func TestVersionsEndpointByType(t *testing.T) {
+	e := newServersEnv(t, true)
+	rec := send(t, e.h, req{method: "GET", path: "/api/versions?type=paper", cookie: e.cookie})
+	var got struct {
+		Latest   string `json:"latest"`
+		Versions []struct{ ID string }
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &got)
+	if rec.Code != 200 || got.Latest != "26.3" || len(got.Versions) != 1 {
+		t.Fatalf("%d %s", rec.Code, body(rec))
+	}
+	if rec := send(t, e.h, req{method: "GET", path: "/api/versions?type=spigot", cookie: e.cookie}); rec.Code != 400 || body(rec) != `{"error":{"code":"type_invalid"}}` {
+		t.Fatalf("%d %s", rec.Code, body(rec))
+	}
+}
+
+func TestCreatePaperServerThroughAPI(t *testing.T) {
+	e := newServersEnv(t, true)
+	code, obj, _ := e.do(t, "POST", "/api/servers", `{"name":"Survie","type":"paper","version":"26.3","memoryMb":2048,"port":25565,"eula":true}`)
+	if code != 202 || obj["type"] != "paper" {
+		t.Fatalf("%d %v", code, obj)
 	}
 }

@@ -1,0 +1,125 @@
+[
+ {
+  "key": "bukkit.yml:spawn-limits.monsters",
+  "type": "int",
+  "default": "",
+  "category": "spawning",
+  "advanced": false,
+  "min": 0,
+  "max": 500
+ },
+ {
+  "key": "bukkit.yml:spawn-limits.animals",
+  "type": "int",
+  "default": "",
+  "category": "spawning",
+  "advanced": false,
+  "min": 0,
+  "max": 500
+ },
+ {
+  "key": "bukkit.yml:spawn-limits.water-animals",
+  "type": "int",
+  "default": "",
+  "category": "spawning",
+  "advanced": false,
+  "min": 0,
+  "max": 500
+ },
+ {
+  "key": "bukkit.yml:spawn-limits.ambient",
+  "type": "int",
+  "default": "",
+  "category": "spawning",
+  "advanced": false,
+  "min": 0,
+  "max": 500
+ },
+ {
+  "key": "bukkit.yml:ticks-per.monster-spawns",
+  "type": "int",
+  "default": "",
+  "category": "spawning",
+  "advanced": false,
+  "min": 0,
+  "max": 6000
+ },
+ {
+  "key": "spigot.yml:world-settings.default.mob-spawn-range",
+  "type": "int",
+  "default": "",
+  "category": "spawning",
+  "advanced": false,
+  "min": 0,
+  "max": 64
+ },
+ {
+  "key": "config/paper-world-defaults.yml:entities.spawning.per-player-mob-spawns",
+  "type": "bool",
+  "default": "",
+  "category": "spawning",
+  "advanced": false
+ },
+ {
+  "key": "spigot.yml:world-settings.default.entity-activation-range.monsters",
+  "type": "int",
+  "default": "",
+  "category": "performance",
+  "advanced": false,
+  "min": 0,
+  "max": 256
+ },
+ {
+  "key": "spigot.yml:world-settings.default.entity-activation-range.animals",
+  "type": "int",
+  "default": "",
+  "category": "performance",
+  "advanced": false,
+  "min": 0,
+  "max": 256
+ },
+ {
+  "key": "spigot.yml:world-settings.default.merge-radius.item",
+  "type": "number",
+  "default": "",
+  "category": "performance",
+  "advanced": false,
+  "min": 0,
+  "max": 32
+ },
+ {
+  "key": "config/paper-world-defaults.yml:environment.optimize-explosions",
+  "type": "bool",
+  "default": "",
+  "category": "performance",
+  "advanced": false
+ },
+ {
+  "key": "config/paper-world-defaults.yml:misc.redstone-implementation",
+  "type": "enum",
+  "default": "",
+  "category": "performance",
+  "advanced": false,
+  "values": [
+   "VANILLA",
+   "EIGENCRAFT",
+   "ALTERNATE_CURRENT"
+  ]
+ },
+ {
+  "key": "config/paper-world-defaults.yml:chunks.max-auto-save-chunks-per-tick",
+  "type": "int",
+  "default": "",
+  "category": "performance",
+  "advanced": false,
+  "min": 1,
+  "max": 1000
+ },
+ {
+  "key": "config/paper-world-defaults.yml:anticheat.anti-xray.enabled",
+  "type": "bool",
+  "default": "",
+  "category": "gameplay",
+  "advanced": false
+ }
+]

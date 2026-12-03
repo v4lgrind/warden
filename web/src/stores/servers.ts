@@ -5,6 +5,7 @@ import type { ServerSummary } from '@/domain/server'
 
 export interface CreateServerInput {
   name: string
+  type: 'vanilla' | 'paper' | 'fabric' | 'neoforge'
   version: string
   memoryMb: number
   port: number

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { ArrowLeft, TriangleAlert } from 'lucide-vue-next'
 import { describeCrash, describeHealth } from '@/domain/server'
 import { usePhrase } from '@/composables/phrase'
@@ -11,6 +11,8 @@ import ConsolePanel from '@/components/ConsolePanel.vue'
 import DangerZone from '@/components/DangerZone.vue'
 import StatePill from '@/components/StatePill.vue'
 import ComingSoonView from './ComingSoonView.vue'
+import ConfigSection from './ConfigSection.vue'
+import PlayersSection from './PlayersSection.vue'
 import NotFoundView from './NotFoundView.vue'
 
 const props = defineProps<{ id: string; section?: string }>()
@@ -18,19 +20,22 @@ const store = useServersStore()
 const phrase = usePhrase()
 const { number, gigabytes, relative } = useFormat()
 const action = useAction()
+// While configuration changes are unsaved, the save bar takes the phone's thumb rail.
+const configDirty = ref(false)
 
 const SECTIONS = [
   { id: 'overview', milestone: '' },
-  { id: 'config', milestone: 'J2' },
+  { id: 'config', milestone: '' },
   { id: 'mods', milestone: 'J4' },
   { id: 'backups', milestone: 'J3' },
   { id: 'logs', milestone: 'J3' },
   { id: 'tasks', milestone: 'J5' },
-  { id: 'players', milestone: 'J5' },
+  { id: 'players', milestone: '' },
 ] as const
 
 const server = computed(() => store.byId(props.id))
 const current = computed(() => SECTIONS.find((s) => s.id === (props.section ?? 'overview')))
+watch(() => current.value?.id, () => (configDirty.value = false))
 const health = computed(() => (server.value ? phrase(describeHealth(server.value)) : ''))
 
 const cause = computed(() => (server.value ? phrase(describeCrash(server.value)) : ''))
@@ -67,7 +72,7 @@ const memoryRatio = computed(() => {
         <p v-else class="health" data-test="health">{{ health }}</p>
         <p v-if="action.error.value" class="action-error" role="alert" data-test="action-error">{{ action.error.value }}</p>
       </div>
-      <div class="actions" data-test="server-actions">
+      <div class="actions" :class="{ 'rail-hidden': configDirty }" data-test="server-actions">
         <template v-if="server.state === 'online'">
           <BaseButton @click="action.run(() => store.stop(id))">{{ $t('actions.stop') }}</BaseButton>
           <BaseButton variant="primary" @click="action.run(() => store.restart(id))">{{ $t('actions.restart') }}</BaseButton>
@@ -97,7 +102,9 @@ const memoryRatio = computed(() => {
       </RouterLink>
     </nav>
 
-    <ComingSoonView v-if="current.id !== 'overview'" embedded class="embedded" :title-key="`section.${current.id}`" :milestone="current.milestone" />
+    <ConfigSection v-if="current.id === 'config'" :key="server.id" :server="server" @dirty="configDirty = $event" />
+    <PlayersSection v-else-if="current.id === 'players'" :key="`p-${server.id}`" :server="server" />
+    <ComingSoonView v-else-if="current.id !== 'overview'" embedded class="embedded" :title-key="`section.${current.id}`" :milestone="current.milestone" />
 
     <template v-else>
       <section v-if="server.state === 'online' && server.players" class="vitals" data-test="vitals" aria-labelledby="vitals-title">
@@ -325,7 +332,8 @@ h1 {
   .actions > * {
     flex: 1;
   }
-  .actions:empty {
+  .actions:empty,
+  .actions.rail-hidden {
     display: none;
   }
 }

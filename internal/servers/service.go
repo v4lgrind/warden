@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -19,6 +20,7 @@ import (
 	"warden/internal/config"
 	"warden/internal/docker"
 	"warden/internal/mcversions"
+	"warden/internal/mojang"
 )
 
 const (
@@ -33,6 +35,8 @@ const (
 var (
 	ErrNotFound   = errors.New("servers: not found")
 	ErrNotRunning = errors.New("servers: server not running")
+	// ErrBusy: the server is starting or stopping; the action has to wait.
+	ErrBusy = errors.New("servers: server is starting or stopping")
 )
 
 // FieldError is a validation error tied to a form field.
@@ -51,15 +55,21 @@ type Server struct {
 // View is a server plus its live state.
 type View struct {
 	Server
-	State   string
-	Crash   string // stable code when State is crashed
-	Players *Players
-	Since   time.Time
+	State string
+	Crash string // stable code when State is crashed
+	// NeedsRestart is true when the configuration changed after the running server started.
+	NeedsRestart bool
+	// PendingChanges names what changed since the running server started,
+	// oldest first: "props.<key>", "paper.<key>" or "file.<path>".
+	PendingChanges []string
+	Players        *Players
+	Since          time.Time
 }
 
 // CreateInput is what the create form sends.
 type CreateInput struct {
 	Name, Version string
+	Type          string // vanilla (default), paper, fabric, neoforge
 	MemoryMB      int
 	Port          int // 0 picks the first free port
 	EULA          bool
@@ -76,6 +86,8 @@ type Service struct {
 	Now     func() time.Time
 	// PullTimeout bounds an image pull (default 15 minutes).
 	PullTimeout time.Duration
+	// Mojang resolves player names for list edits on stopped servers (nil: public API).
+	Mojang *mojang.Client
 
 	mu          sync.Mutex
 	transitions map[string]string
@@ -221,6 +233,12 @@ func (s *Service) view(ctx context.Context, sv Server) (View, error) {
 	if v.State == StateOnline {
 		v.Players = s.playersOf(ctx, sv.ID)
 	}
+	if st.Running {
+		if changed := s.configChangedAt(ctx, sv.ID); !changed.IsZero() && changed.After(st.StartedAt) {
+			v.NeedsRestart = true
+			v.PendingChanges = s.pendingSince(ctx, sv.ID, st.StartedAt)
+		}
+	}
 	return v, nil
 }
 
@@ -327,6 +345,22 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (View, error) {
 	case utf8.RuneCountInString(in.Name) > maxNameLen:
 		return View{}, FieldError{"name", "name_too_long"}
 	}
+	if in.Type == "" {
+		in.Type = "vanilla"
+	}
+	if !slices.Contains(mcversions.ServerTypes, in.Type) {
+		return View{}, FieldError{"type", "type_invalid"}
+	}
+	if in.Type != "vanilla" {
+		// The loader must support this Minecraft version (stable builds only).
+		_, supported, err := s.Catalog.ListFor(ctx, in.Type, false)
+		if err != nil {
+			return View{}, fmt.Errorf("version catalog: %w", err)
+		}
+		if !slices.ContainsFunc(supported, func(v mcversions.Version) bool { return v.ID == in.Version }) {
+			return View{}, FieldError{"version", "version_unknown"}
+		}
+	}
 	javaMajor, err := s.Catalog.JavaMajor(ctx, in.Version)
 	if errors.Is(err, mcversions.ErrUnknownVersion) {
 		return View{}, FieldError{"version", "version_unknown"}
@@ -353,7 +387,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (View, error) {
 	if _, err := rand.Read(pw); err != nil {
 		return View{}, err
 	}
-	sv := Server{Name: in.Name, Type: "vanilla", MCVersion: in.Version, Port: in.Port, MemoryMB: in.MemoryMB, CreatedAt: s.now().UTC()}
+	sv := Server{Name: in.Name, Type: in.Type, MCVersion: in.Version, Port: in.Port, MemoryMB: in.MemoryMB, CreatedAt: s.now().UTC()}
 	rcon := hex.EncodeToString(pw)
 	if sv.ID, err = s.insert(ctx, sv, rcon); err != nil {
 		return View{}, err
@@ -410,7 +444,7 @@ func (s *Service) spec(sv Server, image, rcon string) docker.ContainerSpec {
 		Name:  containerName(sv.ID),
 		Image: image,
 		Env: map[string]string{
-			"EULA": "TRUE", "TYPE": "VANILLA", "VERSION": sv.MCVersion,
+			"EULA": "TRUE", "TYPE": strings.ToUpper(sv.Type), "VERSION": sv.MCVersion,
 			"MEMORY":      strconv.Itoa(sv.MemoryMB) + "M",
 			"UID":         strconv.Itoa(s.Config.Data.UID),
 			"GID":         strconv.Itoa(s.Config.Data.GID),
