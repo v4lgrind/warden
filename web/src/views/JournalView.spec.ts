@@ -15,6 +15,7 @@ const events = {
   items: [
     { id: 30, at: '2026-12-03T14:05:00Z', kind: 'crash', server: 'survie', details: { cause: 'oom', attempt: 1 } },
     { id: 29, at: '2026-12-03T04:00:00Z', kind: 'backup_done', server: 'survie', details: { kind: 'auto', sizeBytes: 55875291 } },
+    { id: 28, at: '2026-12-03T04:00:00Z', kind: 'save_on_failed', server: 'survie', details: null },
   ],
   next: 29,
 }
@@ -54,6 +55,9 @@ describe('JournalView', () => {
     const w = await mountJournal()
     expect(rows(w)[0]).toContain('Survie a planté (manque de mémoire).')
     expect(plain(rows(w)[1] ?? '')).toContain('Sauvegarde auto de Survie terminée (55,9 Mo).')
+    const saveOn = w.findAll('[data-test="journal-row"]')[2]
+    expect(saveOn?.text()).toContain('Survie n’enregistre plus le monde : tape save-on dans la console.')
+    expect(saveOn?.classes()).toContain('bad')
   })
 
   it('bascule vers « Tes actions »', async () => {
@@ -69,8 +73,8 @@ describe('JournalView', () => {
     const w = await mountJournal()
     await w.get('[data-test="journal-more"]').trigger('click')
     await flushPromises()
-    expect(rows(w)).toHaveLength(3)
-    expect(rows(w)[2]).toContain('La sauvegarde de Survie a échoué')
+    expect(rows(w)).toHaveLength(4)
+    expect(rows(w)[3]).toContain('La sauvegarde de Survie a échoué')
     expect(w.find('[data-test="journal-more"]').exists()).toBe(false)
   })
 

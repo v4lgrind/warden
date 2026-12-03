@@ -19,9 +19,10 @@ services:
       - "${DOCKER_GID:-999}"
     environment:
       WARDEN_DATA_DIR: ${WARDEN_DATA_DIR:-/srv/warden}
-      # Time zone of scheduled backups ("every night at 4:00"), e.g. Europe/Paris.
-      TZ: ${TZ:-UTC}
+      # Scheduled backups ("every night at 4:00") follow the host's time zone through
+      # /etc/localtime below. To force another one, add e.g. TZ: Europe/Paris here.
     volumes:
+      - /etc/localtime:/etc/localtime:ro
       # Same path inside and outside: Warden will bind-mount server folders by host path (J1).
       - ${WARDEN_DATA_DIR:-/srv/warden}:${WARDEN_DATA_DIR:-/srv/warden}
       # Docker socket, so Warden can run the Minecraft containers.

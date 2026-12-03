@@ -213,3 +213,38 @@ func TestCreateStoresDefaultSchedule(t *testing.T) {
 		t.Fatalf("%+v", fe)
 	}
 }
+
+// After a reboot the scheduler's first tick meets servers that reconciliation
+// is still starting: the catch-up waits for them instead of failing.
+func TestSchedulerCatchUpWaitsForStartingServer(t *testing.T) {
+	e, clock := scheduled(t)
+	e.ranAt(t, time.Date(2026, 12, 3, 20, 0, 0, 0, time.UTC))
+	e.eng.SetHealth("warden-survie", "starting")
+	at(clock, time.Date(2026, 12, 4, 9, 0, 0, 0, time.UTC)) // machine was off at 4:00
+	e.svc.SchedulerTick(ctx())
+	if n := e.events(t, "backup_failed"); n != 0 {
+		t.Fatalf("a starting server is not a failure: %d", n)
+	}
+	e.eng.SetHealth("warden-survie", "healthy")
+	at(clock, time.Date(2026, 12, 4, 9, 2, 0, 0, time.UTC))
+	e.svc.SchedulerTick(ctx())
+	if n := e.autoBackups(t); n != 1 {
+		t.Fatalf("catch-up once online: %d", n)
+	}
+}
+
+// A server stuck in a transition does not hold its slot forever.
+func TestSchedulerGivesUpOnServerBusyTooLong(t *testing.T) {
+	e, clock := scheduled(t)
+	e.ranAt(t, time.Date(2026, 12, 3, 20, 0, 0, 0, time.UTC))
+	e.eng.SetHealth("warden-survie", "starting")
+	for m := 0; m <= 31; m++ {
+		at(clock, time.Date(2026, 12, 4, 4, m, 0, 0, time.UTC))
+		e.svc.SchedulerTick(ctx())
+	}
+	var details string
+	_ = e.svc.DB.QueryRow(`SELECT details FROM events WHERE kind = 'backup_failed'`).Scan(&details)
+	if details != `{"kind":"auto","reason":"server_busy"}` || e.events(t, "backup_failed") != 1 {
+		t.Fatalf("details = %q, failures = %d", details, e.events(t, "backup_failed"))
+	}
+}

@@ -140,6 +140,9 @@ type Service struct {
 	vitals      map[string]*vitalsHub
 	logWatchers map[string]*logWatcher
 	backupBusy  map[string]bool
+	// schedBusy: when the scheduler first found a due server busy. Only the
+	// scheduler goroutine touches it.
+	schedBusy map[string]time.Time
 }
 
 // job is the one background operation (provision, start, stop, restart) a
@@ -527,6 +530,9 @@ func (s *Service) insert(ctx context.Context, sv Server, rcon string) (string, e
 		if n > 1 {
 			id = fmt.Sprintf("%s-%d", base, n)
 		}
+		if s.idHasBackups(ctx, id) {
+			continue // a deleted server's id: its archives must stay its own
+		}
 		_, err := s.DB.ExecContext(ctx,
 			`INSERT INTO servers(id, name, type, mc_version, port, memory_mb, rcon_password, created_at, desired_state,
 				backup_schedule, backup_keep, backup_last_slot) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'running', ?, ?, ?)`,
@@ -549,6 +555,17 @@ func (s *Service) insert(ctx context.Context, sv Server, rcon string) (string, e
 		}
 	}
 	return "", FieldError{"name", "name_taken"}
+}
+
+// idHasBackups reports whether backups (rows or files) still carry this id,
+// as a deleted server's do.
+func (s *Service) idHasBackups(ctx context.Context, id string) bool {
+	var one int
+	if s.DB.QueryRowContext(ctx, `SELECT 1 FROM backups WHERE server_id = ? LIMIT 1`, id).Scan(&one) == nil {
+		return true
+	}
+	_, err := os.Stat(filepath.Join(s.backupsDir(), id))
+	return err == nil
 }
 
 func (s *Service) spec(sv Server, image, rcon string) docker.ContainerSpec {

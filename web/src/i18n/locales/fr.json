@@ -205,7 +205,8 @@
     "log_too_large": "Ce fichier de logs est trop gros pour être affiché (256 Mio max).",
     "log_unreadable": "Ce fichier de logs ne peut pas être lu.",
     "query_invalid": "Recherche invalide.",
-    "source_invalid": "Source de journal inconnue."
+    "source_invalid": "Source de journal inconnue.",
+    "restore_failed": "Une erreur l'a interrompue (le détail est dans les logs de Warden)."
   },
   "danger": {
     "title": "Supprimer ce serveur",
@@ -438,7 +439,8 @@
       "backup_done": "{what} de {server} terminée{size}.",
       "backup_failed": "La sauvegarde de {server} a échoué. {reason}",
       "restore_done": "{server} a été restauré.",
-      "restore_failed": "La restauration de {server} a échoué. {reason}"
+      "restore_failed": "La restauration de {server} a échoué. {reason}",
+      "save_on_failed": "{server} n’enregistre plus le monde : tape save-on dans la console."
     },
     "action": {
       "auth": {

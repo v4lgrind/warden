@@ -108,6 +108,9 @@ func (s *Service) Backup(ctx context.Context, id, kind, note string) (int64, err
 	return s.backupLocked(ctx, sv, kind, note)
 }
 
+// saveOnTries: attempts to turn world saving back on after a hot backup.
+const saveOnTries = 3
+
 // backupLocked runs a backup; the caller holds the server's backup lock.
 func (s *Service) backupLocked(ctx context.Context, sv Server, kind, note string) (int64, error) {
 	id := sv.ID
@@ -132,9 +135,7 @@ func (s *Service) backupLocked(ctx context.Context, sv Server, kind, note string
 	}
 	if hot {
 		name := containerName(id)
-		defer func() {
-			_, _ = s.Engine.Exec(context.WithoutCancel(ctx), name, "rcon-cli", "--", "save-on")
-		}()
+		defer s.saveOn(context.WithoutCancel(ctx), id)
 		if _, err := s.Engine.Exec(ctx, name, "rcon-cli", "--", "save-off"); err != nil {
 			return fail(fmt.Errorf("save-off: %w", err))
 		}
@@ -266,4 +267,20 @@ func (s *Service) rotate(ctx context.Context, id string, keep int) {
 		}
 		_, _ = s.DB.ExecContext(ctx, `DELETE FROM backups WHERE id = ?`, o.id)
 	}
+}
+
+// saveOn turns world saving back on after a hot backup. Left off, the world
+// would only be saved at the next stop: retry, then tell the admin.
+func (s *Service) saveOn(ctx context.Context, id string) {
+	var err error
+	for try := 0; try < saveOnTries; try++ {
+		if try > 0 {
+			<-s.delay(2 * time.Second)
+		}
+		if _, err = s.Engine.Exec(ctx, containerName(id), "rcon-cli", "--", "save-on"); err == nil {
+			return
+		}
+	}
+	_, _ = fmt.Fprintf(os.Stderr, "save-on %s: %v\n", id, err)
+	s.event(ctx, id, EventSaveOnFailed, nil)
 }

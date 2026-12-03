@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/klauspost/compress/zstd"
 
@@ -286,5 +287,33 @@ func archiveHasContent(t *testing.T, path, name, content string) bool {
 			b, _ := io.ReadAll(tr)
 			return string(b) == content
 		}
+	}
+}
+
+// If save-on fails the world would stay unsaved: Warden retries, then says so.
+func TestHotBackupRetriesSaveOnThenWarns(t *testing.T) {
+	e := newEnv(t)
+	running(t, e)
+	world(t, e, "survie")
+	e.svc.Delay = func(time.Duration) <-chan time.Time {
+		ch := make(chan time.Time, 1)
+		ch <- time.Time{}
+		return ch
+	}
+	cmds := rcon(e, map[string]bool{"save-on": true})
+	if _, err := e.svc.Backup(ctx(), "survie", "manual", ""); err != nil {
+		t.Fatal(err) // the archive itself is fine
+	}
+	n := 0
+	for _, c := range cmds() {
+		if c == "save-on" {
+			n++
+		}
+	}
+	if n != 3 {
+		t.Fatalf("save-on tries = %d, commands %v", n, cmds())
+	}
+	if e.events(t, "save_on_failed") != 1 {
+		t.Fatal("no save_on_failed event")
 	}
 }

@@ -1,6 +1,8 @@
 package servers_test
 
 import (
+	"time"
+
 	"slices"
 	"testing"
 )
@@ -136,5 +138,24 @@ func TestReconcileOOMWhileAwayRecordedOnce(t *testing.T) {
 	}
 	if v := e.state(t, "survie"); v.LastCrash == nil || v.LastCrash.Cause != "oom" {
 		t.Fatalf("lastCrash = %+v", v.LastCrash)
+	}
+}
+
+// Upgrading from J2: servers a reboot killed under J2 (exit 137, no desired
+// state yet) are neither crashes nor relaunched once the supervisor runs.
+func TestReconcileLegacyExitIsNotACrash(t *testing.T) {
+	e := newEnv(t)
+	running(t, e)
+	e.eng.Exit("warden-survie", 137)
+	_, _ = e.svc.DB.Exec(`UPDATE servers SET desired_state = NULL`)
+	e.reconcile(t)
+	e.eng.Calls = nil
+	supervised(t, e)
+	time.Sleep(100 * time.Millisecond) // several sweeps
+	if n := e.events(t, "crash"); n != 0 || e.attempts(t) != 0 || len(e.eng.Calls) != 0 {
+		t.Fatalf("crash events=%d attempts=%d calls=%v", n, e.attempts(t), e.eng.Calls)
+	}
+	if d := e.state(t, "survie").DesiredState; d != "stopped" {
+		t.Fatalf("desired = %q", d)
 	}
 }

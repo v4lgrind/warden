@@ -111,3 +111,32 @@ func TestBackupStatus(t *testing.T) {
 		t.Fatalf("%+v %v", st, err)
 	}
 }
+
+// A new server with a deleted server's name gets a fresh id: it does not
+// inherit the old backups, and the old archive stays under "deleted servers".
+func TestRecreatedNameDoesNotInheritBackups(t *testing.T) {
+	e := newEnv(t)
+	running(t, e)
+	world(t, e, "survie")
+	rcon(e, nil)
+	_, _ = e.svc.Backup(ctx(), "survie", "manual", "old world")
+	if err := e.svc.Delete(ctx(), "survie", "Survie"); err != nil {
+		t.Fatal(err)
+	}
+	v, err := e.svc.Create(ctx(), valid())
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	if v.ID == "survie" {
+		t.Fatal("the deleted server's id was reused")
+	}
+	list, _ := e.svc.ListBackups(ctx(), v.ID)
+	if len(list) != 0 {
+		t.Fatalf("new server lists %d old backups", len(list))
+	}
+	ov, _ := e.svc.BackupOverview(ctx())
+	if len(ov.Deleted) == 0 {
+		t.Fatal("the old archive left the deleted-servers section")
+	}
+}

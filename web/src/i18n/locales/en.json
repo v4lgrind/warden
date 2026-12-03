@@ -205,7 +205,8 @@
     "log_too_large": "This log file is too large to display (256 MiB max).",
     "log_unreadable": "This log file cannot be read.",
     "query_invalid": "Invalid search.",
-    "source_invalid": "Unknown journal source."
+    "source_invalid": "Unknown journal source.",
+    "restore_failed": "An error stopped it (details in Warden's logs)."
   },
   "danger": {
     "title": "Delete this server",
@@ -438,7 +439,8 @@
       "backup_done": "{what} of {server} done{size}.",
       "backup_failed": "The backup of {server} failed. {reason}",
       "restore_done": "{server} was restored.",
-      "restore_failed": "Restoring {server} failed. {reason}"
+      "restore_failed": "Restoring {server} failed. {reason}",
+      "save_on_failed": "{server} no longer saves the world: type save-on in the console."
     },
     "action": {
       "auth": {

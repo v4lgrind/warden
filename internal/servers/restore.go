@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -164,6 +165,19 @@ func (s *Service) Restore(ctx context.Context, id string, backupID int64) error 
 	if err := s.lockBackup(id); err != nil {
 		return err
 	}
+	// Refuse now what would fail after stopping the server: a transition in
+	// progress, or no room for the safety backup.
+	state, err := s.stateOf(ctx, sv)
+	if err == nil && state != StateOnline && state != StateStopped && state != StateCrashed {
+		err = ErrBusy
+	}
+	if err == nil {
+		err = s.checkSpace(ctx, id)
+	}
+	if err != nil {
+		s.unlockBackup(id)
+		return err
+	}
 	s.record(ctx, "server.restore", id, map[string]any{"backupId": backupID})
 	bg := context.WithoutCancel(ctx)
 	s.jobs.Add(1)
@@ -172,11 +186,7 @@ func (s *Service) Restore(ctx context.Context, id string, backupID int64) error 
 		defer s.unlockBackup(id)
 		safety, err := s.restore(bg, sv, filepath.Join(s.backupsDir(), file))
 		if err != nil {
-			reason := err.Error()
-			if errors.Is(err, ErrArchiveInvalid) {
-				reason = "archive_invalid"
-			}
-			s.event(bg, id, EventRestoreFailed, map[string]any{"backupId": backupID, "reason": reason})
+			s.event(bg, id, EventRestoreFailed, map[string]any{"backupId": backupID, "reason": restoreReason(err)})
 			return
 		}
 		s.event(bg, id, EventRestoreDone, map[string]any{"backupId": backupID, "safetyId": safety})
@@ -205,13 +215,21 @@ func (s *Service) restore(ctx context.Context, sv Server, archive string) (int64
 			return 0, err
 		}
 	}
+	// Until extraction starts nothing is lost: on failure, bring back a server
+	// that was running.
+	relaunch := func(err error) (int64, error) {
+		if wasRunning {
+			_ = s.launch(ctx, id)
+		}
+		return 0, err
+	}
 	safety, err := s.backupLocked(ctx, sv, BackupSafety, "")
 	if err != nil {
-		return 0, err
+		return relaunch(err)
 	}
 	root, err := s.dataRoot(id)
 	if err != nil {
-		return 0, err
+		return relaunch(err)
 	}
 	err = ExtractInto(archive, root, s.Config.Data.UID, s.Config.Data.GID)
 	_ = root.Close()
@@ -224,4 +242,19 @@ func (s *Service) restore(ctx context.Context, sv Server, archive string) (int64
 		}
 	}
 	return safety, nil
+}
+
+// restoreReason turns a restore error into a code the journal can translate.
+func restoreReason(err error) string {
+	switch {
+	case errors.Is(err, ErrArchiveInvalid):
+		return "archive_invalid"
+	case errors.Is(err, ErrDiskFull):
+		return "disk_full"
+	case errors.Is(err, ErrBusy):
+		return "server_busy"
+	default:
+		_, _ = fmt.Fprintf(os.Stderr, "restore: %v\n", err)
+		return "restore_failed"
+	}
 }

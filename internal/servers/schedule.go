@@ -18,6 +18,9 @@ const (
 	defaultBackupKeep = 7
 	maxBackupKeep     = 100
 	schedulerEvery    = time.Minute
+	// busyGrace: how long a due backup waits for a starting or stopping server
+	// before it is recorded as failed.
+	busyGrace = 30 * time.Minute
 )
 
 // ValidateSchedule checks a backup schedule: spec is "" (disabled) or a
@@ -147,11 +150,29 @@ func (s *Service) scheduleOne(ctx context.Context, id, spec string, last sql.Nul
 	if slot.IsZero() {
 		return
 	}
-	setSlot(slot)
 	if !s.ranSinceLastBackup(ctx, id) {
+		setSlot(slot)
 		return // nothing changed since the last backup: keep the older ones
 	}
-	if _, err := s.Backup(ctx, id, BackupAuto, ""); err != nil {
+	_, err = s.Backup(ctx, id, BackupAuto, "")
+	if errors.Is(err, ErrBusy) {
+		// Starting or stopping (typically reconciliation right after a reboot):
+		// keep the slot pending and retry on the next ticks, for a while.
+		first, waiting := s.schedBusy[id]
+		if !waiting {
+			if s.schedBusy == nil {
+				s.schedBusy = map[string]time.Time{}
+			}
+			s.schedBusy[id] = now
+			return
+		}
+		if now.Sub(first) < busyGrace {
+			return
+		}
+	}
+	delete(s.schedBusy, id)
+	setSlot(slot)
+	if err != nil {
 		var code string
 		switch {
 		case errors.Is(err, ErrDiskFull):

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/klauspost/compress/zstd"
@@ -169,5 +170,57 @@ func TestRestoreDeletedArchiveRefused(t *testing.T) {
 	}
 	if err := e.svc.Restore(ctx(), "survie", 9999); !errors.Is(err, servers.ErrBackupNotFound) {
 		t.Fatalf("unknown: %v", err)
+	}
+}
+
+func TestRestoreRefusedUpfrontWhenDiskFull(t *testing.T) {
+	e := newEnv(t)
+	running(t, e)
+	world(t, e, "survie")
+	rcon(e, nil)
+	bid, err := e.svc.Backup(ctx(), "survie", "manual", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.svc.DiskUsage = func(string) (uint64, uint64, error) { return 10, 1 << 40, nil }
+	e.eng.Calls = nil
+	if err := e.svc.Restore(ctx(), "survie", bid); !errors.Is(err, servers.ErrDiskFull) {
+		t.Fatalf("err = %v, want ErrDiskFull", err)
+	}
+	e.svc.Wait()
+	if len(e.eng.Calls) != 0 || !e.running("warden-survie") {
+		t.Fatalf("server touched: %v", e.eng.Calls)
+	}
+}
+
+// Space runs out between the click and the safety backup: the server that was
+// running comes back, and the journal gets a reason it can translate.
+func TestRestoreRelaunchesWhenSafetyBackupFails(t *testing.T) {
+	e := newEnv(t)
+	running(t, e)
+	world(t, e, "survie")
+	rcon(e, nil)
+	bid, err := e.svc.Backup(ctx(), "survie", "manual", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var calls atomic.Int32
+	e.svc.DiskUsage = func(string) (uint64, uint64, error) {
+		if calls.Add(1) == 1 {
+			return 1 << 40, 1 << 41, nil
+		}
+		return 10, 1 << 40, nil
+	}
+	if err := e.svc.Restore(ctx(), "survie", bid); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	var details string
+	_ = e.svc.DB.QueryRow(`SELECT details FROM events WHERE kind = 'restore_failed'`).Scan(&details)
+	if !strings.Contains(details, `"reason":"disk_full"`) {
+		t.Fatalf("details = %q", details)
+	}
+	if !e.running("warden-survie") {
+		t.Fatal("server left stopped after a failed restore")
 	}
 }

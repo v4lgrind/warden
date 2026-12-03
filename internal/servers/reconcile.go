@@ -51,7 +51,13 @@ func (s *Service) reconcileOne(ctx context.Context, sv Server) error {
 		if st.Running {
 			desired = "running"
 		}
-		_, err := s.DB.ExecContext(ctx, `UPDATE servers SET desired_state = ? WHERE id = ?`, desired, sv.ID)
+		// An exit from before the upgrade (a J2 reboot) is history, not a crash:
+		// mark it seen so the supervisor leaves it alone.
+		var seen any
+		if st.Exists && !st.Running && !st.FinishedAt.IsZero() {
+			seen = st.FinishedAt.UTC().Format(time.RFC3339Nano)
+		}
+		_, err := s.DB.ExecContext(ctx, `UPDATE servers SET desired_state = ?, exit_seen_at = COALESCE(?, exit_seen_at) WHERE id = ?`, desired, seen, sv.ID)
 		return err
 	}
 	if st.Exists && !st.Running && !st.FinishedAt.IsZero() {

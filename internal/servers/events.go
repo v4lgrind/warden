@@ -24,6 +24,7 @@ const (
 	EventBackupFailed    = "backup_failed"
 	EventRestoreDone     = "restore_done"
 	EventRestoreFailed   = "restore_failed"
+	EventSaveOnFailed    = "save_on_failed"
 )
 
 // event records something that happened to a server (not an admin action:
