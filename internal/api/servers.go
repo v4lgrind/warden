@@ -27,6 +27,8 @@ type serverJSON struct {
 	Crash      *crashJSON       `json:"crash"`
 	// NeedsRestart: the configuration changed after the running server started.
 	NeedsRestart bool `json:"needsRestart"`
+	// PendingChanges: what will change at the next start ("props.difficulty", "file.config/x.json").
+	PendingChanges []string `json:"pendingChanges,omitempty"`
 }
 
 type crashJSON struct {
@@ -39,7 +41,8 @@ func toJSON(v servers.View) serverJSON {
 	j := serverJSON{
 		ID: v.ID, Name: v.Name, Type: v.Type, MCVersion: v.MCVersion, Port: v.Port, MemoryMB: v.MemoryMB,
 		State: v.State, StateSince: v.Since.UTC().Format(time.RFC3339), Players: v.Players,
-		NeedsRestart: v.NeedsRestart,
+		NeedsRestart:   v.NeedsRestart,
+		PendingChanges: v.PendingChanges,
 	}
 	if v.Crash != "" {
 		j.Crash = &crashJSON{Reason: v.Crash}

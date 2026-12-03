@@ -22,6 +22,20 @@ const errorText = useErrorText()
 const store = useServersStore()
 const restart = useAction()
 
+// The restart banner names what is waiting: four labels, then "and N more".
+const PENDING_SHOWN = 4
+const pending = computed(() => {
+  const labels = (props.server.pendingChanges ?? []).map((ref) => {
+    const dot = ref.indexOf('.')
+    const [kind, key] = [ref.slice(0, dot), ref.slice(dot + 1)]
+    return kind === 'props' || kind === 'paper' ? text.label(kind, key) : key
+  })
+  if (!labels.length) return ''
+  const list = labels.slice(0, PENDING_SHOWN).join(', ')
+  const rest = labels.length - PENDING_SHOWN
+  return rest > 0 ? t('config.restart.more', { list, n: rest }, rest) : list
+})
+
 type Tab = 'server' | 'paper' | 'files'
 const tab = ref<Tab>('server')
 const tabs = computed<Tab[]>(() => (props.server.type === 'paper' ? ['server', 'paper', 'files'] : ['server', 'files']))
@@ -148,7 +162,7 @@ async function save() {
 
 <template>
   <section class="config" data-test="config">
-    <RestartBanner v-if="server.needsRestart" :busy="restart.busy.value" @restart="restart.run(() => store.restart(server.id))" />
+    <RestartBanner v-if="server.needsRestart" :pending="pending" :busy="restart.busy.value" @restart="restart.run(() => store.restart(server.id))" />
     <p v-if="restart.error.value" class="error" role="alert">{{ restart.error.value }}</p>
 
     <div class="toolbar">

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"warden/internal/mcconfig"
@@ -89,8 +90,8 @@ func TestUpdatePaperSettings(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 	e.eng.SetHealth("warden-survie", "healthy")
-	if v := e.state(t, "survie"); !v.NeedsRestart {
-		t.Fatal("paper settings change should require a restart")
+	if v := e.state(t, "survie"); !v.NeedsRestart || !slices.Contains(v.PendingChanges, "paper.bukkit.yml:spawn-limits.monsters") {
+		t.Fatalf("paper settings change should require a restart: %v", v.PendingChanges)
 	}
 }
 

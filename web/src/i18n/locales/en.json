@@ -239,7 +239,9 @@
     },
     "restart": {
       "text": "Changes apply the next time the server starts.",
-      "button": "Restart now"
+      "button": "Restart now",
+      "pending": "Waiting: {list}",
+      "more": "{list} and {n} more | {list} and {n} more"
     }
   },
   "players": {

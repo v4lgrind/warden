@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -174,9 +175,24 @@ func TestNeedsRestart(t *testing.T) {
 	if v := e.state(t, "survie"); !v.NeedsRestart {
 		t.Fatal("running server with newer config should need a restart")
 	}
+	// A second save adds to the pending list; saving a key again does not repeat it.
+	if _, err := e.svc.UpdateConfig(ctx(), "survie", map[string]string{"max-players": "7", "difficulty": "easy"}); err != nil {
+		t.Fatal(err)
+	}
+	if v := e.state(t, "survie"); !slices.Equal(v.PendingChanges, []string{"props.difficulty", "props.max-players"}) {
+		t.Fatalf("pending = %v", v.PendingChanges)
+	}
 	_ = e.svc.Restart(ctx(), "survie")
 	e.svc.Wait()
-	if v := e.state(t, "survie"); v.NeedsRestart {
-		t.Fatal("still needs restart after restarting")
+	if v := e.state(t, "survie"); v.NeedsRestart || len(v.PendingChanges) != 0 {
+		t.Fatalf("still needs restart after restarting: %v", v.PendingChanges)
+	}
+	// After the restart, only what changes next is pending.
+	time.Sleep(10 * time.Millisecond)
+	if _, err := e.svc.UpdateConfig(ctx(), "survie", map[string]string{"motd": "Salut"}); err != nil {
+		t.Fatal(err)
+	}
+	if v := e.state(t, "survie"); !slices.Equal(v.PendingChanges, []string{"props.motd"}) {
+		t.Fatalf("pending after restart = %v", v.PendingChanges)
 	}
 }

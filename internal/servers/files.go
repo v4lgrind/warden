@@ -166,8 +166,7 @@ func (s *Service) WriteFile(ctx context.Context, id, rel string, content []byte)
 	if err := mcconfig.WriteFileAtomic(p, content); err != nil {
 		return err
 	}
-	if _, err := s.DB.ExecContext(ctx, `UPDATE servers SET config_changed_at = ? WHERE id = ?`,
-		s.now().UTC().Format(time.RFC3339Nano), id); err != nil {
+	if err := s.markConfigChanged(ctx, id, []string{"file." + rel}); err != nil {
 		return err
 	}
 	s.record(ctx, "server.file_write", id, map[string]any{"path": rel})

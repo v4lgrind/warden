@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"testing"
 )
 
@@ -60,9 +61,9 @@ func TestNeedsRestartInJSON(t *testing.T) {
 	}
 	e.do(t, "PATCH", "/api/servers/survie/config", `{"changes":{"difficulty":"hard"}}`)
 	_, obj, _ = e.do(t, "GET", "/api/servers/survie", "")
-	if obj["needsRestart"] != true {
+	if obj["needsRestart"] != true || fmt.Sprint(obj["pendingChanges"]) != "[props.difficulty]" {
 		b, _ := json.Marshal(obj)
-		t.Fatalf("needsRestart missing: %s", b)
+		t.Fatalf("needsRestart/pendingChanges missing: %s", b)
 	}
 }
 

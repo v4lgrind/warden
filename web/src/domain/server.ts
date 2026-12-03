@@ -28,6 +28,8 @@ export interface ServerSummary {
   startupEtaSeconds?: number
   /** The configuration changed after the running server started. */
   needsRestart?: boolean
+  /** What changed since the server started: "props.<key>", "paper.<key>" or "file.<path>". */
+  pendingChanges?: string[]
 }
 
 /** An i18n key and its parameters: the UI translates, the domain decides. */

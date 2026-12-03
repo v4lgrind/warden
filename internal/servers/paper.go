@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"time"
 
 	"warden/internal/mcconfig"
 )
@@ -105,8 +104,7 @@ func (s *Service) UpdatePaperSettings(ctx context.Context, id string, changes ma
 			return PaperConfig{}, err
 		}
 	}
-	if _, err := s.DB.ExecContext(ctx, `UPDATE servers SET config_changed_at = ? WHERE id = ?`,
-		s.now().UTC().Format(time.RFC3339Nano), id); err != nil {
+	if err := s.markConfigChanged(ctx, id, prefixed("paper.", keys)); err != nil {
 		return PaperConfig{}, err
 	}
 	s.record(ctx, "server.paper_config", id, map[string]any{"keys": keys})

@@ -2,14 +2,17 @@
 import { RotateCw } from 'lucide-vue-next'
 import BaseButton from '../BaseButton.vue'
 
-defineProps<{ busy: boolean }>()
+defineProps<{ busy: boolean; pending?: string }>()
 defineEmits<{ restart: [] }>()
 </script>
 
 <template>
   <div class="banner" role="status" data-test="restart-banner">
     <RotateCw :size="20" aria-hidden="true" />
-    <p>{{ $t('config.restart.text') }}</p>
+    <div class="text">
+      <p class="lead">{{ $t('config.restart.text') }}</p>
+      <p v-if="pending" class="pending">{{ $t('config.restart.pending', { list: pending }) }}</p>
+    </div>
     <BaseButton variant="primary" :loading="busy" @click="$emit('restart')">{{ $t('config.restart.button') }}</BaseButton>
   </div>
 </template>
@@ -25,10 +28,17 @@ defineEmits<{ restart: [] }>()
   background: var(--warn-tint);
   color: var(--warn);
 }
-p {
+.text {
   flex: 1;
   min-width: 200px;
+}
+.lead {
   color: var(--ink);
   font-weight: 700;
+}
+.pending {
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
 }
 </style>

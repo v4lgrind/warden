@@ -116,10 +116,12 @@ describe('ConfigSection', () => {
   })
 
   it('bandeau « Redémarrer maintenant » quand le serveur doit redémarrer', async () => {
-    const servers = fixtureServers.map((s) => (s.id === 'survie' ? { ...s, needsRestart: true } : s))
+    const pendingChanges = ['props.difficulty', 'paper.bukkit.yml:spawn-limits.monsters', 'file.config/sodium.json', 'props.max-players', 'props.motd']
+    const servers = fixtureServers.map((s) => (s.id === 'survie' ? { ...s, needsRestart: true, pendingChanges } : s))
     const w = await mountConfig({ 'POST /api/servers/survie/restart': () => [202, { ...servers[0], state: 'stopping', needsRestart: false }] }, servers)
     const banner = w.get('[data-test="restart-banner"]')
     expect(banner.text()).toContain('prochain démarrage')
+    expect(banner.text()).toContain('En attente : Difficulté, Limite de monstres, config/sodium.json, Joueurs max et 1 autre')
     await banner.get('.btn-primary').trigger('click')
     await flushPromises()
     expect(calls.some((c) => c.method === 'POST' && c.path === '/api/servers/survie/restart')).toBe(true)

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -148,6 +149,10 @@ func TestWriteAtomicWithBak(t *testing.T) {
 	bak, _ := os.ReadFile(e.data("config/sodium.json.bak"))
 	if string(got) != `{"a": 2}` || string(bak) != `{"a": 1}` {
 		t.Fatalf("file %q bak %q", got, bak)
+	}
+	e.eng.SetHealth("warden-survie", "healthy")
+	if v := e.state(t, "survie"); !slices.Contains(v.PendingChanges, "file.config/sodium.json") {
+		t.Fatalf("pending = %v", v.PendingChanges)
 	}
 	b, err := e.svc.ReadFile(ctx(), "survie", "config/sodium.json")
 	if err != nil || string(b) != `{"a": 2}` {

@@ -239,7 +239,9 @@
     },
     "restart": {
       "text": "Les changements s’appliqueront au prochain démarrage.",
-      "button": "Redémarrer maintenant"
+      "button": "Redémarrer maintenant",
+      "pending": "En attente : {list}",
+      "more": "{list} et {n} autre | {list} et {n} autres"
     }
   },
   "players": {

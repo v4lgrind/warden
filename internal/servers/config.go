@@ -3,6 +3,7 @@ package servers
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -114,8 +115,7 @@ func (s *Service) UpdateConfig(ctx context.Context, id string, changes map[strin
 	if err := mcconfig.WriteFileAtomic(path, p.Bytes()); err != nil {
 		return ServerConfig{}, err
 	}
-	if _, err := s.DB.ExecContext(ctx, `UPDATE servers SET config_changed_at = ? WHERE id = ?`,
-		s.now().UTC().Format(time.RFC3339Nano), id); err != nil {
+	if err := s.markConfigChanged(ctx, id, prefixed("props.", keys)); err != nil {
 		return ServerConfig{}, err
 	}
 	s.record(ctx, "server.config", id, map[string]any{"keys": keys})
@@ -124,6 +124,63 @@ func (s *Service) UpdateConfig(ctx context.Context, id string, changes map[strin
 
 func isSchemaKey(k string) bool {
 	return slices.ContainsFunc(mcconfig.Schema("9999.0"), func(f mcconfig.Field) bool { return f.Key == k })
+}
+
+// maxPending bounds the stored list of changes; older ones are long applied.
+const maxPending = 100
+
+// pendingChange is one entry of servers.config_pending. Ref names what
+// changed the way field errors do: "props.<key>", "paper.<key>", "file.<path>".
+type pendingChange struct {
+	Ref string    `json:"ref"`
+	At  time.Time `json:"at"`
+}
+
+func prefixed(prefix string, keys []string) []string {
+	out := make([]string, len(keys))
+	for i, k := range keys {
+		out[i] = prefix + k
+	}
+	return out
+}
+
+func (s *Service) pendingList(ctx context.Context, id string) []pendingChange {
+	var raw sql.NullString
+	_ = s.DB.QueryRowContext(ctx, `SELECT config_pending FROM servers WHERE id = ?`, id).Scan(&raw)
+	var list []pendingChange
+	_ = json.Unmarshal([]byte(raw.String), &list)
+	return list
+}
+
+// markConfigChanged records that refs changed now: config_changed_at drives
+// NeedsRestart, config_pending lets the restart banner name the changes.
+func (s *Service) markConfigChanged(ctx context.Context, id string, refs []string) error {
+	now := s.now().UTC()
+	list := slices.DeleteFunc(s.pendingList(ctx, id), func(p pendingChange) bool { return slices.Contains(refs, p.Ref) })
+	for _, r := range refs {
+		list = append(list, pendingChange{Ref: r, At: now})
+	}
+	if len(list) > maxPending {
+		list = list[len(list)-maxPending:]
+	}
+	b, err := json.Marshal(list)
+	if err != nil {
+		return err
+	}
+	_, err = s.DB.ExecContext(ctx, `UPDATE servers SET config_changed_at = ?, config_pending = ? WHERE id = ?`,
+		now.Format(time.RFC3339Nano), string(b), id)
+	return err
+}
+
+// pendingSince returns what changed after t, oldest first.
+func (s *Service) pendingSince(ctx context.Context, id string, t time.Time) []string {
+	var out []string
+	for _, p := range s.pendingList(ctx, id) {
+		if p.At.After(t) {
+			out = append(out, p.Ref)
+		}
+	}
+	return out
 }
 
 // configChangedAt returns when the configuration last changed (zero if never).
