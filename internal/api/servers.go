@@ -93,6 +93,12 @@ func writeServiceError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusConflict, "server_not_running")
 	case errors.Is(err, servers.ErrBusy):
 		writeError(w, http.StatusConflict, "server_busy")
+	case errors.Is(err, servers.ErrLogNotFound):
+		writeError(w, http.StatusNotFound, "log_not_found")
+	case errors.Is(err, servers.ErrLogTooLarge):
+		writeError(w, http.StatusRequestEntityTooLarge, "log_too_large")
+	case errors.Is(err, servers.ErrLogUnreadable):
+		writeError(w, http.StatusUnprocessableEntity, "log_unreadable")
 	case errors.Is(err, mcconfig.ErrNotRegular):
 		writeError(w, http.StatusConflict, "file_not_regular")
 	case isCatalogError(err):

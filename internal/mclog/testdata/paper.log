@@ -1,0 +1,12 @@
+[14:00:01] [ServerMain/INFO]: Environment: Environment[sessionHost=https://sessionserver.mojang.com]
+[14:00:02] [Server thread/INFO]: Starting minecraft server version 26.3
+[14:00:03] [Server thread/WARN]: Ambiguity between arguments [teleport, location] and [teleport, destination]
+[14:00:10] [Server thread/INFO]: Done (8.123s)! For help, type "help"
+[14:02:01] [Server thread/ERROR]: Encountered an unexpected exception
+java.lang.IllegalStateException: Ticking entity 4512 at 120, 64, -33
+	at net.minecraft.world.level.Level.guardEntityTick(Level.java:812)
+	at net.minecraft.server.level.ServerLevel.tick(ServerLevel.java:455)
+Caused by: java.lang.NullPointerException: Cannot invoke "Object.hashCode()"
+	at com.example.mod.Thing.tick(Thing.java:42)
+[14:02:05] [Server thread/WARN]: Can't keep up! Is the server overloaded? Running 2504ms or 50 ticks behind
+[14:02:06] [Server thread/INFO]: Alex joined the game
