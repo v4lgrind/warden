@@ -8,6 +8,8 @@ import ComingSoonView from '@/views/ComingSoonView.vue'
 import NotFoundView from '@/views/NotFoundView.vue'
 import ServerView from '@/views/ServerView.vue'
 import CreateServerView from '@/views/CreateServerView.vue'
+import BackupsView from '@/views/BackupsView.vue'
+import JournalView from '@/views/JournalView.vue'
 
 export const routes: RouteRecordRaw[] = [
   { path: '/setup', name: 'setup', component: SetupView, meta: { bare: true, public: true } },
@@ -16,8 +18,8 @@ export const routes: RouteRecordRaw[] = [
   { path: '/servers/new', name: 'server-new', component: CreateServerView },
   { path: '/servers/:id', name: 'server', component: ServerView, props: true },
   { path: '/servers/:id/:section', name: 'server-section', component: ServerView, props: true },
-  { path: '/backups', name: 'backups', component: ComingSoonView, props: { titleKey: 'nav.backups', milestone: 'J3' } },
-  { path: '/journal', name: 'journal', component: ComingSoonView, props: { titleKey: 'nav.journal', milestone: 'J3' } },
+  { path: '/backups', name: 'backups', component: BackupsView },
+  { path: '/journal', name: 'journal', component: JournalView },
   { path: '/settings', name: 'settings', component: ComingSoonView, props: { titleKey: 'nav.settings', milestone: 'J5' } },
   { path: '/:pathMatch(.*)*', name: 'not-found', component: NotFoundView },
 ]

@@ -17,7 +17,10 @@ const versions = {
     200,
     { latest: '26.3', versions: [{ id: '26.4-pre-3', type: 'snapshot' }, { id: '26.3', type: 'release' }] },
   ],
-  'GET /api/servers/defaults': (): [number, unknown] => [200, { memoryMb: { vanilla: 2048, paper: 2048, fabric: 3072, neoforge: 4096 }, port: 25567 }],
+  'GET /api/servers/defaults': (): [number, unknown] => [
+    200,
+    { memoryMb: { vanilla: 2048, paper: 2048, fabric: 3072, neoforge: 4096 }, port: 25567, backupSchedule: '0 4 * * *', backupKeep: 7 },
+  ],
   'GET /api/versions?type=paper': (): [number, unknown] => [200, { latest: '26.3', versions: [{ id: '26.3', type: 'release' }] }],
   'GET /api/versions?type=neoforge': (): [number, unknown] => [200, { latest: '26.1.2', versions: [{ id: '26.1.2', type: 'release' }, { id: '1.21.1', type: 'release' }] }],
   'GET /api/servers': (): [number, unknown] => [200, []],
@@ -87,6 +90,7 @@ describe('CreateServerView', () => {
     await flushPromises()
     expect(calls.find((c) => c.method === 'POST')!.body).toEqual({
       name: 'Survie', type: 'vanilla', version: '26.3', memoryMb: 3072, port: 25567, eula: true,
+      backupSchedule: '0 4 * * *', backupKeep: 7,
     })
     expect(w.vm.$router.currentRoute.value.path).toBe('/servers/survie')
   })
@@ -110,5 +114,25 @@ describe('CreateServerView', () => {
     await flushPromises()
     expect(w.findAll('select[name="version"] option').map((o) => o.text())).toEqual(['26.3'])
     expect((w.get('input[name="memory"]').element as HTMLInputElement).value).toBe('2')
+  })
+
+  it('envoie le planning de sauvegarde par défaut, résumé en une ligne', async () => {
+    const w = await mountCreate({ 'POST /api/servers': () => [202, fixtureServers[0]!] })
+    expect(w.get('[data-test="backup-summary"]').text()).toBe('Sauvegardes : chaque nuit à 4 h, 7 gardées')
+    await fill(w)
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    expect(calls.find((c) => c.method === 'POST')!.body).toMatchObject({ backupSchedule: '0 4 * * *', backupKeep: 7 })
+  })
+
+  it('le planning se modifie à la création', async () => {
+    const w = await mountCreate({ 'POST /api/servers': () => [202, fixtureServers[0]!] })
+    await w.get('[data-test="backup-edit"]').trigger('click')
+    await w.get('[data-value="off"]').trigger('click')
+    expect(w.get('[data-test="backup-summary"]').text()).toBe('Sauvegardes : désactivées')
+    await fill(w)
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    expect(calls.find((c) => c.method === 'POST')!.body).toMatchObject({ backupSchedule: '' })
   })
 })

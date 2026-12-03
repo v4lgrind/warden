@@ -167,6 +167,9 @@ func TestDefaultsEndpoint(t *testing.T) {
 	if code != 200 || obj["port"] != 25565.0 || mem["neoforge"] != 4096.0 {
 		t.Fatalf("%d %v", code, obj)
 	}
+	if obj["backupSchedule"] != "0 4 * * *" || obj["backupKeep"] != 7.0 {
+		t.Fatalf("backup defaults: %v", obj)
+	}
 }
 
 func TestVersionsEndpoint(t *testing.T) {

@@ -170,3 +170,28 @@ func TestBackupRoutesRequireAuthAndCSRF(t *testing.T) {
 		}
 	}
 }
+
+func TestCreateWithBackupSchedule(t *testing.T) {
+	e := newServersEnv(t, true)
+	code, obj, _ := e.do(t, "POST", "/api/servers", `{"name":"Survie","version":"26.3","memoryMb":2048,"port":25565,"eula":true,"backupSchedule":"0 */6 * * *","backupKeep":3}`)
+	if code != 202 {
+		t.Fatalf("create %d %v", code, obj)
+	}
+	e.svc.Wait()
+	_, obj, _ = e.do(t, "GET", "/api/servers/survie/backups", "")
+	if s := obj["schedule"].(map[string]any); s["spec"] != "0 */6 * * *" || s["keep"].(float64) != 3 {
+		t.Fatalf("schedule = %v", s)
+	}
+	code, _, _ = e.do(t, "POST", "/api/servers", `{"name":"Créatif","version":"26.3","memoryMb":2048,"port":25566,"eula":true,"backupSchedule":""}`)
+	if code != 202 {
+		t.Fatalf("disabled %d", code)
+	}
+	e.svc.Wait()
+	if _, obj, _ = e.do(t, "GET", "/api/servers/creatif/backups", ""); obj["schedule"].(map[string]any)["spec"] != "" {
+		t.Fatalf("disabled schedule = %v", obj["schedule"])
+	}
+	rec := send(t, e.h, req{method: "POST", path: "/api/servers", cookie: e.cookie, body: `{"name":"Autre","version":"26.3","memoryMb":2048,"port":25567,"eula":true,"backupSchedule":"nope"}`})
+	if rec.Code != 422 || body(rec) != `{"error":{"code":"schedule_invalid","field":"backupSchedule"}}` {
+		t.Fatalf("%d %s", rec.Code, body(rec))
+	}
+}

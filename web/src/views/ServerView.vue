@@ -15,6 +15,7 @@ import StatePill from '@/components/StatePill.vue'
 import ComingSoonView from './ComingSoonView.vue'
 import ConfigSection from './ConfigSection.vue'
 import LogsSection from './LogsSection.vue'
+import BackupsSection from './BackupsSection.vue'
 import PlayersSection from './PlayersSection.vue'
 import NotFoundView from './NotFoundView.vue'
 
@@ -30,7 +31,7 @@ const SECTIONS = [
   { id: 'overview', milestone: '' },
   { id: 'config', milestone: '' },
   { id: 'mods', milestone: 'J4' },
-  { id: 'backups', milestone: 'J3' },
+  { id: 'backups', milestone: '' },
   { id: 'logs', milestone: '' },
   { id: 'tasks', milestone: 'J5' },
   { id: 'players', milestone: '' },
@@ -104,6 +105,7 @@ const cause = computed(() => (server.value ? phrase(describeCrash(server.value))
     <ConfigSection v-if="current.id === 'config'" :key="server.id" :server="server" @dirty="configDirty = $event" />
     <PlayersSection v-else-if="current.id === 'players'" :key="`p-${server.id}`" :server="server" />
     <LogsSection v-else-if="current.id === 'logs'" :key="`l-${server.id}`" :server="server" />
+    <BackupsSection v-else-if="current.id === 'backups'" :key="`b-${server.id}`" :server="server" />
     <ComingSoonView v-else-if="current.id !== 'overview'" embedded class="embedded" :title-key="`section.${current.id}`" :milestone="current.milestone" />
 
     <template v-else>

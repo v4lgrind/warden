@@ -8,6 +8,9 @@ import { useServersStore } from '@/stores/servers'
 import { useErrorText } from '@/composables/errors'
 import BaseButton from '@/components/BaseButton.vue'
 import TextField from '@/components/TextField.vue'
+import ScheduleEditor from '@/components/ScheduleEditor.vue'
+import { describeSchedule, weekday } from '@/domain/schedule'
+import { usePhrase } from '@/composables/phrase'
 
 interface VersionList {
   latest: string
@@ -16,9 +19,12 @@ interface VersionList {
 interface Defaults {
   memoryMb: Record<string, number>
   port: number
+  backupSchedule: string
+  backupKeep: number
 }
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const phrase = usePhrase()
 const router = useRouter()
 const store = useServersStore()
 const errorText = useErrorText()
@@ -38,6 +44,18 @@ const errors = ref<Record<string, string>>({})
 const formError = ref('')
 const busy = ref(false)
 const loading = ref(true)
+// Automatic backups: on by default (every night at 4:00), changed here if wanted.
+const backupSpec = ref('0 4 * * *')
+const backupKeep = ref(7)
+const editBackups = ref(false)
+const backupSummary = computed(() =>
+  backupSpec.value === ''
+    ? t('create.backups_off')
+    : t('create.backups_summary', {
+        when: phrase(describeSchedule(backupSpec.value, (d) => weekday(locale.value, d))),
+        keep: backupKeep.value,
+      }, backupKeep.value),
+)
 
 const canSubmit = computed(() => eula.value && name.value.trim() !== '' && version.value !== '' && !busy.value)
 // API field → form field
@@ -61,6 +79,8 @@ onMounted(async () => {
     defaults.value = d
     memoryGb.value = String((d.memoryMb.vanilla ?? 2048) / 1024)
     port.value = String(d.port)
+    backupSpec.value = d.backupSchedule ?? backupSpec.value
+    backupKeep.value = d.backupKeep ?? backupKeep.value
   } catch (e) {
     formError.value = errorText(e)
   } finally {
@@ -88,6 +108,8 @@ async function submit() {
       memoryMb: Math.round(Number(String(memoryGb.value).replace(',', '.')) * 1024),
       port: Number(port.value),
       eula: eula.value,
+      backupSchedule: backupSpec.value,
+      backupKeep: backupKeep.value,
     })
     await router.push(`/servers/${created.id}`)
   } catch (e) {
@@ -157,6 +179,20 @@ async function submit() {
       </label>
       <p v-if="errors.eula" class="error" data-test="error-eula">{{ errors.eula }}</p>
 
+      <div class="backups">
+        <p class="summary" data-test="backup-summary">{{ backupSummary }}</p>
+        <button
+          type="button"
+          class="edit"
+          data-test="backup-edit"
+          :aria-expanded="editBackups"
+          @click="editBackups = !editBackups"
+        >
+          {{ editBackups ? $t('create.backups_done') : $t('create.backups_edit') }}
+        </button>
+        <ScheduleEditor v-if="editBackups" v-model:spec="backupSpec" v-model:keep="backupKeep" class="editor" />
+      </div>
+
       <p v-if="formError" class="error" role="alert" data-test="form-error">{{ formError }}</p>
       <BaseButton type="submit" variant="primary" data-test="create-submit" :disabled="!canSubmit" :loading="busy">
         {{ $t('create.submit') }}
@@ -167,6 +203,34 @@ async function submit() {
 </template>
 
 <style scoped>
+.backups {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-4) var(--s-5);
+  border-radius: var(--r-control);
+  background: var(--surface-sunk);
+}
+.backups .summary {
+  font-weight: 700;
+}
+.backups .edit {
+  min-height: 40px;
+  padding: 0 var(--s-3);
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.backups .editor {
+  flex-basis: 100%;
+}
 .page {
   display: flex;
   flex-direction: column;

@@ -163,7 +163,8 @@ func (d Deps) handleDefaults(w http.ResponseWriter, r *http.Request) {
 		writeServiceError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"memoryMb": mem, "port": port})
+	writeJSON(w, http.StatusOK, map[string]any{"memoryMb": mem, "port": port,
+		"backupSchedule": servers.DefaultBackupSchedule, "backupKeep": d.Servers.Config.Defaults.BackupRetention})
 }
 
 func (d Deps) handleCreateServer(w http.ResponseWriter, r *http.Request) {
@@ -177,12 +178,16 @@ func (d Deps) handleCreateServer(w http.ResponseWriter, r *http.Request) {
 		MemoryMB int    `json:"memoryMb"`
 		Port     int    `json:"port"`
 		EULA     bool   `json:"eula"`
+		// BackupSchedule: absent keeps the default (every night at 4:00), "" disables.
+		BackupSchedule *string `json:"backupSchedule"`
+		BackupKeep     int     `json:"backupKeep"`
 	}
 	if !decodeJSON(w, r, &in) {
 		return
 	}
 	v, err := d.Servers.Create(r.Context(), servers.CreateInput{
 		Name: in.Name, Type: in.Type, Version: in.Version, MemoryMB: in.MemoryMB, Port: in.Port, EULA: in.EULA,
+		BackupSchedule: in.BackupSchedule, BackupKeep: in.BackupKeep,
 	})
 	if err != nil {
 		writeServiceError(w, err)

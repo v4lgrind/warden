@@ -11,11 +11,13 @@ import (
 	"github.com/robfig/cron/v3"
 )
 
+// DefaultBackupSchedule: every night at 4:00.
+const DefaultBackupSchedule = "0 4 * * *"
+
 const (
-	defaultBackupSchedule = "0 4 * * *" // every night at 4:00
-	defaultBackupKeep     = 7
-	maxBackupKeep         = 100
-	schedulerEvery        = time.Minute
+	defaultBackupKeep = 7
+	maxBackupKeep     = 100
+	schedulerEvery    = time.Minute
 )
 
 // ValidateSchedule checks a backup schedule: spec is "" (disabled) or a

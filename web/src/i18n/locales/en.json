@@ -241,7 +241,11 @@
       "paper": "2 GB is enough for a few players, plugins included.",
       "fabric": "3 GB recommended: every mod uses memory.",
       "neoforge": "4 GB recommended, more for a big modpack."
-    }
+    },
+    "backups_summary": "Backups: {when}, {keep} kept | Backups: {when}, {keep} kept | Backups: {when}, {keep} kept",
+    "backups_off": "Backups: off",
+    "backups_edit": "Change",
+    "backups_done": "Close"
   },
   "config": {
     "tabs": {
@@ -344,5 +348,123 @@
     "older": "Older lines",
     "empty": "No line matches.",
     "no_files": "No logs yet: the server has never started."
+  },
+  "confirm": {
+    "cancel": "Cancel"
+  },
+  "schedule": {
+    "label": "How often automatic backups run",
+    "presets": {
+      "off": "Off",
+      "every6h": "Every 6 h",
+      "nightly": "Every night",
+      "weekly": "Every week",
+      "advanced": "Advanced"
+    },
+    "day": "Day",
+    "at": "At",
+    "hour": "{h}:00",
+    "cron": "Cron expression",
+    "cron_hint": "5 fields: minute, hour, day of month, month, day of week.",
+    "keep": "Kept",
+    "next": "Next: {list}",
+    "summary": {
+      "off": "off",
+      "every6h": "every 6 h",
+      "nightly": "every night at {h}:00",
+      "weekly": "every {day} at {h}:00",
+      "advanced": "custom schedule ({spec})"
+    }
+  },
+  "backups": {
+    "now_title": "Back up now",
+    "note": "Note",
+    "note_placeholder": "Note (optional): before installing Create…",
+    "now": "Back up",
+    "running": "Backup in progress…",
+    "schedule_title": "Automatic backups",
+    "schedule_save": "Save the schedule",
+    "list_title": "Backups",
+    "disk": "{free} free of {total}",
+    "disk_low": "Disk nearly full: only {free} free.",
+    "empty": "No backups yet.",
+    "kind": {
+      "auto": "Auto",
+      "manual": "Manual",
+      "safety": "Safety",
+      "deleted": "Archive"
+    },
+    "download": "Download",
+    "restore": "Restore",
+    "delete": "Delete",
+    "restore_question": "The current state will be backed up first. Restore?",
+    "delete_question": "Delete this backup?",
+    "overview_empty": "No servers yet.",
+    "count": "No backups | 1 backup · {size} | {n} backups · {size}",
+    "last_ok": "Last: {when}",
+    "never": "Never backed up",
+    "next_run": "Next: {when}",
+    "schedule_off": "Automatic backups off",
+    "deleted_title": "Deleted servers",
+    "deleted_lead": "Archives kept when a server was deleted. They are never erased on their own.",
+    "erase": "Erase",
+    "erase_question": "Erase the archive of {name}? This cannot be undone."
+  },
+  "journal": {
+    "source_label": "What to show",
+    "source": {
+      "events": "Server events",
+      "actions": "Your actions"
+    },
+    "server_label": "Server",
+    "all_servers": "All servers",
+    "empty": "Nothing yet.",
+    "more": "Show more",
+    "event_unknown": "{name} ({server})",
+    "action_unknown": "{name} ({target})",
+    "event": {
+      "crash": "{server} crashed ({cause}).",
+      "gave_up": "{server} crashed too many times: Warden stopped bringing it back.",
+      "slow_start": "{server} has been starting for over 20 minutes.",
+      "stopped_ingame": "{server} was stopped from the game.",
+      "autostart": "{server} was started with Warden.",
+      "log_error": "Error in {server}'s logs.",
+      "log_startup_error": "Error while {server} was starting.",
+      "lag": "{server} is lagging: it can't keep up.",
+      "crash_report": "{server} wrote a crash report.",
+      "backup_done": "Backup of {server} done.",
+      "backup_failed": "The backup of {server} failed. {reason}",
+      "restore_done": "{server} was restored.",
+      "restore_failed": "Restoring {server} failed. {reason}"
+    },
+    "action": {
+      "auth": {
+        "setup": "Admin account created.",
+        "login": "Signed in.",
+        "login_failed": "Sign-in attempt refused.",
+        "logout": "Signed out."
+      },
+      "server": {
+        "create": "You created {target}.",
+        "delete": "You deleted {target}.",
+        "start": "You started {target}.",
+        "stop": "You stopped {target}.",
+        "restart": "You restarted {target}.",
+        "command": "You sent a command to {target}.",
+        "config": "You changed {target}'s settings.",
+        "paper_config": "You changed {target}'s Paper settings.",
+        "file_write": "You edited a file of {target}.",
+        "list_add": "You added a player to a list of {target}.",
+        "list_remove": "You removed a player from a list of {target}.",
+        "settings": "You changed {target}'s Warden settings.",
+        "backup": "You started a backup of {target}.",
+        "backup_delete": "You deleted a backup of {target}.",
+        "backup_schedule": "You changed {target}'s backup schedule.",
+        "restore": "You restored {target}."
+      },
+      "backup": {
+        "delete_archive": "You erased the archive of {target}."
+      }
+    }
   }
 }

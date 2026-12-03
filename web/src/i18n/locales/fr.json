@@ -241,7 +241,11 @@
       "paper": "2 Go suffisent pour quelques joueurs, plugins compris.",
       "fabric": "3 Go conseillés : chaque mod consomme de la mémoire.",
       "neoforge": "4 Go conseillés, davantage pour un gros modpack."
-    }
+    },
+    "backups_summary": "Sauvegardes : {when}, {keep} gardée | Sauvegardes : {when}, {keep} gardée | Sauvegardes : {when}, {keep} gardées",
+    "backups_off": "Sauvegardes : désactivées",
+    "backups_edit": "Modifier",
+    "backups_done": "Fermer"
   },
   "config": {
     "tabs": {
@@ -344,5 +348,123 @@
     "older": "Lignes plus anciennes",
     "empty": "Aucune ligne ne correspond.",
     "no_files": "Pas encore de logs : le serveur n’a jamais démarré."
+  },
+  "confirm": {
+    "cancel": "Annuler"
+  },
+  "schedule": {
+    "label": "Fréquence des sauvegardes automatiques",
+    "presets": {
+      "off": "Désactivé",
+      "every6h": "Toutes les 6 h",
+      "nightly": "Chaque nuit",
+      "weekly": "Chaque semaine",
+      "advanced": "Avancé"
+    },
+    "day": "Jour",
+    "at": "À",
+    "hour": "{h} h",
+    "cron": "Expression cron",
+    "cron_hint": "5 champs : minute, heure, jour du mois, mois, jour de la semaine.",
+    "keep": "Gardées",
+    "next": "Prochaines : {list}",
+    "summary": {
+      "off": "désactivées",
+      "every6h": "toutes les 6 h",
+      "nightly": "chaque nuit à {h} h",
+      "weekly": "chaque {day} à {h} h",
+      "advanced": "planning personnalisé ({spec})"
+    }
+  },
+  "backups": {
+    "now_title": "Sauvegarder maintenant",
+    "note": "Note",
+    "note_placeholder": "Note (facultative) : avant d’installer Create…",
+    "now": "Sauvegarder",
+    "running": "Sauvegarde en cours…",
+    "schedule_title": "Sauvegardes automatiques",
+    "schedule_save": "Enregistrer le planning",
+    "list_title": "Sauvegardes",
+    "disk": "{free} libres sur {total}",
+    "disk_low": "Disque presque plein : plus que {free} libres.",
+    "empty": "Aucune sauvegarde pour l’instant.",
+    "kind": {
+      "auto": "Auto",
+      "manual": "Manuelle",
+      "safety": "Sécurité",
+      "deleted": "Archive"
+    },
+    "download": "Télécharger",
+    "restore": "Restaurer",
+    "delete": "Supprimer",
+    "restore_question": "L'état actuel sera sauvegardé avant. Restaurer ?",
+    "delete_question": "Supprimer cette sauvegarde ?",
+    "overview_empty": "Aucun serveur pour l’instant.",
+    "count": "Aucune sauvegarde | 1 sauvegarde · {size} | {n} sauvegardes · {size}",
+    "last_ok": "Dernière : {when}",
+    "never": "Jamais sauvegardé",
+    "next_run": "Prochaine : {when}",
+    "schedule_off": "Sauvegardes automatiques désactivées",
+    "deleted_title": "Serveurs supprimés",
+    "deleted_lead": "Archives gardées à la suppression d’un serveur. Elles ne s’effacent jamais seules.",
+    "erase": "Effacer",
+    "erase_question": "Effacer l’archive de {name} ? C’est définitif."
+  },
+  "journal": {
+    "source_label": "Que montrer",
+    "source": {
+      "events": "Événements des serveurs",
+      "actions": "Tes actions"
+    },
+    "server_label": "Serveur",
+    "all_servers": "Tous les serveurs",
+    "empty": "Rien pour l’instant.",
+    "more": "Voir plus",
+    "event_unknown": "{name} ({server})",
+    "action_unknown": "{name} ({target})",
+    "event": {
+      "crash": "{server} a planté ({cause}).",
+      "gave_up": "{server} a planté trop de fois : Warden a arrêté de le relancer.",
+      "slow_start": "{server} met plus de 20 minutes à démarrer.",
+      "stopped_ingame": "{server} a été arrêté depuis le jeu.",
+      "autostart": "{server} a été démarré avec Warden.",
+      "log_error": "Erreur dans les logs de {server}.",
+      "log_startup_error": "Erreur au démarrage de {server}.",
+      "lag": "{server} rame : il ne suit plus le rythme.",
+      "crash_report": "{server} a écrit un rapport de crash.",
+      "backup_done": "Sauvegarde de {server} terminée.",
+      "backup_failed": "La sauvegarde de {server} a échoué. {reason}",
+      "restore_done": "{server} a été restauré.",
+      "restore_failed": "La restauration de {server} a échoué. {reason}"
+    },
+    "action": {
+      "auth": {
+        "setup": "Compte administrateur créé.",
+        "login": "Connexion.",
+        "login_failed": "Tentative de connexion refusée.",
+        "logout": "Déconnexion."
+      },
+      "server": {
+        "create": "Tu as créé {target}.",
+        "delete": "Tu as supprimé {target}.",
+        "start": "Tu as démarré {target}.",
+        "stop": "Tu as arrêté {target}.",
+        "restart": "Tu as redémarré {target}.",
+        "command": "Tu as envoyé une commande à {target}.",
+        "config": "Tu as modifié les réglages de {target}.",
+        "paper_config": "Tu as modifié les réglages Paper de {target}.",
+        "file_write": "Tu as modifié un fichier de {target}.",
+        "list_add": "Tu as ajouté un joueur à une liste de {target}.",
+        "list_remove": "Tu as retiré un joueur d’une liste de {target}.",
+        "settings": "Tu as modifié les réglages Warden de {target}.",
+        "backup": "Tu as lancé une sauvegarde de {target}.",
+        "backup_delete": "Tu as supprimé une sauvegarde de {target}.",
+        "backup_schedule": "Tu as changé le planning des sauvegardes de {target}.",
+        "restore": "Tu as restauré {target}."
+      },
+      "backup": {
+        "delete_archive": "Tu as effacé l’archive de {target}."
+      }
+    }
   }
 }

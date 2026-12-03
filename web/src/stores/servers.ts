@@ -10,6 +10,9 @@ export interface CreateServerInput {
   memoryMb: number
   port: number
   eula: boolean
+  /** "" disables automatic backups. */
+  backupSchedule?: string
+  backupKeep?: number
 }
 
 const POLL_MS = 5000

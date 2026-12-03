@@ -473,7 +473,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (View, error) {
 	if !in.EULA {
 		return View{}, FieldError{"eula", "eula_required"}
 	}
-	schedule, keep := defaultBackupSchedule, in.BackupKeep
+	schedule, keep := DefaultBackupSchedule, in.BackupKeep
 	if in.BackupSchedule != nil {
 		schedule = *in.BackupSchedule
 	}
