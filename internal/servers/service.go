@@ -50,6 +50,15 @@ type Server struct {
 	Port, MemoryMB            int
 	CreatedAt                 time.Time
 	LastError                 string
+	// DesiredState is what the admin asked for last: "running", "stopped" or
+	// "" (unknown, servers created before J3 until the first reconciliation).
+	DesiredState string
+	// Autostart: start the server when Warden (or the machine) starts.
+	Autostart bool
+	// CrashAttempts counts automatic restarts since the server was last stable.
+	CrashAttempts  int
+	BackupSchedule string // cron spec, "" = disabled
+	BackupKeep     int
 }
 
 // View is a server plus its live state.
@@ -193,12 +202,14 @@ func (s *Service) runJob(id, transition string, f func(ctx context.Context)) {
 
 // ---- reads ----
 
-const selectServer = `SELECT id, name, type, mc_version, port, memory_mb, created_at, COALESCE(last_error, '') FROM servers`
+const selectServer = `SELECT id, name, type, mc_version, port, memory_mb, created_at, COALESCE(last_error, ''),
+	COALESCE(desired_state, ''), autostart, crash_attempts, backup_schedule, backup_keep FROM servers`
 
 func scanServer(row interface{ Scan(...any) error }) (Server, error) {
 	var sv Server
 	var created string
-	if err := row.Scan(&sv.ID, &sv.Name, &sv.Type, &sv.MCVersion, &sv.Port, &sv.MemoryMB, &created, &sv.LastError); err != nil {
+	if err := row.Scan(&sv.ID, &sv.Name, &sv.Type, &sv.MCVersion, &sv.Port, &sv.MemoryMB, &created, &sv.LastError,
+		&sv.DesiredState, &sv.Autostart, &sv.CrashAttempts, &sv.BackupSchedule, &sv.BackupKeep); err != nil {
 		return Server{}, err
 	}
 	sv.CreatedAt, _ = time.Parse(time.RFC3339Nano, created)
@@ -324,6 +335,13 @@ func (s *Service) freePort(ctx context.Context) (int, error) {
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 		return 0, err
 	}
+	foreign, err := s.Engine.ForeignPorts(ctx)
+	if err != nil {
+		return 0, err
+	}
+	for p := range foreign {
+		used[p] = true
+	}
 	for p := s.Config.Ports.Min; p <= s.Config.Ports.Max; p++ {
 		if !used[p] {
 			return p, nil
@@ -379,6 +397,14 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (View, error) {
 	if in.Port < s.Config.Ports.Min || in.Port > s.Config.Ports.Max {
 		return View{}, FieldError{"port", "port_out_of_range"}
 	}
+	// A container Warden does not manage already publishes this port.
+	foreign, err := s.Engine.ForeignPorts(ctx)
+	if err != nil {
+		return View{}, err
+	}
+	if foreign[in.Port] {
+		return View{}, FieldError{"port", "port_taken"}
+	}
 	if !in.EULA {
 		return View{}, FieldError{"eula", "eula_required"}
 	}
@@ -418,7 +444,7 @@ func (s *Service) insert(ctx context.Context, sv Server, rcon string) (string, e
 			id = fmt.Sprintf("%s-%d", base, n)
 		}
 		_, err := s.DB.ExecContext(ctx,
-			`INSERT INTO servers(id, name, type, mc_version, port, memory_mb, rcon_password, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+			`INSERT INTO servers(id, name, type, mc_version, port, memory_mb, rcon_password, created_at, desired_state) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'running')`,
 			id, sv.Name, sv.Type, sv.MCVersion, sv.Port, sv.MemoryMB, rcon, sv.CreatedAt.Format(time.RFC3339Nano))
 		if err == nil {
 			return id, nil
@@ -470,6 +496,16 @@ func (s *Service) setLastError(ctx context.Context, id, code string) {
 	_, _ = s.DB.ExecContext(ctx, `UPDATE servers SET last_error = ? WHERE id = ?`, v, id)
 }
 
+// setDesired records what the admin asked for. Asking to run also gives the
+// automatic restarts a fresh count.
+func (s *Service) setDesired(ctx context.Context, id, state string) {
+	q := `UPDATE servers SET desired_state = ? WHERE id = ?`
+	if state == "running" {
+		q = `UPDATE servers SET desired_state = ?, crash_attempts = 0 WHERE id = ?`
+	}
+	_, _ = s.DB.ExecContext(ctx, q, state, id)
+}
+
 // stillWanted reports whether the operation should go on: not cancelled by a
 // newer operation and the server not deleted meanwhile.
 func (s *Service) stillWanted(ctx context.Context, id string) bool {
@@ -489,6 +525,14 @@ func (s *Service) provisionAndStart(ctx context.Context, sv Server, image, rcon 
 			s.setLastError(ctx, sv.ID, "docker_error")
 		}
 		return
+	}
+	if st.Exists && !st.Running && s.recreatePending(ctx, sv.ID) {
+		// The memory changed: the container is rebuilt, the data folder stays.
+		if err := s.Engine.Remove(ctx, containerName(sv.ID)); err != nil {
+			s.setLastError(ctx, sv.ID, "docker_error")
+			return
+		}
+		st.Exists = false
 	}
 	if !st.Exists {
 		timeout := s.PullTimeout
@@ -512,6 +556,7 @@ func (s *Service) provisionAndStart(ctx context.Context, sv Server, image, rcon 
 			s.setLastError(ctx, sv.ID, "create_failed")
 			return
 		}
+		_, _ = s.DB.ExecContext(ctx, `UPDATE servers SET recreate_pending = 0 WHERE id = ?`, sv.ID)
 	}
 	if !s.stillWanted(ctx, sv.ID) {
 		return
@@ -555,6 +600,7 @@ func (s *Service) Start(ctx context.Context, id string) error {
 		return err
 	}
 	s.setLastError(ctx, id, "")
+	s.setDesired(ctx, id, "running")
 	s.record(ctx, "server.start", id, nil)
 	s.runJob(id, StateStarting, func(bg context.Context) { s.provisionAndStart(bg, sv, image, rcon) })
 	return nil
@@ -565,6 +611,7 @@ func (s *Service) Stop(ctx context.Context, id string) error {
 	if _, err := s.load(ctx, id); err != nil {
 		return err
 	}
+	s.setDesired(ctx, id, "stopped")
 	s.record(ctx, "server.stop", id, nil)
 	s.runJob(id, StateStopping, func(bg context.Context) {
 		// Stopping must complete even if another operation is queued behind it.
@@ -583,6 +630,7 @@ func (s *Service) Restart(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
+	s.setDesired(ctx, id, "running")
 	s.record(ctx, "server.restart", id, nil)
 	s.runJob(id, StateStopping, func(bg context.Context) {
 		_ = s.Engine.Stop(context.WithoutCancel(bg), containerName(id), stopTimeout)

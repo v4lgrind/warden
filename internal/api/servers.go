@@ -30,6 +30,8 @@ type serverJSON struct {
 	NeedsRestart bool `json:"needsRestart"`
 	// PendingChanges: what will change at the next start ("props.difficulty", "file.config/x.json").
 	PendingChanges []string `json:"pendingChanges,omitempty"`
+	// Autostart: started with Warden (and the machine).
+	Autostart bool `json:"autostart"`
 }
 
 type crashJSON struct {
@@ -44,6 +46,7 @@ func toJSON(v servers.View) serverJSON {
 		State: v.State, StateSince: v.Since.UTC().Format(time.RFC3339), Players: v.Players,
 		NeedsRestart:   v.NeedsRestart,
 		PendingChanges: v.PendingChanges,
+		Autostart:      v.Autostart,
 	}
 	if v.Crash != "" {
 		j.Crash = &crashJSON{Reason: v.Crash}
