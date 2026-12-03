@@ -1,12 +1,16 @@
 package servers_test
 
 import (
+	"archive/tar"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/klauspost/compress/zstd"
 
 	"warden/internal/servers"
 )
@@ -257,5 +261,30 @@ func TestBackupBlocksLifecycle(t *testing.T) {
 	}
 	if err := e.svc.Stop(ctx(), "survie"); err != nil {
 		t.Fatalf("after backup: %v", err)
+	}
+}
+
+func archiveHasContent(t *testing.T, path, name, content string) bool {
+	t.Helper()
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
+	zr, err := zstd.NewReader(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer zr.Close()
+	tr := tar.NewReader(zr)
+	for {
+		h, err := tr.Next()
+		if err != nil {
+			return false
+		}
+		if h.Name == name {
+			b, _ := io.ReadAll(tr)
+			return string(b) == content
+		}
 	}
 }
