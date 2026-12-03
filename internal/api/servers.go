@@ -32,6 +32,8 @@ type serverJSON struct {
 	PendingChanges []string `json:"pendingChanges,omitempty"`
 	// Autostart: started with Warden (and the machine).
 	Autostart bool `json:"autostart"`
+	// LogAlert: errors flagged in the logs since the admin last opened them.
+	LogAlert bool `json:"logAlert"`
 	// LastCrash: a crash the admin has not marked seen (null: none).
 	LastCrash *lastCrashJSON `json:"lastCrash"`
 }
@@ -55,6 +57,7 @@ func toJSON(v servers.View) serverJSON {
 		NeedsRestart:   v.NeedsRestart,
 		PendingChanges: v.PendingChanges,
 		Autostart:      v.Autostart,
+		LogAlert:       v.LogAlert,
 	}
 	if v.Crash != "" {
 		j.Crash = &crashJSON{Reason: v.Crash, Attempt: v.CrashAttempts, MaxAttempts: servers.MaxCrashAttempts}

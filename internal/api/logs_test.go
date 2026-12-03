@@ -53,3 +53,17 @@ func errCode(obj map[string]any) string {
 	s, _ := e["code"].(string)
 	return s
 }
+
+func TestLogsSeenEndpoint(t *testing.T) {
+	e := onlineServer(t)
+	_, _ = e.svc.DB.Exec(`UPDATE servers SET logs_alert_at = '2026-12-03T14:00:00Z' WHERE id = 'survie'`)
+	if _, obj, _ := e.do(t, "GET", "/api/servers/survie", ""); obj["logAlert"] != true {
+		t.Fatalf("logAlert = %v", obj["logAlert"])
+	}
+	if code, _, _ := e.do(t, "POST", "/api/servers/survie/logs/seen", ""); code != 204 {
+		t.Fatalf("code = %d", code)
+	}
+	if _, obj, _ := e.do(t, "GET", "/api/servers/survie", ""); obj["logAlert"] != false {
+		t.Fatalf("logAlert = %v", obj["logAlert"])
+	}
+}

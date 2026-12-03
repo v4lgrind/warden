@@ -59,6 +59,8 @@ type Server struct {
 	CrashAttempts  int
 	BackupSchedule string // cron spec, "" = disabled
 	BackupKeep     int
+	// LogAlert: errors were flagged in the logs since the admin last opened them.
+	LogAlert bool
 }
 
 // View is a server plus its live state.
@@ -117,6 +119,8 @@ type Service struct {
 	SweepEvery time.Duration
 	// VitalsEvery is how often a watched server is measured (default 2 s).
 	VitalsEvery time.Duration
+	// LogFlushAfter: a log quiet this long ends the entry in progress (default 2 s).
+	LogFlushAfter time.Duration
 
 	mu          sync.Mutex
 	transitions map[string]string
@@ -126,6 +130,7 @@ type Service struct {
 	watches     map[string]*watch    // crash policy memory, per server
 	expected    map[string]time.Time // stop asked for, until this time
 	vitals      map[string]*vitalsHub
+	logWatchers map[string]*logWatcher
 }
 
 // job is the one background operation (provision, start, stop, restart) a
@@ -226,13 +231,14 @@ func (s *Service) runJob(id, transition string, f func(ctx context.Context)) {
 // ---- reads ----
 
 const selectServer = `SELECT id, name, type, mc_version, port, memory_mb, created_at, COALESCE(last_error, ''),
-	COALESCE(desired_state, ''), autostart, crash_attempts, backup_schedule, backup_keep FROM servers`
+	COALESCE(desired_state, ''), autostart, crash_attempts, backup_schedule, backup_keep,
+	logs_alert_at IS NOT NULL FROM servers`
 
 func scanServer(row interface{ Scan(...any) error }) (Server, error) {
 	var sv Server
 	var created string
 	if err := row.Scan(&sv.ID, &sv.Name, &sv.Type, &sv.MCVersion, &sv.Port, &sv.MemoryMB, &created, &sv.LastError,
-		&sv.DesiredState, &sv.Autostart, &sv.CrashAttempts, &sv.BackupSchedule, &sv.BackupKeep); err != nil {
+		&sv.DesiredState, &sv.Autostart, &sv.CrashAttempts, &sv.BackupSchedule, &sv.BackupKeep, &sv.LogAlert); err != nil {
 		return Server{}, err
 	}
 	sv.CreatedAt, _ = time.Parse(time.RFC3339Nano, created)

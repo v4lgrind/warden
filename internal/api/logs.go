@@ -73,3 +73,14 @@ func (d Deps) handleReadLog(w http.ResponseWriter, r *http.Request) {
 func toLogEntry(e mclog.Entry) logEntryJSON {
 	return logEntryJSON{N: e.N, Time: e.Time, Thread: e.Thread, Level: e.Level, Text: e.Text}
 }
+
+func (d Deps) handleLogsSeen(w http.ResponseWriter, r *http.Request) {
+	if !d.serversAvailable(w) {
+		return
+	}
+	if err := d.Servers.LogsSeen(r.Context(), r.PathValue("id")); err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

@@ -101,6 +101,12 @@ func (s *Service) observe(ctx context.Context, id string) {
 		}
 		_, _ = s.DB.ExecContext(ctx, q, stamp, id)
 	}
+	if st.Running {
+		s.ensureLogWatch(ctx, id, st.StartedAt)
+	} else {
+		s.stopLogWatch(id)
+	}
+	s.checkCrashReports(ctx, id, st.StartedAt)
 	obs := observation{Now: now, St: st, Attempts: sv.CrashAttempts}
 	if !st.Running {
 		if st.FinishedAt.IsZero() || s.exitSeen(ctx, id, st.FinishedAt) {

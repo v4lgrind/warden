@@ -206,7 +206,10 @@ func (e *Engine) Emit(name, line string) {
 	fs := append([]chan string(nil), e.followers[name]...)
 	e.mu.Unlock()
 	for _, f := range fs {
-		f <- line
+		select {
+		case f <- line:
+		default: // follower gone or not reading: never block the test
+		}
 	}
 }
 
@@ -332,6 +335,15 @@ func (e *Engine) Logs(ctx context.Context, name string, tail int, follow bool) (
 		for {
 			select {
 			case <-ctx.Done():
+				e.mu.Lock()
+				fs := e.followers[name]
+				for i, f := range fs {
+					if f == ch {
+						e.followers[name] = append(fs[:i:i], fs[i+1:]...)
+						break
+					}
+				}
+				e.mu.Unlock()
 				_ = pw.CloseWithError(ctx.Err())
 				return
 			case l := <-ch:
