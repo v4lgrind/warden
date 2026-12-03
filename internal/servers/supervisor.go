@@ -306,6 +306,15 @@ func (s *Service) everHealthy(ctx context.Context, id string, started time.Time)
 	return err == nil && t.After(started)
 }
 
+// stateOf is the server's state without the extras of a view (no RCON call).
+func (s *Service) stateOf(ctx context.Context, sv Server) (string, error) {
+	st, err := s.Engine.Inspect(ctx, containerName(sv.ID))
+	if err != nil {
+		return "", err
+	}
+	return DeriveState(st, s.hints(ctx, sv, st)), nil
+}
+
 // hints gathers what DeriveState needs beyond the container state.
 func (s *Service) hints(ctx context.Context, sv Server, st docker.State) StateHints {
 	h := StateHints{LastError: sv.LastError, Transition: s.transition(sv.ID)}

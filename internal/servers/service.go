@@ -121,6 +121,8 @@ type Service struct {
 	VitalsEvery time.Duration
 	// LogFlushAfter: a log quiet this long ends the entry in progress (default 2 s).
 	LogFlushAfter time.Duration
+	// DiskUsage reports free and total bytes of a path (default: statfs).
+	DiskUsage func(path string) (free, total uint64, err error)
 
 	mu          sync.Mutex
 	transitions map[string]string
@@ -131,6 +133,7 @@ type Service struct {
 	expected    map[string]time.Time // stop asked for, until this time
 	vitals      map[string]*vitalsHub
 	logWatchers map[string]*logWatcher
+	backupBusy  map[string]bool
 }
 
 // job is the one background operation (provision, start, stop, restart) a
@@ -650,6 +653,9 @@ func (s *Service) Start(ctx context.Context, id string) error {
 	if _, err := s.load(ctx, id); err != nil {
 		return err
 	}
+	if err := s.checkNotBackingUp(id); err != nil {
+		return err
+	}
 	s.setDesired(ctx, id, "running")
 	s.record(ctx, "server.start", id, nil)
 	return s.launch(ctx, id)
@@ -658,6 +664,9 @@ func (s *Service) Start(ctx context.Context, id string) error {
 // Stop stops a server gracefully in the background.
 func (s *Service) Stop(ctx context.Context, id string) error {
 	if _, err := s.load(ctx, id); err != nil {
+		return err
+	}
+	if err := s.checkNotBackingUp(id); err != nil {
 		return err
 	}
 	s.setDesired(ctx, id, "stopped")
@@ -674,6 +683,9 @@ func (s *Service) Stop(ctx context.Context, id string) error {
 func (s *Service) Restart(ctx context.Context, id string) error {
 	sv, err := s.load(ctx, id)
 	if err != nil {
+		return err
+	}
+	if err := s.checkNotBackingUp(id); err != nil {
 		return err
 	}
 	image, rcon, err := s.imageAndRcon(ctx, sv)
@@ -707,6 +719,10 @@ func (s *Service) Delete(ctx context.Context, id, confirmName string) error {
 	if confirmName != sv.Name {
 		return FieldError{"confirm", "confirm_mismatch"}
 	}
+	if err := s.lockBackup(id); err != nil {
+		return err
+	}
+	defer s.unlockBackup(id)
 	// Abort any provisioning first, so nothing recreates the container afterwards.
 	s.cancelJob(id)
 	name := containerName(id)

@@ -119,3 +119,92 @@ func verify(path string) error {
 		}
 	}
 }
+
+// ArchiveRoot writes the tree under root as a zstd-compressed tar at dst,
+// verified before it takes its final name. Only regular files and folders
+// are stored: links and special files are skipped, never followed, and root
+// keeps every read inside the server folder. skip leaves out an entry (and
+// the folder's content). It returns the archive size.
+func ArchiveRoot(root *os.Root, dst string, skip func(rel string, d fs.DirEntry) bool) (size int64, err error) {
+	if err := os.MkdirAll(filepath.Dir(dst), 0o750); err != nil {
+		return 0, err
+	}
+	tmp := dst + ".partial"
+	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	if err != nil {
+		return 0, err
+	}
+	defer func() {
+		if err != nil {
+			_ = f.Close()
+			_ = os.Remove(tmp)
+		}
+	}()
+	zw, err := zstd.NewWriter(f)
+	if err != nil {
+		return 0, err
+	}
+	tw := tar.NewWriter(zw)
+	walkErr := fs.WalkDir(root.FS(), ".", func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if path == "." {
+			return nil
+		}
+		if skip != nil && skip(path, d) {
+			if d.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		if !d.Type().IsRegular() && !d.IsDir() {
+			return nil // links, sockets, devices
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		hdr, err := tar.FileInfoHeader(info, "")
+		if err != nil {
+			return err
+		}
+		hdr.Name = path
+		hdr.Uname, hdr.Gname = "", ""
+		if d.IsDir() {
+			hdr.Name += "/"
+			return tw.WriteHeader(hdr)
+		}
+		src, err := root.Open(path)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = src.Close() }()
+		// The file may have changed between the walk and the open (a link
+		// swapped in): store exactly what was opened, if it is still a file.
+		st, err := src.Stat()
+		if err != nil || !st.Mode().IsRegular() {
+			return err
+		}
+		hdr.Size = st.Size()
+		if err := tw.WriteHeader(hdr); err != nil {
+			return err
+		}
+		_, err = io.CopyN(tw, src, hdr.Size)
+		return err
+	})
+	if err := errors.Join(walkErr, tw.Close(), zw.Close(), f.Sync(), f.Close()); err != nil {
+		return 0, fmt.Errorf("archive: %w", err)
+	}
+	if err := verify(tmp); err != nil {
+		return 0, fmt.Errorf("archive: verification failed: %w", err)
+	}
+	if err := os.Rename(tmp, dst); err != nil {
+		return 0, err
+	}
+	st, err := os.Stat(dst)
+	if err != nil {
+		return 0, err
+	}
+	return st.Size(), syncDir(filepath.Dir(dst))
+}

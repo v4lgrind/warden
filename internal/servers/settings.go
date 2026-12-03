@@ -20,6 +20,9 @@ func (s *Service) UpdateSettings(ctx context.Context, id string, in SettingsInpu
 	if err != nil {
 		return View{}, err
 	}
+	if err := s.checkNotBackingUp(id); err != nil {
+		return View{}, err
+	}
 	changed := map[string]any{}
 	if in.Name != nil {
 		name := strings.TrimSpace(*in.Name)
