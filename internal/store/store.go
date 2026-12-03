@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"net/url"
 	"os"
+	"time"
 
 	"github.com/pressly/goose/v3"
 	_ "modernc.org/sqlite" // registers the "sqlite" driver (pure Go, no cgo)
@@ -55,4 +56,15 @@ func migrate(db *sql.DB) error {
 	}
 	_, err = p.Up(context.Background())
 	return err
+}
+
+// Purge deletes journal entries (audit actions and server events) older than before.
+func Purge(ctx context.Context, db *sql.DB, before time.Time) error {
+	cut := before.UTC().Format(time.RFC3339Nano)
+	for _, table := range []string{"audit_events", "events"} {
+		if _, err := db.ExecContext(ctx, `DELETE FROM `+table+` WHERE at < ?`, cut); err != nil {
+			return err
+		}
+	}
+	return nil
 }

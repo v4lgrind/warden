@@ -62,6 +62,8 @@ func run(ctx context.Context, environ []string, stderr io.Writer) error {
 	}
 	defer func() { _ = db.Close() }()
 
+	go purgeJournal(ctx, stderr, db, cfg.Config.Journal.RetentionDays)
+
 	rec := &audit.Recorder{DB: db}
 	catalog := &mcversions.Catalog{}
 	svc := newServers(ctx, stderr, db, catalog, &cfg.Config, dataDir, rec)
@@ -122,6 +124,22 @@ func newServers(ctx context.Context, stderr io.Writer, db *sql.DB, catalog *mcve
 		return nil
 	}
 	return &servers.Service{DB: db, Engine: eng, Catalog: catalog, Config: cfg, DataDir: dataDir, Audit: rec, Mojang: &mojang.Client{}}
+}
+
+// purgeJournal drops journal entries past retention now, then once a day.
+func purgeJournal(ctx context.Context, stderr io.Writer, db *sql.DB, days int) {
+	tick := time.NewTicker(24 * time.Hour)
+	defer tick.Stop()
+	for {
+		if err := store.Purge(ctx, db, time.Now().AddDate(0, 0, -days)); err != nil && ctx.Err() == nil {
+			_, _ = fmt.Fprintf(stderr, "journal purge: %v\n", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+	}
 }
 
 func lookup(environ []string, key string) string {
