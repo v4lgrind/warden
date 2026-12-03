@@ -43,6 +43,22 @@ type State struct {
 	StartedAt, FinishedAt time.Time
 }
 
+// Event is a change in a Warden container, as reported by Docker.
+type Event struct {
+	Name     string // container name (warden-<id>)
+	Action   string // "start" | "die" | "oom" | "healthy" | "unhealthy"
+	ExitCode int    // for "die"
+	At       time.Time
+}
+
+// Stats is one resource measurement of a running container.
+type Stats struct {
+	CPUCores   float64 // cores in use: CPU time delta over system delta, times the online CPUs
+	OnlineCPUs int
+	// MemUsedMB excludes the reclaimable page cache (inactive_file, cgroups v2).
+	MemUsedMB, MemLimitMB int
+}
+
 // Engine is the container runtime Warden drives.
 type Engine interface {
 	// EnsureImage pulls the image unless it is already present.
@@ -59,4 +75,14 @@ type Engine interface {
 	Exec(ctx context.Context, name string, cmd ...string) (string, error)
 	// Logs returns the container output as plain text (stdout and stderr merged).
 	Logs(ctx context.Context, name string, tail int, follow bool) (io.ReadCloser, error)
+	// Events streams events of containers labelled warden.managed=true. The
+	// channel closes when ctx ends or the connection drops: callers resubscribe.
+	Events(ctx context.Context) (<-chan Event, error)
+	// Stats takes one measurement, with a previous sample for the CPU delta (~1 s).
+	Stats(ctx context.Context, name string) (Stats, error)
+	// MemoryUsage reads memory only, without waiting for a second sample.
+	MemoryUsage(ctx context.Context, name string) (usedMB, limitMB int, err error)
+	// ForeignPorts returns the host TCP ports published by running containers
+	// Warden does not manage (no warden.managed label).
+	ForeignPorts(ctx context.Context) (map[int]bool, error)
 }

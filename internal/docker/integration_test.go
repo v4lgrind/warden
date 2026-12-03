@@ -128,3 +128,91 @@ func TestMobyPortInUse(t *testing.T) {
 		t.Fatalf("err = %v, want ErrPortInUse", err)
 	}
 }
+
+func TestMobyEventsAndStats(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	e := engine(t)
+	name := "warden-test-events"
+	_ = e.Remove(ctx, name)
+	t.Cleanup(func() { _ = e.Remove(context.Background(), name) })
+	_ = e.EnsureImage(ctx, "busybox:1.36")
+	if err := e.Create(ctx, busybox(name, freePort(t), t.TempDir())); err != nil {
+		t.Fatal(err)
+	}
+	evCtx, evCancel := context.WithCancel(ctx)
+	defer evCancel()
+	events, err := e.Events(evCtx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Start(ctx, name); err != nil {
+		t.Fatal(err)
+	}
+	st, err := e.Stats(ctx, name)
+	if err != nil || st.OnlineCPUs < 1 || st.MemLimitMB != 64 || st.MemUsedMB <= 0 {
+		t.Fatalf("stats = %+v err = %v", st, err)
+	}
+	if used, limit, err := e.MemoryUsage(ctx, name); err != nil || limit != 64 || used <= 0 {
+		t.Fatalf("memory = %d/%d err = %v", used, limit, err)
+	}
+	// A zero timeout makes Docker SIGKILL the container at once: exit 137.
+	if err := e.Stop(ctx, name, 0); err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	deadline := time.After(30 * time.Second)
+	for !seen["die"] {
+		select {
+		case ev, ok := <-events:
+			if !ok {
+				t.Fatal("events closed")
+			}
+			if ev.Name == name {
+				seen[ev.Action] = true
+				if ev.Action == "die" && ev.ExitCode != 137 {
+					t.Fatalf("die exit = %d", ev.ExitCode)
+				}
+			}
+		case <-deadline:
+			t.Fatalf("seen = %v", seen)
+		}
+	}
+	if !seen["start"] {
+		t.Fatalf("seen = %v", seen)
+	}
+}
+
+func TestMobyForeignPorts(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	e := engine(t)
+	foreign, managed := "warden-test-foreign", "warden-test-managed"
+	fp, mp := freePort(t), freePort(t)
+	for _, n := range []string{foreign, managed} {
+		_ = e.Remove(ctx, n)
+		n := n
+		t.Cleanup(func() { _ = e.Remove(context.Background(), n) })
+	}
+	_ = e.EnsureImage(ctx, "busybox:1.36")
+	spec := busybox(foreign, fp, t.TempDir())
+	spec.Labels = map[string]string{"warden.test": "true"}
+	if err := e.Create(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Create(ctx, busybox(managed, mp, t.TempDir())); err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []string{foreign, managed} {
+		if err := e.Start(ctx, n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ports, err := e.ForeignPorts(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !ports[fp] || ports[mp] {
+		t.Fatalf("ports = %v (foreign %d, managed %d)", ports, fp, mp)
+	}
+}
