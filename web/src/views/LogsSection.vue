@@ -298,7 +298,6 @@ li {
   display: flex;
   gap: var(--s-3);
   padding: 2px var(--s-5);
-  border-left: 3px solid transparent;
 }
 .time {
   flex: none;
@@ -324,7 +323,8 @@ li.error .text {
   color: var(--bad);
 }
 li.focused {
-  border-left-color: var(--ink);
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
 }
 .note {
   color: var(--ink-2);

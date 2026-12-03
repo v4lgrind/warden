@@ -218,6 +218,7 @@ async function submit() {
 }
 .backups .edit {
   min-height: 40px;
+  margin-right: calc(-1 * var(--s-3));
   padding: 0 var(--s-3);
   border: 0;
   border-radius: var(--r-control);
@@ -230,6 +231,10 @@ async function submit() {
 }
 .backups .editor {
   flex-basis: 100%;
+}
+/* The preset control is sunk too: lift it so it reads on the sunk block. */
+.backups .editor :deep(.presets) {
+  background: var(--surface);
 }
 .page {
   display: flex;

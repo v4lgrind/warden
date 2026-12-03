@@ -140,7 +140,8 @@ describe('J3 : ne répond plus et cause courte', () => {
   })
   it('describeCause : cause courte pour l\'encart de crash', () => {
     expect(describeCause('oom')).toEqual({ key: 'crash_short.oom', params: {} })
-    expect(describeCause('exited:137')).toEqual({ key: 'crash_short.exited', params: { code: 137 } })
+    expect(describeCause('exited:137')).toEqual({ key: 'crash_short.killed', params: {} })
+    expect(describeCause('exited:1')).toEqual({ key: 'crash_short.exited', params: { code: 1 } })
     expect(describeCause('unhealthy')).toEqual({ key: 'crash_short.unhealthy', params: {} })
     expect(describeCause('weird')).toEqual({ key: 'crash_short.unknown', params: {} })
   })

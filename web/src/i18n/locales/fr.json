@@ -123,7 +123,9 @@
     "tps": "TPS",
     "cpu_label": "Processeur",
     "cpu_cores": "{cores} cœur sur {total} | {cores} cœurs sur {total}",
-    "memory_label": "Mémoire"
+    "memory_label": "Mémoire",
+    "cpu_idle": "Moins de 0,1 cœur sur {total}",
+    "memory_value": "{used} sur {limit} Go"
   },
   "theme": {
     "label": "Thème",
@@ -324,7 +326,8 @@
     "oom": "manque de mémoire",
     "exited": "code {code}",
     "unhealthy": "ne répondait plus",
-    "unknown": "cause dans les logs"
+    "unknown": "cause dans les logs",
+    "killed": "arrêté de force"
   },
   "crash_notice": {
     "title": "A planté à {time} ({cause})",
@@ -432,7 +435,7 @@
       "log_startup_error": "Erreur au démarrage de {server}.",
       "lag": "{server} rame : il ne suit plus le rythme.",
       "crash_report": "{server} a écrit un rapport de crash.",
-      "backup_done": "Sauvegarde de {server} terminée.",
+      "backup_done": "{what} de {server} terminée{size}.",
       "backup_failed": "La sauvegarde de {server} a échoué. {reason}",
       "restore_done": "{server} a été restauré.",
       "restore_failed": "La restauration de {server} a échoué. {reason}"
@@ -465,6 +468,12 @@
       "backup": {
         "delete_archive": "Tu as effacé l’archive de {target}."
       }
+    },
+    "backup_what": {
+      "auto": "Sauvegarde auto",
+      "manual": "Sauvegarde manuelle",
+      "safety": "Sauvegarde de sécurité",
+      "other": "Sauvegarde"
     }
   }
 }

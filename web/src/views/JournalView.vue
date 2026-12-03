@@ -13,7 +13,7 @@ import BaseButton from '@/components/BaseButton.vue'
 const { t, te } = useI18n()
 const phrase = usePhrase()
 const errorText = useErrorText()
-const { dateTime } = useFormat()
+const { dateTime, bytes } = useFormat()
 const store = useServersStore()
 
 const source = ref<JournalSource>('events')
@@ -55,6 +55,8 @@ const rows = computed(() =>
         cause: typeof d.cause === 'string' ? phrase(describeCause(d.cause)) : '',
         kind: te(`backups.kind.${str(d.kind)}`) ? t(`backups.kind.${str(d.kind)}`) : '',
         reason: te(`errors.${str(d.reason)}`) ? t(`errors.${str(d.reason)}`) : '',
+        what: t(te(`journal.backup_what.${str(d.kind)}`) ? `journal.backup_what.${str(d.kind)}` : 'journal.backup_what.other'),
+        size: typeof d.sizeBytes === 'number' ? ` (${bytes(d.sizeBytes)})` : '',
       }
       const key = te(`journal.event.${it.kind}`) ? `journal.event.${it.kind}` : 'journal.event_unknown'
       return { id: it.id, at: it.at, text: t(key, { ...params, name: it.kind }), tone: BAD.has(it.kind) ? 'bad' : WARN.has(it.kind) ? 'warn' : '' }

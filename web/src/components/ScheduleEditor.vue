@@ -82,6 +82,7 @@ const hourLabel = (h: number) => t('schedule.hour', { h })
       </button>
     </div>
 
+    <div v-if="preset !== 'off'" class="row">
     <div v-if="preset === 'nightly' || preset === 'weekly'" class="when">
       <label v-if="preset === 'weekly'">
         <span>{{ $t('schedule.day') }}</span>
@@ -103,10 +104,11 @@ const hourLabel = (h: number) => t('schedule.hour', { h })
       <span class="hint">{{ $t('schedule.cron_hint') }}</span>
     </label>
 
-    <label v-if="preset !== 'off'" class="keep">
+    <label class="keep">
       <span>{{ $t('schedule.keep') }}</span>
       <input v-model="keepText" data-test="keep" type="number" min="1" max="100" />
     </label>
+    </div>
 
     <p v-if="preset !== 'off' && nextRuns?.length" class="next" data-test="next-runs">
       {{ $t('schedule.next', { list: nextRuns.map(dateTime).join(' · ') }) }}
@@ -122,14 +124,18 @@ const hourLabel = (h: number) => t('schedule.hour', { h })
 }
 .presets {
   display: flex;
-  flex-wrap: wrap;
   gap: var(--s-1);
   align-self: flex-start;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
   padding: 4px;
   border-radius: var(--r-pill);
   background: var(--surface-sunk);
 }
 .presets button {
+  flex: none;
+  white-space: nowrap;
   padding: 6px 14px;
   border: 0;
   border-radius: var(--r-pill);
@@ -142,6 +148,16 @@ const hourLabel = (h: number) => t('schedule.hour', { h })
 .presets button[aria-checked='true'] {
   background: var(--ink);
   color: var(--on-ink);
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--s-4) var(--s-6);
+}
+.cron {
+  flex: 1;
+  min-width: 240px;
 }
 .when {
   display: flex;

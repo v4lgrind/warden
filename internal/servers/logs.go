@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"warden/internal/console"
 	"warden/internal/mcconfig"
 	"warden/internal/mclog"
 )
@@ -159,6 +160,10 @@ func readPage(sc *mclog.Scanner, q LogQuery, lim *limitReader) (LogPage, error) 
 			if len(page.ErrorLines) > maxErrorLines {
 				page.ErrorLines = page.ErrorLines[1:]
 			}
+		}
+		// Each RCON command (vitals, player lists) logs two connection lines.
+		if console.IsNoise(e.Text) {
+			continue
 		}
 		if q.Before > 0 && e.N >= q.Before {
 			continue

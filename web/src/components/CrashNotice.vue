@@ -53,6 +53,7 @@ function seen() {
       <p v-if="action.error.value" class="error" role="alert">{{ action.error.value }}</p>
     </div>
     <div class="buttons">
+      <BaseButton data-test="crash-seen" :loading="action.busy.value" @click="seen">{{ $t('crash_notice.seen') }}</BaseButton>
       <BaseButton @click="$router.push(`/servers/${server.id}/logs`)">{{ $t('crash_notice.logs') }}</BaseButton>
       <BaseButton
         v-if="crash?.cause === 'oom'"
@@ -62,7 +63,6 @@ function seen() {
       >
         {{ $t('crash_notice.raise_memory') }}
       </BaseButton>
-      <BaseButton data-test="crash-seen" :loading="action.busy.value" @click="seen">{{ $t('crash_notice.seen') }}</BaseButton>
     </div>
   </section>
 </template>

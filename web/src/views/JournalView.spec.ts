@@ -14,7 +14,7 @@ let calls: ReturnType<typeof mockApi>['calls']
 const events = {
   items: [
     { id: 30, at: '2026-12-03T14:05:00Z', kind: 'crash', server: 'survie', details: { cause: 'oom', attempt: 1 } },
-    { id: 29, at: '2026-12-03T04:00:00Z', kind: 'backup_done', server: 'survie', details: { kind: 'auto' } },
+    { id: 29, at: '2026-12-03T04:00:00Z', kind: 'backup_done', server: 'survie', details: { kind: 'auto', sizeBytes: 55875291 } },
   ],
   next: 29,
 }
@@ -38,6 +38,8 @@ async function mountJournal() {
 
 const rows = (w: VueWrapper) => w.findAll('[data-test="journal-row"]').map((r) => r.text())
 
+const plain = (s: string) => s.replace(/[\u202f\u00a0]/g, ' ')
+
 describe('JournalView', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
@@ -51,7 +53,7 @@ describe('JournalView', () => {
   it('événements en phrases, avec le nom du serveur', async () => {
     const w = await mountJournal()
     expect(rows(w)[0]).toContain('Survie a planté (manque de mémoire).')
-    expect(rows(w)[1]).toContain('Sauvegarde de Survie terminée.')
+    expect(plain(rows(w)[1] ?? '')).toContain('Sauvegarde auto de Survie terminée (55,9 Mo).')
   })
 
   it('bascule vers « Tes actions »', async () => {

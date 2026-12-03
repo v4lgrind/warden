@@ -123,7 +123,9 @@
     "tps": "TPS",
     "cpu_label": "CPU",
     "cpu_cores": "{cores} core of {total} | {cores} cores of {total}",
-    "memory_label": "Memory"
+    "memory_label": "Memory",
+    "cpu_idle": "Less than 0.1 core of {total}",
+    "memory_value": "{used} of {limit} GB"
   },
   "theme": {
     "label": "Theme",
@@ -324,7 +326,8 @@
     "oom": "out of memory",
     "exited": "code {code}",
     "unhealthy": "stopped responding",
-    "unknown": "cause in the logs"
+    "unknown": "cause in the logs",
+    "killed": "force-killed"
   },
   "crash_notice": {
     "title": "Crashed at {time} ({cause})",
@@ -432,7 +435,7 @@
       "log_startup_error": "Error while {server} was starting.",
       "lag": "{server} is lagging: it can't keep up.",
       "crash_report": "{server} wrote a crash report.",
-      "backup_done": "Backup of {server} done.",
+      "backup_done": "{what} of {server} done{size}.",
       "backup_failed": "The backup of {server} failed. {reason}",
       "restore_done": "{server} was restored.",
       "restore_failed": "Restoring {server} failed. {reason}"
@@ -465,6 +468,12 @@
       "backup": {
         "delete_archive": "You erased the archive of {target}."
       }
+    },
+    "backup_what": {
+      "auto": "Auto backup",
+      "manual": "Manual backup",
+      "safety": "Safety backup",
+      "other": "Backup"
     }
   }
 }

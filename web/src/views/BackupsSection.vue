@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Download, HardDrive } from 'lucide-vue-next'
+import { Download, HardDrive, RotateCcw, Trash2 } from 'lucide-vue-next'
 import type { ServerSummary } from '@/domain/server'
 import {
   DISK_LOW,
@@ -178,15 +178,31 @@ const kindLabel = (k: string) => t(`backups.kind.${k}`)
               </p>
             </div>
             <div class="row-actions">
-              <a class="link" :href="downloadUrl(b.id)" download>
+              <a class="link" :href="downloadUrl(b.id)" :title="$t('backups.download')" download>
                 <Download :size="16" aria-hidden="true" />
-                {{ $t('backups.download') }}
+                <span class="label">{{ $t('backups.download') }}</span>
               </a>
-              <button type="button" class="link" data-test="restore" :disabled="data.running" @click="confirming = { id: b.id, what: 'restore' }">
-                {{ $t('backups.restore') }}
+              <button
+                type="button"
+                class="link"
+                data-test="restore"
+                :title="$t('backups.restore')"
+                :disabled="data.running"
+                @click="confirming = { id: b.id, what: 'restore' }"
+              >
+                <RotateCcw :size="16" aria-hidden="true" />
+                <span class="label">{{ $t('backups.restore') }}</span>
               </button>
-              <button type="button" class="link danger" data-test="delete" :disabled="data.running" @click="confirming = { id: b.id, what: 'delete' }">
-                {{ $t('backups.delete') }}
+              <button
+                type="button"
+                class="link danger"
+                data-test="delete"
+                :title="$t('backups.delete')"
+                :disabled="data.running"
+                @click="confirming = { id: b.id, what: 'delete' }"
+              >
+                <Trash2 :size="16" aria-hidden="true" />
+                <span class="label">{{ $t('backups.delete') }}</span>
               </button>
             </div>
           </template>
@@ -300,23 +316,35 @@ h2 {
 .tag {
   padding: 2px 9px;
   border-radius: var(--r-pill);
-  background: var(--idle-tint);
-  color: var(--idle);
+  background: var(--surface-sunk);
+  color: var(--ink-2);
   font-size: var(--fs-xs);
   font-weight: 700;
-}
-.tag-manual {
-  background: var(--ok-tint);
-  color: var(--ok);
-}
-.tag-safety {
-  background: var(--warn-tint);
-  color: var(--warn);
 }
 .row-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--s-1);
+}
+/* Phone: icons only, one line per backup; the label stays for screen readers. */
+@media (max-width: 719px) {
+  .row-actions {
+    flex-wrap: nowrap;
+  }
+  .row-actions .link {
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+  }
+  .row-actions .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 .link {
   display: inline-flex;

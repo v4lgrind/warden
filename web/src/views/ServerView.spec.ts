@@ -61,7 +61,7 @@ describe('ServerView', () => {
     const vitals = w.get('[data-test="vitals"]')
     expect(vitals.get('.big').text()).toBe('6')
     expect(vitals.text()).toContain('joueurs sur 20')
-    expect(vitals.get('[data-test="memory"]').text()).toBe('Mémoire : 2,6 sur 4 Go')
+    expect(vitals.get('[data-test="memory"]').text()).toBe('2,6 sur 4 Go')
     FakeWebSocket.instances.find((ws) => ws.url.endsWith('/vitals'))!.receive({
       at: '2026-12-03T14:00:00Z', tickAvgMs: 8, tickP95Ms: 12, tickTargetMs: 50, tps: 20,
       cpuCores: 0.8, onlineCpus: 4, memUsedMb: 2662, memLimitMb: 4096, players: { online: 6, max: 20 },

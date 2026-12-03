@@ -91,6 +91,9 @@ const SHORT_CAUSES = new Set(['oom', 'unhealthy'])
 
 /** The crash cause in a few words, for "crashed at 14:05 (cause)". */
 export function describeCause(reason: string): Phrase {
+  // 137 = SIGKILL from outside the container (docker kill, host OOM killer); a
+  // cgroup OOM is reported separately as "oom".
+  if (reason === 'exited:137') return { key: 'crash_short.killed', params: {} }
   if (reason.startsWith('exited:')) return { key: 'crash_short.exited', params: { code: Number(reason.slice(7)) } }
   return SHORT_CAUSES.has(reason) ? { key: `crash_short.${reason}`, params: {} } : { key: 'crash_short.unknown', params: {} }
 }

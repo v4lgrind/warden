@@ -38,6 +38,8 @@ const tick = computed(() => {
 const cpu = computed(() => {
   const v = live.value
   if (!v || v.cpuCores === null) return na.value
+  // An idle server rounds to "0 cores": say "less than 0.1" instead.
+  if (v.cpuCores < 0.05) return t('vitals.cpu_idle', { total: v.onlineCpus })
   // French counts 0 to 1.9 in the singular; English only exactly 1.
   const singular = locale.value.startsWith('fr') ? v.cpuCores < 2 : v.cpuCores === 1
   return t('vitals.cpu_cores', { cores: number(v.cpuCores, 1), total: v.onlineCpus }, singular ? 1 : 2)
@@ -77,7 +79,7 @@ const cpu = computed(() => {
         <p class="label">{{ $t('vitals.memory_label') }}</p>
         <template v-if="memory">
           <p class="value" data-test="memory">
-            {{ $t('card.memory', { used: gigabytes(memory.usedMb), limit: gigabytes(memory.limitMb) }) }}
+            {{ $t('vitals.memory_value', { used: gigabytes(memory.usedMb), limit: gigabytes(memory.limitMb) }) }}
           </p>
           <div
             class="meter"

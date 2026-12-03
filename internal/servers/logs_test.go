@@ -165,3 +165,16 @@ func TestReadLogBounds(t *testing.T) {
 		t.Fatalf("long line: %v", err)
 	}
 }
+
+func TestReadLogHidesRCONChatter(t *testing.T) {
+	e := newEnv(t)
+	running(t, e)
+	log := "[13:46:00] [RCON Listener #1/INFO]: Thread RCON Client /0:0:0:0:0:0:0:1 started\n" +
+		"[13:46:00] [RCON Client /0:0:0:0:0:0:0:1 #2/INFO]: Thread RCON Client /0:0:0:0:0:0:0:1 shutting down\n" +
+		"[13:46:01] [Server thread/INFO]: Alex joined the game\n"
+	_ = os.WriteFile(filepath.Join(logsDir(t, e), "latest.log"), []byte(log), 0o644)
+	page, err := e.svc.ReadLog(ctx(), "survie", "latest.log", servers.LogQuery{})
+	if err != nil || len(page.Entries) != 1 || page.Entries[0].Text != "Alex joined the game" {
+		t.Fatalf("%+v %v", page.Entries, err)
+	}
+}

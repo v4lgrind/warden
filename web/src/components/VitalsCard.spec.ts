@@ -42,9 +42,16 @@ describe('VitalsCard', () => {
     expect(w.get('[data-test="vital-tick"]').text()).toContain('P95 : 21,4 ms')
     expect(w.get('[data-test="vital-tps"]').text()).toContain('20')
     expect(w.get('[data-test="vital-cpu"]').text()).toContain('1,5 cœur sur 4')
-    expect(w.get('[data-test="memory"]').text()).toBe('Mémoire : 2,6 sur 4 Go')
+    expect(w.get('[data-test="memory"]').text()).toBe('2,6 sur 4 Go')
     expect(w.get('.big').text()).toBe('2')
     expect(w.get('[data-test="player-names"]').text()).toBe('Alex, Steve')
+  })
+
+  it('processeur au repos : « moins de 0,1 cœur », jamais « 0 cœur »', async () => {
+    const w = await mountCard()
+    FakeWebSocket.last().receive({ ...full, cpuCores: 0.02 })
+    await flushPromises()
+    expect(w.get('[data-test="vital-cpu"]').text()).toContain('Moins de 0,1 cœur sur 4')
   })
 
   it('n/d pour les valeurs absentes', async () => {
