@@ -75,7 +75,12 @@ type View struct {
 	Since          time.Time
 	// LastCrash is the crash the admin has not acknowledged yet (nil: none).
 	LastCrash *CrashNotice
+	// Memory in use, filled by List for running servers (nil: unknown).
+	Memory *MemoryUsage
 }
+
+// MemoryUsage is the memory a running server uses, in MB.
+type MemoryUsage struct{ UsedMB, LimitMB int }
 
 // CrashNotice is a crash shown on the server page until the admin marks it seen.
 type CrashNotice struct {
@@ -110,6 +115,8 @@ type Service struct {
 	Delay func(time.Duration) <-chan time.Time
 	// SweepEvery is how often the supervisor checks every server (default 30 s).
 	SweepEvery time.Duration
+	// VitalsEvery is how often a watched server is measured (default 2 s).
+	VitalsEvery time.Duration
 
 	mu          sync.Mutex
 	transitions map[string]string
@@ -118,6 +125,7 @@ type Service struct {
 	jobs        sync.WaitGroup
 	watches     map[string]*watch    // crash policy memory, per server
 	expected    map[string]time.Time // stop asked for, until this time
+	vitals      map[string]*vitalsHub
 }
 
 // job is the one background operation (provision, start, stop, restart) a
@@ -322,7 +330,30 @@ func (s *Service) List(ctx context.Context) ([]View, error) {
 		}
 		views = append(views, v)
 	}
+	s.fillMemory(ctx, views)
 	return views, nil
+}
+
+// fillMemory reads the memory of running servers in parallel, 2 s at most.
+func (s *Service) fillMemory(ctx context.Context, views []View) {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	var wg sync.WaitGroup
+	for i := range views {
+		switch views[i].State {
+		case StateOnline, StateStarting, StateUnresponsive:
+		default:
+			continue
+		}
+		wg.Add(1)
+		go func(v *View) {
+			defer wg.Done()
+			if used, limit, err := s.Engine.MemoryUsage(ctx, containerName(v.ID)); err == nil {
+				v.Memory = &MemoryUsage{UsedMB: used, LimitMB: limit}
+			}
+		}(&views[i])
+	}
+	wg.Wait()
 }
 
 // Get returns one server with its live state.

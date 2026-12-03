@@ -59,6 +59,9 @@ func toJSON(v servers.View) serverJSON {
 	if v.Crash != "" {
 		j.Crash = &crashJSON{Reason: v.Crash, Attempt: v.CrashAttempts, MaxAttempts: servers.MaxCrashAttempts}
 	}
+	if v.Memory != nil {
+		j.Memory = map[string]int{"usedMb": v.Memory.UsedMB, "limitMb": v.Memory.LimitMB}
+	}
 	if c := v.LastCrash; c != nil {
 		j.LastCrash = &lastCrashJSON{EventID: c.EventID, At: c.At.UTC().Format(time.RFC3339), Cause: c.Cause}
 	}

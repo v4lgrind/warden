@@ -50,6 +50,7 @@ func NewRouter(d Deps) http.Handler {
 	protected("POST /api/servers", d.handleCreateServer)
 	protected("GET /api/servers/{id}", d.handleGetServer)
 	protected("GET /api/servers/{id}/console", d.handleConsole)
+	protected("GET /api/servers/{id}/vitals", d.handleVitals)
 	protected("GET /api/servers/{id}/config", d.handleGetConfig)
 	protected("PATCH /api/servers/{id}/config", d.handlePatchConfig)
 	protected("GET /api/servers/{id}/paper", d.handleGetPaper)

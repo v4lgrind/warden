@@ -345,3 +345,16 @@ func (e *Engine) Logs(ctx context.Context, name string, tail int, follow bool) (
 }
 
 var _ docker.Engine = (*Engine)(nil)
+
+// CallCount counts recorded operations equal to call (safe while the engine is in use).
+func (e *Engine) CallCount(call string) int {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	n := 0
+	for _, c := range e.Calls {
+		if c == call {
+			n++
+		}
+	}
+	return n
+}
