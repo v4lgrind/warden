@@ -49,12 +49,9 @@ func ParseListKind(s string) (ListKind, bool) {
 	return k, ok
 }
 
-func (s *Service) listPath(id string, kind ListKind) string {
-	return s.dataPath(id, listFiles[kind])
-}
-
-func readList(path string) ([]map[string]any, error) {
-	b, err := os.ReadFile(path)
+// readList reads a list file inside the server's data folder.
+func readList(root *os.Root, name string) ([]map[string]any, error) {
+	b, err := mcconfig.ReadFile(root, name)
 	if errors.Is(err, os.ErrNotExist) || (err == nil && len(strings.TrimSpace(string(b))) == 0) {
 		return []map[string]any{}, nil
 	}
@@ -73,7 +70,12 @@ func (s *Service) ListEntries(ctx context.Context, id string, kind ListKind) ([]
 	if _, err := s.load(ctx, id); err != nil {
 		return nil, err
 	}
-	raw, err := readList(s.listPath(id, kind))
+	root, err := s.dataRoot(id)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = root.Close() }()
+	raw, err := readList(root, listFiles[kind])
 	if err != nil {
 		return nil, err
 	}
@@ -108,6 +110,19 @@ func cleanReason(r string) string {
 	return r
 }
 
+// listMode says how a list edit reaches the server: a command when it is
+// online, the JSON file when its container is down. While it starts or stops
+// the game may already hold the file in memory, so the edit has to wait.
+func listMode(v View) (online bool, err error) {
+	switch v.State {
+	case StateOnline:
+		return true, nil
+	case StateStarting, StateStopping:
+		return false, ErrBusy
+	}
+	return false, nil
+}
+
 // AddToList adds a player (or an IP for IPBans). A running server applies it
 // at once through its own command; a stopped one gets its JSON file edited.
 func (s *Service) AddToList(ctx context.Context, id string, kind ListKind, target, reason string) error {
@@ -119,15 +134,23 @@ func (s *Service) AddToList(ctx context.Context, id string, kind ListKind, targe
 	if err != nil {
 		return err
 	}
-	defer s.record(ctx, "server.list_add", id, map[string]any{"list": string(kind), "target": target})
-	if v.State == StateOnline {
+	online, err := listMode(v)
+	if err != nil {
+		return err
+	}
+	if online {
 		cmd := map[ListKind]string{Whitelist: "whitelist add ", Ops: "op ", Bans: "ban ", IPBans: "ban-ip "}[kind] + target
 		if (kind == Bans || kind == IPBans) && reason != "" {
 			cmd += " " + reason
 		}
-		return s.listCommand(ctx, id, cmd)
+		err = s.listCommand(ctx, id, cmd, reason)
+	} else {
+		err = s.editList(ctx, id, kind, target, reason)
 	}
-	return s.editList(ctx, id, kind, target, reason)
+	if err == nil {
+		s.record(ctx, "server.list_add", id, map[string]any{"list": string(kind), "target": target})
+	}
+	return err
 }
 
 // RemoveFromList is the reverse of AddToList.
@@ -139,13 +162,29 @@ func (s *Service) RemoveFromList(ctx context.Context, id string, kind ListKind, 
 	if err != nil {
 		return err
 	}
-	defer s.record(ctx, "server.list_remove", id, map[string]any{"list": string(kind), "target": target})
-	if v.State == StateOnline {
-		cmd := map[ListKind]string{Whitelist: "whitelist remove ", Ops: "deop ", Bans: "pardon ", IPBans: "pardon-ip "}[kind] + target
-		return s.listCommand(ctx, id, cmd)
+	online, err := listMode(v)
+	if err != nil {
+		return err
 	}
-	path := s.listPath(id, kind)
-	raw, err := readList(path)
+	if online {
+		cmd := map[ListKind]string{Whitelist: "whitelist remove ", Ops: "deop ", Bans: "pardon ", IPBans: "pardon-ip "}[kind] + target
+		err = s.listCommand(ctx, id, cmd, "")
+	} else {
+		err = s.removeFromFile(id, kind, target)
+	}
+	if err == nil {
+		s.record(ctx, "server.list_remove", id, map[string]any{"list": string(kind), "target": target})
+	}
+	return err
+}
+
+func (s *Service) removeFromFile(id string, kind ListKind, target string) error {
+	root, err := s.dataRoot(id)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }()
+	raw, err := readList(root, listFiles[kind])
 	if err != nil {
 		return err
 	}
@@ -155,13 +194,18 @@ func (s *Service) RemoveFromList(ctx context.Context, id string, kind ListKind, 
 			kept = append(kept, r)
 		}
 	}
-	return writeList(path, kept)
+	return writeList(root, listFiles[kind], kept)
 }
 
-func (s *Service) listCommand(ctx context.Context, id, cmd string) error {
+// listCommand runs a list command; reason is cut out of the reply first, since
+// the game echoes it and it could contain "not found".
+func (s *Service) listCommand(ctx context.Context, id, cmd, reason string) error {
 	out, err := s.Command(ctx, id, cmd)
 	if err != nil {
 		return err
+	}
+	if reason != "" {
+		out = strings.ReplaceAll(out, reason, "")
 	}
 	if notFound.MatchString(out) {
 		return FieldError{"name", "player_not_found"}
@@ -179,8 +223,12 @@ func matches(kind ListKind, r map[string]any, target string) bool {
 }
 
 func (s *Service) editList(ctx context.Context, id string, kind ListKind, target, reason string) error {
-	path := s.listPath(id, kind)
-	raw, err := readList(path)
+	root, err := s.dataRoot(id)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }()
+	raw, err := readList(root, listFiles[kind])
 	if err != nil {
 		return err
 	}
@@ -209,7 +257,7 @@ func (s *Service) editList(ctx context.Context, id string, kind ListKind, target
 		entry["created"] = s.now().UTC().Format("2006-01-02 15:04:05 -0700")
 		entry["source"], entry["expires"], entry["reason"] = "Warden", "forever", reason
 	}
-	return writeList(path, append(raw, entry))
+	return writeList(root, listFiles[kind], append(raw, entry))
 }
 
 // resolvePlayer finds the UUID the server will use for a name: Mojang's in
@@ -218,10 +266,13 @@ func (s *Service) resolvePlayer(ctx context.Context, id, name string) (string, s
 	if c, err := s.GetConfig(ctx, id); err == nil && c.Values["online-mode"] == "false" {
 		return mojang.OfflineUUID(name), name, nil
 	}
-	client := s.Mojang
-	if client == nil {
-		client = &mojang.Client{}
+	// One client for the service's life, so its 24-hour cache is reused.
+	s.mu.Lock()
+	if s.Mojang == nil {
+		s.Mojang = &mojang.Client{}
 	}
+	client := s.Mojang
+	s.mu.Unlock()
 	uuid, canonical, err := client.Lookup(ctx, name)
 	switch {
 	case errors.Is(err, mojang.ErrNotFound):
@@ -232,10 +283,10 @@ func (s *Service) resolvePlayer(ctx context.Context, id, name string) (string, s
 	return uuid, canonical, nil
 }
 
-func writeList(path string, entries []map[string]any) error {
+func writeList(root *os.Root, name string, entries []map[string]any) error {
 	b, err := json.MarshalIndent(entries, "", "  ")
 	if err != nil {
 		return err
 	}
-	return mcconfig.WriteFileAtomic(path, append(b, '\n'))
+	return mcconfig.WriteFileAtomic(root, name, append(b, '\n'))
 }

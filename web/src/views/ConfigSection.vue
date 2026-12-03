@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Search } from 'lucide-vue-next'
 import { ApiError } from '@/api/client'
@@ -105,9 +105,16 @@ const changes = computed(() => {
 })
 const changeCount = computed(() => Object.keys(changes.value).length)
 watch(changeCount, (n) => {
-  emit('dirty', n > 0)
   if (n > 0) saved.value = false
 })
+
+// Unsaved edits anywhere in the section (both forms and the file editor) keep
+// the save bar in place of the phone's action rail.
+const filesDirty = ref(false)
+const edited = (s: State) => Object.entries(s.edited).some(([k, v]) => v !== s.original[k])
+const dirty = computed(() => edited(state.props) || edited(state.paper) || filesDirty.value)
+watch(dirty, (d) => emit('dirty', d))
+onBeforeUnmount(() => emit('dirty', false))
 
 const q = computed(() => search.value.trim().toLowerCase())
 const matches = (k: ConfigKind, key: string) =>
@@ -149,6 +156,7 @@ async function save() {
       apply('paper', p.values, p.fields)
     }
     saved.value = true
+    loadError.value = ''
     await store.refresh()
   } catch (e) {
     const prefix = k === 'props' ? 'props.' : 'paper.'
@@ -190,7 +198,7 @@ async function save() {
       </label>
     </div>
 
-    <FilesPanel v-if="tab === 'files'" :server="server" @dirty="emit('dirty', $event)" />
+    <FilesPanel v-if="tab === 'files'" :server="server" @dirty="filesDirty = $event" />
     <template v-else>
     <p v-if="loadError" class="error" role="alert">{{ loadError }}</p>
     <p v-if="kind === 'props' && current.missing" class="note">{{ $t('config.missing') }}</p>

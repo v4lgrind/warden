@@ -23,6 +23,7 @@ import (
 	"warden/internal/config"
 	"warden/internal/docker"
 	"warden/internal/mcversions"
+	"warden/internal/mojang"
 	"warden/internal/servers"
 	"warden/internal/store"
 	"warden/web"
@@ -120,7 +121,7 @@ func newServers(ctx context.Context, stderr io.Writer, db *sql.DB, catalog *mcve
 		_, _ = fmt.Fprintf(stderr, "docker unavailable, server management disabled: %v\n", err)
 		return nil
 	}
-	return &servers.Service{DB: db, Engine: eng, Catalog: catalog, Config: cfg, DataDir: dataDir, Audit: rec}
+	return &servers.Service{DB: db, Engine: eng, Catalog: catalog, Config: cfg, DataDir: dataDir, Audit: rec, Mojang: &mojang.Client{}}
 }
 
 func lookup(environ []string, key string) string {

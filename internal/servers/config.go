@@ -27,6 +27,17 @@ func (s *Service) dataPath(id string, rel ...string) string {
 	return filepath.Join(append([]string{s.serverDir(id), "data"}, rel...)...)
 }
 
+// dataRoot opens the server's data folder. Every configuration file access goes
+// through it: the folder belongs to the game, and a symlink planted there must
+// never lead Warden to read or write its own files.
+func (s *Service) dataRoot(id string) (*os.Root, error) {
+	dir := s.dataPath(id)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return nil, err
+	}
+	return os.OpenRoot(dir)
+}
+
 // GetConfig reads server.properties. Secret values are never returned.
 func (s *Service) GetConfig(ctx context.Context, id string) (ServerConfig, error) {
 	sv, err := s.load(ctx, id)
@@ -42,7 +53,12 @@ func (s *Service) GetConfig(ctx context.Context, id string) (ServerConfig, error
 			c.Values[f.Key] = f.Default
 		}
 	}
-	b, err := os.ReadFile(s.dataPath(id, "server.properties"))
+	root, err := s.dataRoot(id)
+	if err != nil {
+		return ServerConfig{}, err
+	}
+	defer func() { _ = root.Close() }()
+	b, err := mcconfig.ReadFile(root, "server.properties")
 	if errors.Is(err, os.ErrNotExist) {
 		c.Missing = true
 		return c, nil
@@ -97,8 +113,15 @@ func (s *Service) UpdateConfig(ctx context.Context, id string, changes map[strin
 		}
 	}
 
-	path := s.dataPath(id, "server.properties")
-	b, err := os.ReadFile(path)
+	if len(keys) == 0 {
+		return s.GetConfig(ctx, id)
+	}
+	root, err := s.dataRoot(id)
+	if err != nil {
+		return ServerConfig{}, err
+	}
+	defer func() { _ = root.Close() }()
+	b, err := mcconfig.ReadFile(root, "server.properties")
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return ServerConfig{}, err
 	}
@@ -109,10 +132,7 @@ func (s *Service) UpdateConfig(ctx context.Context, id string, changes map[strin
 	for _, k := range keys {
 		p.Set(k, changes[k])
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return ServerConfig{}, err
-	}
-	if err := mcconfig.WriteFileAtomic(path, p.Bytes()); err != nil {
+	if err := mcconfig.WriteFileAtomic(root, "server.properties", p.Bytes()); err != nil {
 		return ServerConfig{}, err
 	}
 	if err := s.markConfigChanged(ctx, id, prefixed("props.", keys)); err != nil {

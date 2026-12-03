@@ -53,7 +53,7 @@ func TestListSkipsExcludedDirs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := paths(fs); got != "config/create-common.toml,config/sodium.json,plugins/Essentials/config.yml,server.properties" {
+	if got := paths(fs); got != "config/create-common.toml,config/sodium.json,plugins/Essentials/config.yml" {
 		t.Fatalf("files = %s", got)
 	}
 }
@@ -160,5 +160,15 @@ func TestWriteAtomicWithBak(t *testing.T) {
 	}
 	if err := e.svc.WriteFile(ctx(), "survie", "config/new.yml", []byte("a: 1\n")); codeOf(err) != "not_found" {
 		t.Fatalf("creating a file: %v", err)
+	}
+}
+
+func TestServerPropertiesNotInEditor(t *testing.T) {
+	e := filesServer(t) // server.properties holds rcon.password and Warden-managed ports: the form edits it
+	if _, err := e.svc.ReadFile(ctx(), "survie", "server.properties"); codeOf(err) != "path_forbidden" {
+		t.Fatalf("read: %v", err)
+	}
+	if err := e.svc.WriteFile(ctx(), "survie", "server.properties", []byte("enable-rcon=false\n")); codeOf(err) != "path_forbidden" {
+		t.Fatalf("write: %v", err)
 	}
 }

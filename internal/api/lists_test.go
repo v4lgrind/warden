@@ -26,3 +26,13 @@ func TestListsEndpoints(t *testing.T) {
 		t.Fatalf("%d %s", rec.Code, body(rec))
 	}
 }
+
+func TestListEditWhileStarting409(t *testing.T) {
+	e := newServersEnv(t, true)
+	e.do(t, "POST", "/api/servers", createBody)
+	e.svc.Wait() // running, health still "starting"
+	rec := send(t, e.h, req{method: "POST", path: "/api/servers/survie/lists/whitelist", cookie: e.cookie, body: `{"name":"Notch"}`})
+	if rec.Code != 409 || body(rec) != `{"error":{"code":"server_busy"}}` {
+		t.Fatalf("%d %s", rec.Code, body(rec))
+	}
+}

@@ -176,7 +176,9 @@
     "syntax_error": "Syntax error.",
     "path_invalid": "Invalid path.",
     "path_forbidden": "This file cannot be edited here.",
-    "file_too_large": "File too large (1 MiB max)."
+    "file_too_large": "File too large (1 MiB max).",
+    "server_busy": "The server is starting or stopping: try again in a moment.",
+    "file_not_regular": "This file was replaced by a link or a folder: Warden will not touch it."
   },
   "danger": {
     "title": "Delete this server",

@@ -32,8 +32,10 @@ var (
 	editableExt = map[string]bool{".yml": true, ".yaml": true, ".json": true, ".json5": true, ".toml": true,
 		".properties": true, ".cfg": true, ".conf": true, ".txt": true}
 	// Top-level folders that are worlds, logs or downloaded code, never configuration.
-	excludedDirs  = map[string]bool{"logs": true, "libraries": true, "versions": true, "cache": true, ".fabric": true, "crash-reports": true}
-	excludedFiles = map[string]bool{".rcon-cli.env": true, ".rcon-cli.yaml": true}
+	excludedDirs = map[string]bool{"logs": true, "libraries": true, "versions": true, "cache": true, ".fabric": true, "crash-reports": true}
+	// Files holding the RCON password; server.properties also holds Warden's
+	// managed ports, and has its own form that keeps every key.
+	excludedFiles = map[string]bool{".rcon-cli.env": true, ".rcon-cli.yaml": true, "server.properties": true}
 	yamlLine      = regexp.MustCompile(`line (\d+)`)
 )
 
@@ -54,7 +56,8 @@ func isWorldDir(dir string) bool {
 	return err == nil
 }
 
-// safePath checks rel against the editor's rules and returns its absolute path.
+// safePath checks rel against the editor's rules and returns it cleaned. The
+// file itself is then opened through dataRoot, which also stops symlinks.
 func (s *Service) safePath(id, rel string) (string, error) {
 	if rel == "" || strings.ContainsRune(rel, 0) || filepath.IsAbs(rel) || strings.Contains(rel, `\`) {
 		return "", FieldError{"path", "path_invalid"}
@@ -87,7 +90,7 @@ func (s *Service) safePath(id, rel string) (string, error) {
 			return "", FieldError{"path", "path_forbidden"}
 		}
 	}
-	return cur, nil
+	return clean, nil
 }
 
 // ConfigFiles lists the editable configuration files of a server.
@@ -138,14 +141,22 @@ func (s *Service) ReadFile(ctx context.Context, id, rel string) ([]byte, error) 
 	if err != nil {
 		return nil, err
 	}
-	st, err := os.Stat(p)
+	root, err := s.dataRoot(id)
 	if err != nil {
 		return nil, err
+	}
+	defer func() { _ = root.Close() }()
+	st, err := root.Lstat(p)
+	if err != nil {
+		return nil, err
+	}
+	if !st.Mode().IsRegular() {
+		return nil, FieldError{"path", "path_forbidden"}
 	}
 	if st.Size() > maxEditableSize {
 		return nil, FieldError{"path", "file_too_large"}
 	}
-	return os.ReadFile(p)
+	return mcconfig.ReadFile(root, p)
 }
 
 // WriteFile replaces an existing editable file after checking its syntax.
@@ -163,7 +174,15 @@ func (s *Service) WriteFile(ctx context.Context, id, rel string, content []byte)
 	if err := checkSyntax(strings.ToLower(filepath.Ext(p)), content); err != nil {
 		return err
 	}
-	if err := mcconfig.WriteFileAtomic(p, content); err != nil {
+	root, err := s.dataRoot(id)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }()
+	if st, err := root.Lstat(p); err != nil || !st.Mode().IsRegular() {
+		return FieldError{"path", "path_forbidden"}
+	}
+	if err := mcconfig.WriteFileAtomic(root, p, content); err != nil {
 		return err
 	}
 	if err := s.markConfigChanged(ctx, id, []string{"file." + rel}); err != nil {

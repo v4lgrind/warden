@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"os"
-	"path/filepath"
 	"sort"
 
 	"warden/internal/mcconfig"
@@ -36,13 +35,18 @@ func (s *Service) PaperSettings(ctx context.Context, id string) (PaperConfig, er
 	if err := s.paperServer(ctx, id); err != nil {
 		return PaperConfig{}, err
 	}
+	root, err := s.dataRoot(id)
+	if err != nil {
+		return PaperConfig{}, err
+	}
+	defer func() { _ = root.Close() }()
 	pc := PaperConfig{Values: map[string]string{}, Fields: []mcconfig.Field{}}
 	docs := map[string][]byte{}
 	for _, f := range mcconfig.PaperSchema() {
 		file, path := mcconfig.SplitPaperKey(f.Key)
 		doc, ok := docs[file]
 		if !ok {
-			doc, _ = os.ReadFile(s.dataPath(id, file))
+			doc, _ = mcconfig.ReadFile(root, file)
 			docs[file] = doc
 		}
 		if v, ok := mcconfig.YAMLGet(doc, path); ok {
@@ -79,10 +83,18 @@ func (s *Service) UpdatePaperSettings(ctx context.Context, id string, changes ma
 		file, _ := mcconfig.SplitPaperKey(k)
 		byFile[file] = append(byFile[file], k)
 	}
+	if len(keys) == 0 {
+		return s.PaperSettings(ctx, id)
+	}
+	root, err := s.dataRoot(id)
+	if err != nil {
+		return PaperConfig{}, err
+	}
+	defer func() { _ = root.Close() }()
 	// Apply everything in memory first, so a failure writes nothing.
 	out := map[string][]byte{}
 	for file, ks := range byFile {
-		doc, err := os.ReadFile(s.dataPath(id, file))
+		doc, err := mcconfig.ReadFile(root, file)
 		if err != nil && !errors.Is(err, os.ErrNotExist) {
 			return PaperConfig{}, err
 		}
@@ -100,7 +112,7 @@ func (s *Service) UpdatePaperSettings(ctx context.Context, id string, changes ma
 		out[file] = doc
 	}
 	for file, doc := range out {
-		if err := mcconfig.WriteFileAtomic(filepath.Clean(s.dataPath(id, file)), doc); err != nil {
+		if err := mcconfig.WriteFileAtomic(root, file, doc); err != nil {
 			return PaperConfig{}, err
 		}
 	}

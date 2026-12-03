@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { ArrowLeft, TriangleAlert } from 'lucide-vue-next'
 import { describeCrash, describeHealth } from '@/domain/server'
 import { usePhrase } from '@/composables/phrase'
@@ -35,6 +35,7 @@ const SECTIONS = [
 
 const server = computed(() => store.byId(props.id))
 const current = computed(() => SECTIONS.find((s) => s.id === (props.section ?? 'overview')))
+watch(() => current.value?.id, () => (configDirty.value = false))
 const health = computed(() => (server.value ? phrase(describeHealth(server.value)) : ''))
 
 const cause = computed(() => (server.value ? phrase(describeCrash(server.value)) : ''))

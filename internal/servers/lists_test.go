@@ -44,8 +44,64 @@ func (e *env) listFile(t *testing.T, name string) []map[string]any {
 	return out
 }
 
-func TestAddWhitelistOfflineWritesJSON(t *testing.T) {
+// stoppedServer: list edits go to the JSON files only while the container is down.
+func stoppedServer(t *testing.T) *env {
+	t.Helper()
 	e := createdServer(t)
+	if err := e.svc.Stop(ctx(), "survie"); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	if v := e.state(t, "survie"); v.State != servers.StateStopped {
+		t.Fatalf("state = %s", v.State)
+	}
+	return e
+}
+
+func TestListEditWhileStartingIsBusy(t *testing.T) {
+	e := createdServer(t) // running, health "starting": the game may already have read its lists
+	e.withMojang(t, true)
+	if err := e.svc.AddToList(ctx(), "survie", servers.Whitelist, "Notch", ""); !errors.Is(err, servers.ErrBusy) {
+		t.Fatalf("add while starting: %v", err)
+	}
+	if err := e.svc.RemoveFromList(ctx(), "survie", servers.Whitelist, "Notch"); !errors.Is(err, servers.ErrBusy) {
+		t.Fatalf("remove while starting: %v", err)
+	}
+}
+
+func TestListFileSymlinkRefused(t *testing.T) {
+	e := stoppedServer(t)
+	e.withMojang(t, true)
+	outside := filepath.Join(e.dataDir, "warden.yaml")
+	_ = os.WriteFile(outside, []byte("secret: keep\n"), 0o600)
+	_ = os.MkdirAll(e.data(""), 0o755)
+	if err := os.Symlink(outside, e.data("whitelist.json")); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.AddToList(ctx(), "survie", servers.Whitelist, "Notch", ""); err == nil {
+		t.Fatal("list written through a symlink")
+	}
+	if _, err := e.svc.ListEntries(ctx(), "survie", servers.Whitelist); err == nil {
+		t.Fatal("list read through a symlink")
+	}
+	if b, _ := os.ReadFile(outside); string(b) != "secret: keep\n" {
+		t.Fatalf("outside file changed: %q", b)
+	}
+}
+
+func TestBanReasonDoesNotFakeNotFound(t *testing.T) {
+	e := createdServer(t)
+	e.eng.SetHealth("warden-survie", "healthy")
+	e.eng.ExecFunc = func(_ string, cmd []string) (string, error) {
+		return "Banned Notch: " + strings.TrimPrefix(cmd[2], "ban Notch ") + "\n", nil
+	}
+	if err := e.svc.AddToList(ctx(), "survie", servers.Bans, "Notch", "base not found anywhere"); err != nil {
+		t.Fatalf("ban with a reason mentioning 'not found': %v", err)
+	}
+}
+
+func TestAddWhitelistOfflineWritesJSON(t *testing.T) {
+	e := stoppedServer(t)
 	e.withMojang(t, true)
 	if err := e.svc.AddToList(ctx(), "survie", servers.Whitelist, "notch", ""); err != nil {
 		t.Fatal(err)
@@ -66,7 +122,7 @@ func TestAddWhitelistOfflineWritesJSON(t *testing.T) {
 }
 
 func TestBanFileFormat(t *testing.T) {
-	e := createdServer(t)
+	e := stoppedServer(t)
 	e.withMojang(t, true)
 	if err := e.svc.AddToList(ctx(), "survie", servers.Bans, "Notch", "griefing"); err != nil {
 		t.Fatal(err)
@@ -92,7 +148,7 @@ func TestBanFileFormat(t *testing.T) {
 }
 
 func TestOfflineModeUsesOfflineUUID(t *testing.T) {
-	e := createdServer(t)
+	e := stoppedServer(t)
 	e.withMojang(t, false) // Mojang unreachable must not matter
 	if _, err := e.svc.UpdateConfig(ctx(), "survie", map[string]string{"online-mode": "false"}); err != nil {
 		t.Fatal(err)
@@ -106,7 +162,7 @@ func TestOfflineModeUsesOfflineUUID(t *testing.T) {
 }
 
 func TestPlayerNotFoundAndMojangUnavailable(t *testing.T) {
-	e := createdServer(t)
+	e := stoppedServer(t)
 	e.withMojang(t, true)
 	if err := e.svc.AddToList(ctx(), "survie", servers.Whitelist, "nobody_here", ""); !fieldCode(err, "player_not_found") {
 		t.Fatalf("err = %v", err)
@@ -176,7 +232,7 @@ func TestAddWhitelistOnlineUsesRcon(t *testing.T) {
 }
 
 func TestRemoveOffline(t *testing.T) {
-	e := createdServer(t)
+	e := stoppedServer(t)
 	e.withMojang(t, true)
 	_ = e.svc.AddToList(ctx(), "survie", servers.Whitelist, "Notch", "")
 	if err := e.svc.RemoveFromList(ctx(), "survie", servers.Whitelist, "notch"); err != nil {

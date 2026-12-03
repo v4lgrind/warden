@@ -3,6 +3,7 @@ package mcconfig
 import (
 	_ "embed"
 	"encoding/json"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -87,15 +88,15 @@ func Validate(f Field, value string) error {
 			return &ValueError{"config.not_allowed"}
 		}
 	case "number":
-		x, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
-		if err != nil {
+		x, err := strconv.ParseFloat(value, 64)
+		if err != nil || math.IsNaN(x) || math.IsInf(x, 0) {
 			return &ValueError{"config.not_a_number"}
 		}
 		if (f.Min != nil && x < float64(*f.Min)) || (f.Max != nil && x > float64(*f.Max)) {
 			return &ValueError{"config.out_of_range"}
 		}
 	case "int":
-		n, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
+		n, err := strconv.ParseInt(value, 10, 64)
 		if err != nil {
 			return &ValueError{"config.not_a_number"}
 		}

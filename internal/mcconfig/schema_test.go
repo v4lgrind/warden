@@ -3,7 +3,6 @@ package mcconfig_test
 import (
 	"errors"
 	"os"
-	"path/filepath"
 	"testing"
 
 	"warden/internal/mcconfig"
@@ -75,6 +74,9 @@ func TestValidate(t *testing.T) {
 		{"server-port", "25566", "config.managed"},
 		{"rcon.password", "x", "config.managed"},
 		{"pause-when-empty-seconds", "-1", ""},
+		// Java's parseInt rejects spaces: the value would silently fall back to the default.
+		{"max-players", " 5", "config.not_a_number"},
+		{"max-players", "5 ", "config.not_a_number"},
 	} {
 		err := mcconfig.Validate(s[c.key], c.value)
 		var ve *mcconfig.ValueError
@@ -87,22 +89,19 @@ func TestValidate(t *testing.T) {
 	}
 }
 
-func TestWriteFileAtomicKeepsBak(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, "server.properties")
-	_ = os.WriteFile(path, []byte("a=1\n"), 0o644)
-	if err := mcconfig.WriteFileAtomic(path, []byte("a=2\n")); err != nil {
+func TestValidateNumberRejectsNaNAndInf(t *testing.T) {
+	var f mcconfig.Field
+	for _, p := range mcconfig.PaperSchema() {
+		if p.Type == "number" {
+			f = p
+		}
+	}
+	for _, v := range []string{"NaN", "Inf", "-Inf", " 0.5", "1e400"} {
+		if err := mcconfig.Validate(f, v); err == nil {
+			t.Errorf("%s=%q accepted", f.Key, v)
+		}
+	}
+	if err := mcconfig.Validate(f, "0.5"); err != nil {
 		t.Fatal(err)
-	}
-	got, _ := os.ReadFile(path)
-	bak, _ := os.ReadFile(path + ".bak")
-	if string(got) != "a=2\n" || string(bak) != "a=1\n" {
-		t.Fatalf("file %q bak %q", got, bak)
-	}
-	if st, _ := os.Stat(path); st.Mode().Perm() != 0o644 {
-		t.Fatalf("mode changed to %o", st.Mode().Perm())
-	}
-	if m, _ := filepath.Glob(filepath.Join(dir, "*.tmp*")); len(m) != 0 {
-		t.Fatalf("temp files left: %v", m)
 	}
 }

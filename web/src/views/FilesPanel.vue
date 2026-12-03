@@ -40,7 +40,10 @@ onMounted(async () => {
     error.value = errorText(e)
   }
 })
-onBeforeUnmount(() => editor?.destroy())
+onBeforeUnmount(() => {
+  editor?.destroy()
+  emit('dirty', false)
+})
 
 async function open(path: string) {
   if (dirty.value && !window.confirm?.(t('files.discard'))) return

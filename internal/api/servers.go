@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"warden/internal/mcconfig"
 	"warden/internal/mcversions"
 	"warden/internal/servers"
 )
@@ -73,6 +74,10 @@ func writeServiceError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusConflict, "not_paper")
 	case errors.Is(err, servers.ErrNotRunning):
 		writeError(w, http.StatusConflict, "server_not_running")
+	case errors.Is(err, servers.ErrBusy):
+		writeError(w, http.StatusConflict, "server_busy")
+	case errors.Is(err, mcconfig.ErrNotRegular):
+		writeError(w, http.StatusConflict, "file_not_regular")
 	case isCatalogError(err):
 		writeError(w, http.StatusBadGateway, "catalog_unavailable")
 	default:

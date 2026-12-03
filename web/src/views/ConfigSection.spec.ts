@@ -137,4 +137,19 @@ describe('ConfigSection', () => {
     const w2 = await mountConfig({}, vanilla)
     expect(w2.find('[data-test="config-tab-paper"]').exists()).toBe(false)
   })
+
+  it('le rail d’actions revient quand on quitte la configuration sans enregistrer', async () => {
+    const w = await mountConfig()
+    const rail = () => w.get('[data-test="server-actions"]').classes()
+    await field(w, 'difficulty').get('select').setValue('hard')
+    expect(rail()).toContain('rail-hidden')
+    // Unsaved Server edits still count while another sub-tab is open.
+    await w.get('[data-test="config-tab-paper"]').trigger('click')
+    await flushPromises()
+    expect(rail()).toContain('rail-hidden')
+    await w.findAll('[data-test="section-tab"]')[0]!.trigger('click')
+    await flushPromises()
+    expect(w.find('[data-test="config"]').exists()).toBe(false)
+    expect(rail()).not.toContain('rail-hidden')
+  })
 })

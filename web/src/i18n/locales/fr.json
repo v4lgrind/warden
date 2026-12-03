@@ -176,7 +176,9 @@
     "syntax_error": "Erreur de syntaxe.",
     "path_invalid": "Chemin invalide.",
     "path_forbidden": "Ce fichier ne peut pas être modifié ici.",
-    "file_too_large": "Fichier trop volumineux (1 Mio max)."
+    "file_too_large": "Fichier trop volumineux (1 Mio max).",
+    "server_busy": "Le serveur démarre ou s'arrête : réessaie dans un instant.",
+    "file_not_regular": "Ce fichier a été remplacé par un lien ou un dossier : Warden refuse d'y toucher."
   },
   "danger": {
     "title": "Supprimer ce serveur",

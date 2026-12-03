@@ -35,6 +35,8 @@ const (
 var (
 	ErrNotFound   = errors.New("servers: not found")
 	ErrNotRunning = errors.New("servers: server not running")
+	// ErrBusy: the server is starting or stopping; the action has to wait.
+	ErrBusy = errors.New("servers: server is starting or stopping")
 )
 
 // FieldError is a validation error tied to a form field.

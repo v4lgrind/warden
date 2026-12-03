@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { onMounted, reactive } from 'vue'
 import { X } from 'lucide-vue-next'
-import { ApiError } from '@/api/client'
 import { addToList, getList, LIST_KINDS, removeFromList, type ListEntry, type ListKind } from '@/api/lists'
 import type { ServerSummary } from '@/domain/server'
 import { useErrorText } from '@/composables/errors'
@@ -42,7 +41,7 @@ async function add(kind: ListKind) {
     l.reason = ''
     await load(kind)
   } catch (e) {
-    l.error = e instanceof ApiError ? errorText(e) : errorText(e)
+    l.error = errorText(e)
   } finally {
     l.busy = false
   }

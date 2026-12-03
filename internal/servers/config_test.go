@@ -196,3 +196,53 @@ func TestNeedsRestart(t *testing.T) {
 		t.Fatalf("pending after restart = %v", v.PendingChanges)
 	}
 }
+
+func TestConfigBakSymlinkNotFollowed(t *testing.T) {
+	e := createdServer(t)
+	e.withRealProperties(t)
+	outside := filepath.Join(e.dataDir, "warden.yaml")
+	_ = os.WriteFile(outside, []byte("secret: keep\n"), 0o600)
+	if err := os.Symlink(outside, e.propsPath()+".bak"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.UpdateConfig(ctx(), "survie", map[string]string{"difficulty": "hard"}); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(outside); string(b) != "secret: keep\n" {
+		t.Fatalf("outside file overwritten through server.properties.bak: %q", b)
+	}
+}
+
+func TestConfigSymlinkedPropertiesRefused(t *testing.T) {
+	e := createdServer(t)
+	outside := filepath.Join(e.dataDir, "warden.yaml")
+	_ = os.WriteFile(outside, []byte("oidc_secret=abc\n"), 0o600)
+	_ = os.MkdirAll(filepath.Dir(e.propsPath()), 0o755)
+	if err := os.Symlink(outside, e.propsPath()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.GetConfig(ctx(), "survie"); !errors.Is(err, mcconfig.ErrNotRegular) {
+		t.Fatalf("GetConfig through symlink: %v", err)
+	}
+	if _, err := e.svc.UpdateConfig(ctx(), "survie", map[string]string{"difficulty": "hard"}); !errors.Is(err, mcconfig.ErrNotRegular) {
+		t.Fatalf("UpdateConfig through symlink: %v", err)
+	}
+	if b, _ := os.ReadFile(outside); string(b) != "oidc_secret=abc\n" {
+		t.Fatalf("outside file changed: %q", b)
+	}
+}
+
+func TestEmptyUpdateWritesNothing(t *testing.T) {
+	e := createdServer(t)
+	e.withRealProperties(t)
+	e.eng.SetHealth("warden-survie", "healthy")
+	if _, err := e.svc.UpdateConfig(ctx(), "survie", map[string]string{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(e.propsPath() + ".bak"); !os.IsNotExist(err) {
+		t.Fatal("empty update rewrote the file")
+	}
+	if v := e.state(t, "survie"); v.NeedsRestart {
+		t.Fatal("empty update asks for a restart")
+	}
+}
