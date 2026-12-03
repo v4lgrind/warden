@@ -98,6 +98,10 @@ type CreateInput struct {
 	MemoryMB      int
 	Port          int // 0 picks the first free port
 	EULA          bool
+	// BackupSchedule: nil keeps the default (every night at 4:00), "" disables.
+	BackupSchedule *string
+	// BackupKeep: automatic backups kept (0: defaults.backup_retention).
+	BackupKeep int
 }
 
 // Service runs Minecraft servers.
@@ -121,6 +125,8 @@ type Service struct {
 	VitalsEvery time.Duration
 	// LogFlushAfter: a log quiet this long ends the entry in progress (default 2 s).
 	LogFlushAfter time.Duration
+	// Location is the time zone of backup schedules (default time.Local).
+	Location *time.Location
 	// DiskUsage reports free and total bytes of a path (default: statfs).
 	DiskUsage func(path string) (free, total uint64, err error)
 
@@ -467,12 +473,31 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (View, error) {
 	if !in.EULA {
 		return View{}, FieldError{"eula", "eula_required"}
 	}
+	schedule, keep := defaultBackupSchedule, in.BackupKeep
+	if in.BackupSchedule != nil {
+		schedule = *in.BackupSchedule
+	}
+	if keep == 0 {
+		keep = s.Config.Defaults.BackupRetention
+	}
+	if keep == 0 {
+		keep = defaultBackupKeep
+	}
+	if err := ValidateSchedule(schedule, keep); err != nil {
+		var fe FieldError
+		if errors.As(err, &fe) {
+			fe.Field = map[string]string{"spec": "backupSchedule", "keep": "backupKeep"}[fe.Field]
+			return View{}, fe
+		}
+		return View{}, err
+	}
 
 	pw := make([]byte, 32)
 	if _, err := rand.Read(pw); err != nil {
 		return View{}, err
 	}
-	sv := Server{Name: in.Name, Type: in.Type, MCVersion: in.Version, Port: in.Port, MemoryMB: in.MemoryMB, CreatedAt: s.now().UTC()}
+	sv := Server{Name: in.Name, Type: in.Type, MCVersion: in.Version, Port: in.Port, MemoryMB: in.MemoryMB, CreatedAt: s.now().UTC(),
+		BackupSchedule: schedule, BackupKeep: keep}
 	rcon := hex.EncodeToString(pw)
 	if sv.ID, err = s.insert(ctx, sv, rcon); err != nil {
 		return View{}, err
@@ -503,8 +528,10 @@ func (s *Service) insert(ctx context.Context, sv Server, rcon string) (string, e
 			id = fmt.Sprintf("%s-%d", base, n)
 		}
 		_, err := s.DB.ExecContext(ctx,
-			`INSERT INTO servers(id, name, type, mc_version, port, memory_mb, rcon_password, created_at, desired_state) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'running')`,
-			id, sv.Name, sv.Type, sv.MCVersion, sv.Port, sv.MemoryMB, rcon, sv.CreatedAt.Format(time.RFC3339Nano))
+			`INSERT INTO servers(id, name, type, mc_version, port, memory_mb, rcon_password, created_at, desired_state,
+				backup_schedule, backup_keep, backup_last_slot) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'running', ?, ?, ?)`,
+			id, sv.Name, sv.Type, sv.MCVersion, sv.Port, sv.MemoryMB, rcon, sv.CreatedAt.Format(time.RFC3339Nano),
+			sv.BackupSchedule, sv.BackupKeep, sv.CreatedAt.Format(time.RFC3339Nano))
 		if err == nil {
 			return id, nil
 		}

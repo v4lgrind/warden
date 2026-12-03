@@ -13,3 +13,6 @@ func SetMaxLogBytes(n int64) (restore func()) {
 	maxLogBytes = n
 	return func() { maxLogBytes = old }
 }
+
+// SchedulerTick runs one pass of the backup scheduler.
+func (s *Service) SchedulerTick(ctx context.Context) { s.schedulerTick(ctx) }

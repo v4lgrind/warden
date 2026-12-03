@@ -16,6 +16,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	_ "time/tzdata" // backup schedules use TZ even in a minimal container
 
 	"warden/internal/api"
 	"warden/internal/audit"
@@ -74,6 +75,7 @@ func run(ctx context.Context, environ []string, stderr io.Writer) error {
 			_, _ = fmt.Fprintf(stderr, "reconcile: %v\n", err)
 		}
 		go svc.Supervise(ctx)
+		go svc.RunScheduler(ctx)
 	}
 
 	ln, err := net.Listen("tcp", cfg.Config.Server.Listen)

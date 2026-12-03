@@ -19,6 +19,8 @@ services:
       - "${DOCKER_GID:-999}"
     environment:
       WARDEN_DATA_DIR: ${WARDEN_DATA_DIR:-/srv/warden}
+      # Time zone of scheduled backups ("every night at 4:00"), e.g. Europe/Paris.
+      TZ: ${TZ:-UTC}
     volumes:
       # Same path inside and outside: Warden will bind-mount server folders by host path (J1).
       - ${WARDEN_DATA_DIR:-/srv/warden}:${WARDEN_DATA_DIR:-/srv/warden}
