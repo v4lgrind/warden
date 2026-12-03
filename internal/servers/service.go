@@ -765,6 +765,10 @@ func (s *Service) Delete(ctx context.Context, id, confirmName string) error {
 	if err := Archive(s.serverDir(id), archive); err != nil {
 		return err
 	}
+	if st, err := os.Stat(archive); err == nil {
+		_, _ = s.DB.ExecContext(ctx, `INSERT INTO backups(server_id, server_name, kind, file, size_bytes, created_at) VALUES (?, ?, 'deleted', ?, ?, ?)`,
+			id, sv.Name, id+"/"+filepath.Base(archive), st.Size(), s.now().UTC().Format(time.RFC3339Nano))
+	}
 	if err := os.RemoveAll(s.serverDir(id)); err != nil {
 		return err
 	}

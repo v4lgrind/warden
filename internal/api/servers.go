@@ -102,6 +102,16 @@ func writeServiceError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusRequestEntityTooLarge, "log_too_large")
 	case errors.Is(err, servers.ErrLogUnreadable):
 		writeError(w, http.StatusUnprocessableEntity, "log_unreadable")
+	case errors.Is(err, servers.ErrBackupRunning):
+		writeError(w, http.StatusConflict, "backup_running")
+	case errors.Is(err, servers.ErrDiskFull):
+		writeError(w, http.StatusConflict, "disk_full")
+	case errors.Is(err, servers.ErrBackupNotFound):
+		writeError(w, http.StatusNotFound, "backup_not_found")
+	case errors.Is(err, servers.ErrNotDeletedKind):
+		writeError(w, http.StatusConflict, "backup_not_deleted_kind")
+	case errors.Is(err, servers.ErrArchiveInvalid):
+		writeError(w, http.StatusUnprocessableEntity, "archive_invalid")
 	case errors.Is(err, mcconfig.ErrNotRegular):
 		writeError(w, http.StatusConflict, "file_not_regular")
 	case isCatalogError(err):

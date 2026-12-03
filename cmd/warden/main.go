@@ -74,6 +74,10 @@ func run(ctx context.Context, environ []string, stderr io.Writer) error {
 		if err := svc.Reconcile(ctx); err != nil {
 			_, _ = fmt.Fprintf(stderr, "reconcile: %v\n", err)
 		}
+		// Archives of servers deleted before J3 have no row yet.
+		if err := svc.ImportOrphanArchives(ctx); err != nil {
+			_, _ = fmt.Fprintf(stderr, "backups: %v\n", err)
+		}
 		go svc.Supervise(ctx)
 		go svc.RunScheduler(ctx)
 	}

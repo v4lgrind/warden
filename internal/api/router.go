@@ -66,6 +66,14 @@ func NewRouter(d Deps) http.Handler {
 	protected("PUT /api/servers/{id}/files/{path...}", d.handleWriteFile)
 	protected("PATCH /api/servers/{id}/settings", d.handlePatchSettings)
 	protected("POST /api/servers/{id}/crash/seen", d.handleCrashSeen)
+	protected("GET /api/servers/{id}/backups", d.handleListBackups)
+	protected("POST /api/servers/{id}/backups", d.handleStartBackup)
+	protected("PUT /api/servers/{id}/backups/schedule", d.handlePutSchedule)
+	protected("DELETE /api/servers/{id}/backups/{bid}", d.handleDeleteBackup)
+	protected("POST /api/servers/{id}/backups/{bid}/restore", d.handleRestore)
+	protected("GET /api/backups", d.handleBackupOverview)
+	protected("GET /api/backups/{bid}/download", d.handleDownloadBackup)
+	protected("DELETE /api/backups/{bid}", d.handleDeleteArchive)
 	protected("DELETE /api/servers/{id}", d.handleDeleteServer)
 	protected("POST /api/servers/{id}/start", d.handleAction(func(s *servers.Service) func(*http.Request, string) error {
 		return func(r *http.Request, id string) error { return s.Start(r.Context(), id) }
