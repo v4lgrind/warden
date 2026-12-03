@@ -13,7 +13,7 @@ import App from '@/App.vue'
 let mounted: VueWrapper | undefined
 let calls: ReturnType<typeof mockApi>['calls']
 
-async function mountConfig(extra: Record<string, Handler> = {}, servers = fixtureServers) {
+async function mountConfig(extra: Record<string, Handler> = {}, servers = fixtureServers, path = '/servers/survie/config') {
   ;({ calls } = mockApi({
     'GET /api/servers': () => [200, servers],
     'GET /api/servers/survie/config': () => [200, structuredClone(configFixture)],
@@ -22,7 +22,7 @@ async function mountConfig(extra: Record<string, Handler> = {}, servers = fixtur
   }))
   vi.stubGlobal('WebSocket', FakeWebSocket)
   const router = createRouter({ history: createMemoryHistory(), routes })
-  await router.push('/servers/survie/config')
+  await router.push(path)
   mounted = mount(App, { global: { plugins: [i18n, router] }, attachTo: document.body })
   await flushPromises()
   return mounted
@@ -48,6 +48,15 @@ describe('ConfigSection', () => {
     expect(field(w, 'online-mode').get('[role="switch"]').attributes('aria-checked')).toBe('true')
     expect((field(w, 'motd').get('input').element as HTMLInputElement).value).toBe('§aBienvenue')
     expect(field(w, 'level-seed').text()).toContain('nouveaux mondes')
+  })
+
+  it('monde déjà généré : ses réglages de génération sont figés, avec la raison', async () => {
+    const w = await mountConfig({ 'GET /api/servers/survie/config': () => [200, { ...structuredClone(configFixture), worldExists: true }] })
+    const seed = field(w, 'level-seed')
+    expect(seed.get('input').attributes('disabled')).toBeDefined()
+    expect(seed.text()).toContain('Fixé à la création du monde : pour le changer, il faut un nouveau monde.')
+    expect(seed.text()).not.toContain('nouveaux mondes')
+    expect(field(w, 'difficulty').get('select').attributes('disabled')).toBeUndefined()
   })
 
   it('les réglages avancés sont repliés, puis révélés', async () => {
@@ -151,5 +160,13 @@ describe('ConfigSection', () => {
     await flushPromises()
     expect(w.find('[data-test="config"]').exists()).toBe(false)
     expect(rail()).not.toContain('rail-hidden')
+  })
+
+  it('?tab=warden ouvre le sous-onglet Warden ; le bandeau nomme la RAM', async () => {
+    const servers = [{ ...fixtureServers[0]!, needsRestart: true, pendingChanges: ['warden.memory'] }, ...fixtureServers.slice(1)]
+    const w = await mountConfig({}, servers, '/servers/survie/config?tab=warden')
+    expect(w.find('[data-test="warden-settings"]').exists()).toBe(true)
+    expect(w.get('[data-test="config-tab-warden"]').attributes('aria-selected')).toBe('true')
+    expect(w.get('[data-test="restart-banner"]').text()).toContain('En attente : RAM')
   })
 })

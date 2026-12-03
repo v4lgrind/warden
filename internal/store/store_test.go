@@ -1,10 +1,12 @@
 package store_test
 
 import (
+	"context"
 	"database/sql"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/pressly/goose/v3"
 
@@ -50,7 +52,7 @@ func TestOpenAppliesMigrations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v != 5 {
+	if v != 6 {
 		t.Fatalf("version = %d", v)
 	}
 	if _, err := db.Exec(`INSERT INTO audit_events(at, action, target) VALUES ('2026-12-02T10:00:00Z', 'server.start', 'survie')`); err != nil {
@@ -65,7 +67,7 @@ func TestOpenIsIdempotent(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = db.Close() }()
-	if v, _ := goose.GetDBVersion(db); v != 5 {
+	if v, _ := goose.GetDBVersion(db); v != 6 {
 		t.Fatalf("version = %d", v)
 	}
 }
@@ -78,5 +80,32 @@ func TestDatabaseFileMode(t *testing.T) {
 	}
 	if st.Mode().Perm() != 0o600 {
 		t.Fatalf("perm = %o", st.Mode().Perm())
+	}
+}
+
+func TestPurgeKeepsRecent(t *testing.T) {
+	db, _ := open(t)
+	now := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
+	for _, days := range []int{31, 29} {
+		at := now.AddDate(0, 0, -days).Format(time.RFC3339Nano)
+		if _, err := db.Exec(`INSERT INTO audit_events(at, action, target) VALUES (?, 'server.start', 's')`, at); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(`INSERT INTO events(at, server_id, kind) VALUES (?, 's', 'crash')`, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := store.Purge(context.Background(), db, now.AddDate(0, 0, -30)); err != nil {
+		t.Fatal(err)
+	}
+	for _, table := range []string{"audit_events", "events"} {
+		var n int
+		var at string
+		if err := db.QueryRow(`SELECT COUNT(*), MAX(at) FROM `+table).Scan(&n, &at); err != nil {
+			t.Fatal(err)
+		}
+		if n != 1 || at != now.AddDate(0, 0, -29).Format(time.RFC3339Nano) {
+			t.Fatalf("%s: n=%d at=%s", table, n, at)
+		}
 	}
 }

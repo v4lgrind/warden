@@ -27,5 +27,24 @@ export function useFormat() {
     return rtf.format(0, 'minute')
   }
 
-  return { number, gigabytes, relative }
+  // Disk sizes in decimal units, like file managers: 52 428 800 → "52,4 Mo".
+  const bytes = (n: number) => {
+    const units = ['byte', 'kilobyte', 'megabyte', 'gigabyte', 'terabyte'] as const
+    let i = 0
+    while (n >= 1000 && i < units.length - 1) {
+      n /= 1000
+      i++
+    }
+    return new Intl.NumberFormat(locale.value, {
+      style: 'unit',
+      unit: units[i],
+      unitDisplay: 'short',
+      maximumFractionDigits: n < 10 && i > 0 ? 1 : n < 100 && i > 0 ? 1 : 0,
+    }).format(n)
+  }
+
+  const dateTime = (iso: string) =>
+    new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso))
+
+  return { number, gigabytes, relative, bytes, dateTime }
 }

@@ -30,6 +30,18 @@ type serverJSON struct {
 	NeedsRestart bool `json:"needsRestart"`
 	// PendingChanges: what will change at the next start ("props.difficulty", "file.config/x.json").
 	PendingChanges []string `json:"pendingChanges,omitempty"`
+	// Autostart: started with Warden (and the machine).
+	Autostart bool `json:"autostart"`
+	// LogAlert: errors flagged in the logs since the admin last opened them.
+	LogAlert bool `json:"logAlert"`
+	// LastCrash: a crash the admin has not marked seen (null: none).
+	LastCrash *lastCrashJSON `json:"lastCrash"`
+}
+
+type lastCrashJSON struct {
+	EventID int64  `json:"eventId"`
+	At      string `json:"at"`
+	Cause   string `json:"cause"`
 }
 
 type crashJSON struct {
@@ -44,9 +56,17 @@ func toJSON(v servers.View) serverJSON {
 		State: v.State, StateSince: v.Since.UTC().Format(time.RFC3339), Players: v.Players,
 		NeedsRestart:   v.NeedsRestart,
 		PendingChanges: v.PendingChanges,
+		Autostart:      v.Autostart,
+		LogAlert:       v.LogAlert,
 	}
 	if v.Crash != "" {
-		j.Crash = &crashJSON{Reason: v.Crash}
+		j.Crash = &crashJSON{Reason: v.Crash, Attempt: v.CrashAttempts, MaxAttempts: servers.MaxCrashAttempts}
+	}
+	if v.Memory != nil {
+		j.Memory = map[string]int{"usedMb": v.Memory.UsedMB, "limitMb": v.Memory.LimitMB}
+	}
+	if c := v.LastCrash; c != nil {
+		j.LastCrash = &lastCrashJSON{EventID: c.EventID, At: c.At.UTC().Format(time.RFC3339), Cause: c.Cause}
 	}
 	return j
 }
@@ -76,6 +96,22 @@ func writeServiceError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusConflict, "server_not_running")
 	case errors.Is(err, servers.ErrBusy):
 		writeError(w, http.StatusConflict, "server_busy")
+	case errors.Is(err, servers.ErrLogNotFound):
+		writeError(w, http.StatusNotFound, "log_not_found")
+	case errors.Is(err, servers.ErrLogTooLarge):
+		writeError(w, http.StatusRequestEntityTooLarge, "log_too_large")
+	case errors.Is(err, servers.ErrLogUnreadable):
+		writeError(w, http.StatusUnprocessableEntity, "log_unreadable")
+	case errors.Is(err, servers.ErrBackupRunning):
+		writeError(w, http.StatusConflict, "backup_running")
+	case errors.Is(err, servers.ErrDiskFull):
+		writeError(w, http.StatusConflict, "disk_full")
+	case errors.Is(err, servers.ErrBackupNotFound):
+		writeError(w, http.StatusNotFound, "backup_not_found")
+	case errors.Is(err, servers.ErrNotDeletedKind):
+		writeError(w, http.StatusConflict, "backup_not_deleted_kind")
+	case errors.Is(err, servers.ErrArchiveInvalid):
+		writeError(w, http.StatusUnprocessableEntity, "archive_invalid")
 	case errors.Is(err, mcconfig.ErrNotRegular):
 		writeError(w, http.StatusConflict, "file_not_regular")
 	case isCatalogError(err):
@@ -127,7 +163,8 @@ func (d Deps) handleDefaults(w http.ResponseWriter, r *http.Request) {
 		writeServiceError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"memoryMb": mem, "port": port})
+	writeJSON(w, http.StatusOK, map[string]any{"memoryMb": mem, "port": port,
+		"backupSchedule": servers.DefaultBackupSchedule, "backupKeep": d.Servers.Config.Defaults.BackupRetention})
 }
 
 func (d Deps) handleCreateServer(w http.ResponseWriter, r *http.Request) {
@@ -141,12 +178,18 @@ func (d Deps) handleCreateServer(w http.ResponseWriter, r *http.Request) {
 		MemoryMB int    `json:"memoryMb"`
 		Port     int    `json:"port"`
 		EULA     bool   `json:"eula"`
+		// BackupSchedule: absent keeps the default (every night at 4:00), "" disables.
+		BackupSchedule *string `json:"backupSchedule"`
+		BackupKeep     int     `json:"backupKeep"`
+		// World: options of the world generated at the first start.
+		World map[string]string `json:"world"`
 	}
 	if !decodeJSON(w, r, &in) {
 		return
 	}
 	v, err := d.Servers.Create(r.Context(), servers.CreateInput{
 		Name: in.Name, Type: in.Type, Version: in.Version, MemoryMB: in.MemoryMB, Port: in.Port, EULA: in.EULA,
+		BackupSchedule: in.BackupSchedule, BackupKeep: in.BackupKeep, World: in.World,
 	})
 	if err != nil {
 		writeServiceError(w, err)

@@ -342,10 +342,10 @@ The last block of the server overview: no fill, a 1px Seam border, a heading, an
 A white card with a fixed-height Warm Linen well (360px; half the viewport on phones) in monospace, keeping the last 500 lines and auto-scrolling unless the reader has scrolled up. Typed commands echo in bold with a "> " prefix, replies in ok-green, errors in brick in the UI font, connection notices in Driftwood. RCON connection chatter is filtered server-side. The prompt is disabled with an explanatory placeholder while the server is not online; ↑/↓ recall history.
 
 ### Vitals Card
-Replaces KPI tiles on the server page: one white card in a three-column row of the players Numeral, the memory readout over its meter, and a CPU Meta line. It stacks to one column under 900px and only appears when the server is online and its player count is known. Until metrics arrive (J3) it shows only the players; the spoken status line then names the port players join on.
+Replaces KPI tiles on the server page, live over a WebSocket (reconnects 1 s → 10 s). One white card: the players Numeral (with names when a few are online), then four labelled columns, each a Meta label over one 700 value: Main thread ("0.1 ms of 50", a meter that turns warn above 40 ms, "P95: 0.2 ms" in Driftwood under it), TPS, Processor ("0.1 core of 4"; an idle server says "Less than 0.1 core of 4", never "0 cores") and Memory ("2 of 3.8 GB", over its meter; the label is not repeated in the value). A missing value reads "n/a". It stacks to one column under 900px.
 
 ### Settings Form (Configuration)
-Generated from the API's field list, never hand-written per key. White cards per category (Game, Players, World…) with an 800 heading; each field is a 700 label, the technical key in small Driftwood monospace on the right, the control (select for enums with translated values, number input with min/max, switch, text), then one Driftwood help line. Fields that only affect new worlds add a bold "Only applies to new worlds." Managed keys (port, RCON) are disabled with a lock icon and "Managed by Warden"; secrets show as empty password fields ("Unchanged"). Advanced settings are folded behind a checkbox; the search matches label or key and also reaches advanced ones. Keys Warden does not know appear under "Other keys in the file" as text. A changed field gets a Warm Linen tint. The MOTD shows a live preview on a dark slab with Minecraft's § colours, the server list's own look whatever the theme.
+Generated from the API's field list, never hand-written per key. White cards per category (Game, Players, World…) with an 800 heading; each field is a 700 label, the technical key in small Driftwood monospace on the right, the control (select for enums with translated values, number input with min/max, switch, text), then one Driftwood help line. Fields that only affect new worlds add a bold "Only applies to new worlds." while the world does not exist yet; once it is generated they are disabled like managed keys, with the lock icon and "Set when the world was created: changing it needs a new world." (the folder name, level-name, stays editable: a new name loads or creates another world). Managed keys (port, RCON) are disabled with a lock icon and "Managed by Warden"; secrets show as empty password fields ("Unchanged"). Advanced settings are folded behind a checkbox; the search matches label or key and also reaches advanced ones. Keys Warden does not know appear under "Other keys in the file" as text. A changed field gets a Warm Linen tint. The MOTD shows a live preview on a dark slab with Minecraft's § colours, the server list's own look whatever the theme.
 
 ### Save Bar
 Edits are never saved on change. While anything differs, a bar sticks to the bottom of the section: "N changes" in 700 ink on the left, a secondary Cancel and the orange Save on the right. Under 720px it sits above the bottom bar, full width, and the server's thumb rail (Stop/Restart) hides until the changes are saved or cancelled. A 422 lands as a brick line under the field it names; "Saved." in ok-green confirms and clears when the user switches tab.
@@ -358,6 +358,36 @@ Four white cards in an auto-fill grid (min 320px): whitelist, operators, banned 
 
 ### File Editor
 The fallback for mod and plugin configs, in Configuration › Files: a filterable list of editable files on the left (monospace, current file as an ink pill), CodeMirror on the right with Warden's tokens (white surface, Warm Linen gutter, orange caret and focus ring), loaded on demand. It shares the Save Bar. A syntax error refuses the save, tints the line brick and names it ("Syntax error on line 3: nothing was saved."). A Driftwood line reminds that a .bak copy is kept. Under 900px the list stacks above the editor.
+
+### Crash Notice (relaunched server)
+When Warden relaunched a server by itself, the overview opens with a full-width warn-tint band, not the brick Crash Alert: a Lucide triangle-alert in warn, one 700 sentence "Crashed at 14:44 (force-killed) · restarted by itself", then secondary "Seen" and "See the logs", and, only when the cause is out of memory, the primary "Increase memory" rightmost (it opens Configuration › Warden). The cause is a short phrase: out of memory, force-killed (exit 137), "code N", stopped responding. "Seen" dismisses it for good. On phones the buttons drop under the sentence.
+
+### Server Card Badges
+A card may carry two extra pills after the State Pill, on the same row (wrapping): "Crashed" in brick tint after an automatic relaunch the admin has not seen, and "Errors in the logs" in warn tint after an error once the server has started. Opening the Logs tab clears the second; "Seen" on the Crash Notice clears the first. The unresponsive state is a warn State Pill and a spoken line ("Not responding for 3 minutes"); it keeps Stop and Restart.
+
+### Log Viewer (Logs tab)
+A toolbar of the file select (latest.log is "current session", older files by date), three level chips (Info, Warning, Error; all ink when on, Ink-Is-Active), a search field (debounced 300 ms) and a secondary "Next error (n)" rightmost, disabled as "No errors". Below, a Warm Linen well of rows: time in Driftwood tabular figures, then the message in the UI font; warnings in warn, errors and their stack lines in brick. The error the reader jumped to gets a 2px ink outline, not a side bar. "Older lines" at the top loads the previous page. RCON connection chatter is hidden, as in the Console.
+
+### Backups (Backups tab)
+Three white cards. "Back up now": a note field and the orange "Back up" rightmost (stacked on phones). "Automatic backups": the Schedule Editor and its own Save. "Backups": a head with the disk readout on the right (a hard-drive icon, "23.1 GB free of 71.7 GB", brick when under 10% free), then one row per archive: date and time in 700, a neutral kind tag (Auto, Manual, Safety, Archive; Warm Linen sunk, never a state colour), size and note in Driftwood, and Download, Restore, Delete as text buttons with icons (Delete in brick). Under 720px the three actions become 44px icon buttons on one line, their labels kept for screen readers. Restore and Delete confirm inside the row (Inline Confirm: the question, Cancel, then the action, brick for Delete), never in a dialog. A restore says beforehand that a safety backup is taken first.
+
+### Schedule Editor
+A segmented preset control (Off, Every 6 h, Nightly, Weekly, Advanced; the selected one an ink pill) that scrolls sideways on phones instead of wrapping. Under it, on one wrapping row: the hour select (and the day for Weekly) or, for Advanced, a cron field; then "Kept" (1–100). A Driftwood line lists the next three runs in local time. On a sunk background (the create form) the preset track is lifted to white.
+
+### Backups Page
+One white card listing every server: its name as an ink link, "3 backups · 167 MB" (or "No backup yet") in Driftwood, and on the right "Last: 4 minutes ago" over "Next: Dec 4, 04:00". The disk readout sits beside the page title. A second card, "Deleted servers", lists the archives deleted servers left behind (never erased on their own), each with Download and Delete.
+
+### Journal
+Page title, then a two-option segmented control (Server events, Your actions) and a server select. One white card of rows: date in Driftwood tabular figures on the left, a full sentence on the right ("Auto backup of Survie done (55.9 MB).", "Survie crashed (force-killed)."). Only problems take a colour: failures and crashes in brick, lag and slow starts in warn; everything else is ink. "Show more" appends the next page.
+
+### Warden Settings (Configuration › Warden)
+A fourth Configuration sub-tab for what Warden itself owns: name (40 characters), memory in GB ("Applies at the next start") and a "Start with the machine" checkbox with one Driftwood line. It shares the Save Bar and the Restart Banner names memory as "RAM".
+
+### Create Form: Backups Block
+At the end of the Create Form, above the submit, a sunk block with the schedule as a 700 sentence ("Backups: nightly at 4 am, 7 kept") and an underlined "Change" text button that opens the Schedule Editor in place ("Close" folds it).
+
+### Create Form: World Block
+Under the Backups Block, the same sunk block for the world's options: "World: Normal, random seed" (then "hardcore", "no structures", "seed 12345" as chosen) and an underlined "World options" text button. Open, it says once that these options are set when the world is created, then shows Hardcore, Seed, World type and Structures as Settings Form fields, lined up with the block's text. Only values that differ from Minecraft's defaults are sent; a refused value opens the block and lands under its field.
 
 ## Do's and Don'ts
 

@@ -16,6 +16,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	_ "time/tzdata" // backup schedules use TZ even in a minimal container
 
 	"warden/internal/api"
 	"warden/internal/audit"
@@ -62,11 +63,23 @@ func run(ctx context.Context, environ []string, stderr io.Writer) error {
 	}
 	defer func() { _ = db.Close() }()
 
+	go purgeJournal(ctx, stderr, db, cfg.Config.Journal.RetentionDays)
+
 	rec := &audit.Recorder{DB: db}
 	catalog := &mcversions.Catalog{}
 	svc := newServers(ctx, stderr, db, catalog, &cfg.Config, dataDir, rec)
 	if svc != nil {
 		defer svc.Wait()
+		// Bring back the servers a reboot of the machine or of Docker stopped.
+		if err := svc.Reconcile(ctx); err != nil {
+			_, _ = fmt.Fprintf(stderr, "reconcile: %v\n", err)
+		}
+		// Archives of servers deleted before J3 have no row yet.
+		if err := svc.ImportOrphanArchives(ctx); err != nil {
+			_, _ = fmt.Fprintf(stderr, "backups: %v\n", err)
+		}
+		go svc.Supervise(ctx)
+		go svc.RunScheduler(ctx)
 	}
 
 	ln, err := net.Listen("tcp", cfg.Config.Server.Listen)
@@ -122,6 +135,22 @@ func newServers(ctx context.Context, stderr io.Writer, db *sql.DB, catalog *mcve
 		return nil
 	}
 	return &servers.Service{DB: db, Engine: eng, Catalog: catalog, Config: cfg, DataDir: dataDir, Audit: rec, Mojang: &mojang.Client{}}
+}
+
+// purgeJournal drops journal entries past retention now, then once a day.
+func purgeJournal(ctx context.Context, stderr io.Writer, db *sql.DB, days int) {
+	tick := time.NewTicker(24 * time.Hour)
+	defer tick.Stop()
+	for {
+		if err := store.Purge(ctx, db, time.Now().AddDate(0, 0, -days)); err != nil && ctx.Err() == nil {
+			_, _ = fmt.Fprintf(stderr, "journal purge: %v\n", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+	}
 }
 
 func lookup(environ []string, key string) string {

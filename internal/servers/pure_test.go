@@ -15,28 +15,31 @@ import (
 )
 
 func TestDeriveStateTable(t *testing.T) {
+	type h = servers.StateHints
 	cases := []struct {
-		name       string
-		st         docker.State
-		lastErr    string
-		transition string
-		want       string
+		name string
+		st   docker.State
+		h    h
+		want string
 	}{
-		{"stopping wins", docker.State{Exists: true, Running: true, Health: "healthy"}, "", "stopping", "stopping"},
-		{"starting during pull", docker.State{}, "", "starting", "starting"},
-		{"absent no error", docker.State{}, "", "", "stopped"},
-		{"absent with error", docker.State{}, "image_pull_failed", "", "crashed"},
-		{"running healthy", docker.State{Exists: true, Running: true, Health: "healthy"}, "", "", "online"},
-		{"running starting", docker.State{Exists: true, Running: true, Health: "starting"}, "", "", "starting"},
-		{"running no health yet", docker.State{Exists: true, Running: true}, "", "", "starting"},
-		{"running unhealthy", docker.State{Exists: true, Running: true, Health: "unhealthy"}, "", "", "crashed"},
-		{"exited non-zero", docker.State{Exists: true, ExitCode: 1}, "", "", "crashed"},
-		{"oom killed", docker.State{Exists: true, ExitCode: 0, OOMKilled: true}, "", "", "crashed"},
-		{"exited cleanly", docker.State{Exists: true, ExitCode: 0}, "", "", "stopped"},
-		{"created never started with error", docker.State{Exists: true}, "port_in_use", "", "crashed"},
+		{"stopping wins", docker.State{Exists: true, Running: true, Health: "healthy"}, h{Transition: "stopping"}, "stopping"},
+		{"starting during pull", docker.State{}, h{Transition: "starting"}, "starting"},
+		{"absent no error", docker.State{}, h{}, "stopped"},
+		{"absent with error", docker.State{}, h{LastError: "image_pull_failed"}, "crashed"},
+		{"running healthy", docker.State{Exists: true, Running: true, Health: "healthy"}, h{}, "online"},
+		{"running starting", docker.State{Exists: true, Running: true, Health: "starting"}, h{}, "starting"},
+		{"running no health yet", docker.State{Exists: true, Running: true}, h{}, "starting"},
+		{"unhealthy after being online", docker.State{Exists: true, Running: true, Health: "unhealthy"}, h{EverHealthy: true}, "unresponsive"},
+		{"unhealthy never online (slow start)", docker.State{Exists: true, Running: true, Health: "unhealthy"}, h{}, "starting"},
+		{"exited non-zero", docker.State{Exists: true, ExitCode: 1}, h{}, "crashed"},
+		{"exited non-zero, handled as not a crash", docker.State{Exists: true, ExitCode: 137}, h{ExitHandled: true}, "stopped"},
+		{"oom killed", docker.State{Exists: true, ExitCode: 0, OOMKilled: true}, h{}, "crashed"},
+		{"gave up", docker.State{Exists: true, ExitCode: 1}, h{LastError: "exited:1", ExitHandled: true}, "crashed"},
+		{"exited cleanly", docker.State{Exists: true, ExitCode: 0}, h{}, "stopped"},
+		{"created never started with error", docker.State{Exists: true}, h{LastError: "port_in_use"}, "crashed"},
 	}
 	for _, c := range cases {
-		if got := servers.DeriveState(c.st, c.lastErr, c.transition); got != c.want {
+		if got := servers.DeriveState(c.st, c.h); got != c.want {
 			t.Errorf("%s: got %s, want %s", c.name, got, c.want)
 		}
 	}

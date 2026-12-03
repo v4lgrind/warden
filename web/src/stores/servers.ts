@@ -10,6 +10,11 @@ export interface CreateServerInput {
   memoryMb: number
   port: number
   eula: boolean
+  /** "" disables automatic backups. */
+  backupSchedule?: string
+  backupKeep?: number
+  /** Options of the generated world (server.properties keys), only those changed. */
+  world?: Record<string, string>
 }
 
 const POLL_MS = 5000

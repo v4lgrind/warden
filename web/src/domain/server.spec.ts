@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describeCrash, describeHealth, sortForDashboard, summarizeFleet, type ServerSummary } from './server'
+import { describeCause, describeCrash, describeHealth, sortForDashboard, summarizeFleet, type ServerSummary } from './server'
 import { fixtureServers } from '@/test/fixtures/servers'
 
 function server(over: Partial<ServerSummary> = {}): ServerSummary {
@@ -129,5 +129,24 @@ describe('J1 : données de l\u2019API réelle', () => {
   it('joueurs inconnus (players null) comptent pour zéro', () => {
     const list = [server({ id: 'a', players: null }), server({ id: 'b', players: { online: 3, max: 10 } })]
     expect(summarizeFleet(list)).toEqual({ key: 'fleet.all_good', params: { players: 3, online: 2 } })
+  })
+})
+
+describe('J3 : ne répond plus et cause courte', () => {
+  it('describeHealth unresponsive → minutes depuis le début du silence', () => {
+    const s = server({ state: 'unresponsive', stateSince: '2026-12-03T10:00:00Z' })
+    expect(describeHealth(s, Date.parse('2026-12-03T10:07:30Z'))).toEqual({ key: 'health.unresponsive', params: { minutes: 7 } })
+    expect(describeHealth(s, Date.parse('2026-12-03T10:00:10Z')).params.minutes).toBe(1)
+  })
+  it('describeCause : cause courte pour l\'encart de crash', () => {
+    expect(describeCause('oom')).toEqual({ key: 'crash_short.oom', params: {} })
+    expect(describeCause('exited:137')).toEqual({ key: 'crash_short.killed', params: {} })
+    expect(describeCause('exited:1')).toEqual({ key: 'crash_short.exited', params: { code: 1 } })
+    expect(describeCause('unhealthy')).toEqual({ key: 'crash_short.unhealthy', params: {} })
+    expect(describeCause('weird')).toEqual({ key: 'crash_short.unknown', params: {} })
+  })
+  it('un serveur qui ne répond plus passe avant ceux en ligne', () => {
+    const list = [server({ id: 'a', name: 'A' }), server({ id: 'b', name: 'B', state: 'unresponsive' })]
+    expect(sortForDashboard(list).map((s) => s.id)).toEqual(['b', 'a'])
   })
 })

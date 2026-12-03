@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { ArrowLeft } from 'lucide-vue-next'
@@ -8,6 +8,12 @@ import { useServersStore } from '@/stores/servers'
 import { useErrorText } from '@/composables/errors'
 import BaseButton from '@/components/BaseButton.vue'
 import TextField from '@/components/TextField.vue'
+import ScheduleEditor from '@/components/ScheduleEditor.vue'
+import ConfigField from '@/components/config/ConfigField.vue'
+import { useConfigText } from '@/composables/configText'
+import { WORLD_FIELDS, worldChanges } from '@/domain/world'
+import { describeSchedule, weekday } from '@/domain/schedule'
+import { usePhrase } from '@/composables/phrase'
 
 interface VersionList {
   latest: string
@@ -16,12 +22,16 @@ interface VersionList {
 interface Defaults {
   memoryMb: Record<string, number>
   port: number
+  backupSchedule: string
+  backupKeep: number
 }
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const phrase = usePhrase()
 const router = useRouter()
 const store = useServersStore()
 const errorText = useErrorText()
+const configText = useConfigText()
 
 const TYPES = ['vanilla', 'paper', 'fabric', 'neoforge'] as const
 type ServerType = (typeof TYPES)[number]
@@ -38,6 +48,29 @@ const errors = ref<Record<string, string>>({})
 const formError = ref('')
 const busy = ref(false)
 const loading = ref(true)
+// Automatic backups: on by default (every night at 4:00), changed here if wanted.
+const backupSpec = ref('0 4 * * *')
+const backupKeep = ref(7)
+const editBackups = ref(false)
+// World options: Minecraft's defaults unless changed here; fixed once generated.
+const world = reactive<Record<string, string>>(Object.fromEntries(WORLD_FIELDS.map((f) => [f.key, f.default])))
+const editWorld = ref(false)
+const worldSummary = computed(() => {
+  const parts = [configText.value('props', 'level-type', world['level-type'] ?? '')]
+  if (world.hardcore === 'true') parts.push(t('create.world_hardcore'))
+  if (world['generate-structures'] === 'false') parts.push(t('create.world_no_structures'))
+  const seed = (world['level-seed'] ?? '').trim()
+  parts.push(seed ? t('create.world_seed', { seed }) : t('create.world_seed_random'))
+  return t('create.world_summary', { parts: parts.join(', ') })
+})
+const backupSummary = computed(() =>
+  backupSpec.value === ''
+    ? t('create.backups_off')
+    : t('create.backups_summary', {
+        when: phrase(describeSchedule(backupSpec.value, (d) => weekday(locale.value, d))),
+        keep: backupKeep.value,
+      }, backupKeep.value),
+)
 
 const canSubmit = computed(() => eula.value && name.value.trim() !== '' && version.value !== '' && !busy.value)
 // API field → form field
@@ -61,6 +94,8 @@ onMounted(async () => {
     defaults.value = d
     memoryGb.value = String((d.memoryMb.vanilla ?? 2048) / 1024)
     port.value = String(d.port)
+    backupSpec.value = d.backupSchedule ?? backupSpec.value
+    backupKeep.value = d.backupKeep ?? backupKeep.value
   } catch (e) {
     formError.value = errorText(e)
   } finally {
@@ -88,10 +123,16 @@ async function submit() {
       memoryMb: Math.round(Number(String(memoryGb.value).replace(',', '.')) * 1024),
       port: Number(port.value),
       eula: eula.value,
+      backupSchedule: backupSpec.value,
+      backupKeep: backupKeep.value,
+      ...(Object.keys(worldChanges(world)).length ? { world: worldChanges(world) } : {}),
     })
     await router.push(`/servers/${created.id}`)
   } catch (e) {
-    if (e instanceof ApiError && e.field) errors.value[FIELD[e.field] ?? e.field] = errorText(e)
+    if (e instanceof ApiError && e.field) {
+      errors.value[FIELD[e.field] ?? e.field] = errorText(e)
+      if (e.field.startsWith('world.')) editWorld.value = true
+    }
     else formError.value = errorText(e)
   } finally {
     busy.value = false
@@ -157,6 +198,39 @@ async function submit() {
       </label>
       <p v-if="errors.eula" class="error" data-test="error-eula">{{ errors.eula }}</p>
 
+      <div class="block backups">
+        <p class="summary" data-test="backup-summary">{{ backupSummary }}</p>
+        <button
+          type="button"
+          class="edit"
+          data-test="backup-edit"
+          :aria-expanded="editBackups"
+          @click="editBackups = !editBackups"
+        >
+          {{ editBackups ? $t('create.backups_done') : $t('create.backups_edit') }}
+        </button>
+        <ScheduleEditor v-if="editBackups" v-model:spec="backupSpec" v-model:keep="backupKeep" class="editor" />
+      </div>
+
+      <div class="block world">
+        <p class="summary" data-test="world-summary">{{ worldSummary }}</p>
+        <button type="button" class="edit" data-test="world-edit" :aria-expanded="editWorld" @click="editWorld = !editWorld">
+          {{ editWorld ? $t('create.backups_done') : $t('create.world_edit') }}
+        </button>
+        <div v-if="editWorld" class="editor">
+          <p class="hint">{{ $t('create.world_hint') }}</p>
+          <ConfigField
+            v-for="f in WORLD_FIELDS"
+            :key="f.key"
+            v-model="world[f.key]!"
+            :field="f"
+            kind="props"
+            :changed="false"
+            :error="errors[`world.${f.key}`]"
+          />
+        </div>
+      </div>
+
       <p v-if="formError" class="error" role="alert" data-test="form-error">{{ formError }}</p>
       <BaseButton type="submit" variant="primary" data-test="create-submit" :disabled="!canSubmit" :loading="busy">
         {{ $t('create.submit') }}
@@ -167,6 +241,48 @@ async function submit() {
 </template>
 
 <style scoped>
+.block {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-4) var(--s-5);
+  border-radius: var(--r-control);
+  background: var(--surface-sunk);
+}
+.block .summary {
+  font-weight: 700;
+}
+.block .edit {
+  min-height: 40px;
+  margin-right: calc(-1 * var(--s-3));
+  padding: 0 var(--s-3);
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.block .editor {
+  flex-basis: 100%;
+}
+/* World options: the fields line up with the block's text, not indented twice. */
+.world .editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.world .editor :deep(.field) {
+  padding-inline: 0;
+}
+/* The preset control is sunk too: lift it so it reads on the sunk block. */
+.block .editor :deep(.presets) {
+  background: var(--surface);
+}
 .page {
   display: flex;
   flex-direction: column;

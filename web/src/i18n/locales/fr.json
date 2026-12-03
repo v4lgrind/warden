@@ -11,7 +11,8 @@
     "online": "En ligne",
     "starting_eta": "Encore environ une minute | Encore environ {minutes} minutes",
     "crashed_plain": "Le serveur s'est arrêté.",
-    "ready": "Prêt : les joueurs peuvent se connecter sur le port {port}."
+    "ready": "Prêt : les joueurs peuvent se connecter sur le port {port}.",
+    "unresponsive": "Ne répond plus depuis {minutes} min"
   },
   "fleet": {
     "players": "Aucun joueur connecté. | {n} joueur connecté. | {n} joueurs connectés.",
@@ -46,7 +47,8 @@
     "starting": "Démarrage",
     "stopping": "Arrêt",
     "stopped": "Arrêté",
-    "crashed": "En panne"
+    "crashed": "En panne",
+    "unresponsive": "Ne répond plus"
   },
   "type": {
     "vanilla": "Vanilla",
@@ -59,7 +61,9 @@
     "players": "joueur sur {max} | joueur sur {max} | joueurs sur {max}",
     "memory": "Mémoire : {used} sur {limit} Go",
     "memory_label": "Mémoire utilisée",
-    "world_ready": "du monde prêt"
+    "world_ready": "du monde prêt",
+    "badge_crash": "A planté",
+    "badge_logs": "Erreurs dans les logs"
   },
   "alert": {
     "title": "« {name} » s'est arrêté brutalement {when}"
@@ -111,7 +115,17 @@
   },
   "vitals": {
     "cpu": "Processeur : {v} %",
-    "title": "État en direct"
+    "title": "État en direct",
+    "na": "n/d",
+    "tick": "Thread principal",
+    "tick_value": "{avg} ms sur {target}",
+    "tick_p95": "P95 : {v} ms",
+    "tps": "TPS",
+    "cpu_label": "Processeur",
+    "cpu_cores": "{cores} cœur sur {total} | {cores} cœurs sur {total}",
+    "memory_label": "Mémoire",
+    "cpu_idle": "Moins de 0,1 cœur sur {total}",
+    "memory_value": "{used} sur {limit} Go"
   },
   "theme": {
     "label": "Thème",
@@ -155,7 +169,7 @@
     "version_unknown": "Cette version n'existe pas.",
     "memory_invalid": "Entre 0,5 et 64 Go.",
     "port_out_of_range": "Ce port est hors de la plage autorisée dans warden.yaml.",
-    "port_taken": "Ce port est déjà utilisé par un autre serveur.",
+    "port_taken": "Ce port est déjà utilisé par un autre serveur ou conteneur.",
     "no_free_port": "Plus aucun port libre dans la plage de warden.yaml.",
     "eula_required": "Il faut accepter l'EULA de Mojang pour lancer un serveur.",
     "confirm_mismatch": "Le nom ne correspond pas.",
@@ -166,7 +180,8 @@
       "out_of_range": "Valeur hors des limites autorisées.",
       "not_allowed": "Valeur non autorisée.",
       "managed": "Ce réglage est géré par Warden.",
-      "missing_key": "Ce réglage n’existe pas dans ce fichier."
+      "missing_key": "Ce réglage n’existe pas dans ce fichier.",
+      "world_fixed": "Fixé à la création du monde : pour le changer, il faut un nouveau monde."
     },
     "not_paper": "Ce serveur n’est pas un serveur Paper.",
     "type_invalid": "Type de serveur inconnu.",
@@ -178,7 +193,21 @@
     "path_forbidden": "Ce fichier ne peut pas être modifié ici.",
     "file_too_large": "Fichier trop volumineux (1 Mio max).",
     "server_busy": "Le serveur démarre ou s'arrête : réessaie dans un instant.",
-    "file_not_regular": "Ce fichier a été remplacé par un lien ou un dossier : Warden refuse d'y toucher."
+    "file_not_regular": "Ce fichier a été remplacé par un lien ou un dossier : Warden refuse d'y toucher.",
+    "backup_running": "Une sauvegarde ou une restauration est en cours sur ce serveur : attends qu'elle se termine.",
+    "disk_full": "Pas assez de place sur le disque pour cette sauvegarde. Supprime d'anciennes sauvegardes.",
+    "note_too_long": "200 caractères maximum.",
+    "schedule_invalid": "Planning invalide.",
+    "keep_invalid": "Entre 1 et 100 sauvegardes.",
+    "backup_not_found": "Cette sauvegarde n'existe plus.",
+    "backup_not_deleted_kind": "Seules les archives des serveurs supprimés se suppriment ici.",
+    "archive_invalid": "Cette archive est abîmée ou contient des fichiers interdits : restauration refusée.",
+    "log_not_found": "Ce fichier de logs n'existe plus.",
+    "log_too_large": "Ce fichier de logs est trop gros pour être affiché (256 Mio max).",
+    "log_unreadable": "Ce fichier de logs ne peut pas être lu.",
+    "query_invalid": "Recherche invalide.",
+    "source_invalid": "Source de journal inconnue.",
+    "restore_failed": "Une erreur l'a interrompue (le détail est dans les logs de Warden)."
   },
   "danger": {
     "title": "Supprimer ce serveur",
@@ -216,13 +245,25 @@
       "paper": "2 Go suffisent pour quelques joueurs, plugins compris.",
       "fabric": "3 Go conseillés : chaque mod consomme de la mémoire.",
       "neoforge": "4 Go conseillés, davantage pour un gros modpack."
-    }
+    },
+    "backups_summary": "Sauvegardes : {when}, {keep} gardée | Sauvegardes : {when}, {keep} gardée | Sauvegardes : {when}, {keep} gardées",
+    "backups_off": "Sauvegardes : désactivées",
+    "backups_edit": "Modifier",
+    "backups_done": "Fermer",
+    "world_summary": "Monde : {parts}",
+    "world_seed": "graine {seed}",
+    "world_seed_random": "graine au hasard",
+    "world_hardcore": "hardcore",
+    "world_no_structures": "sans structures",
+    "world_edit": "Options du monde",
+    "world_hint": "Fixées à la création du monde : elles ne pourront plus changer ensuite."
   },
   "config": {
     "tabs": {
       "server": "Serveur",
       "paper": "Paper",
-      "files": "Fichiers"
+      "files": "Fichiers",
+      "warden": "Warden"
     },
     "search": "Chercher un réglage",
     "show_advanced": "Afficher les réglages avancés",
@@ -244,7 +285,16 @@
       "button": "Redémarrer maintenant",
       "pending": "En attente : {list}",
       "more": "{list} et {n} autre | {list} et {n} autres"
-    }
+    },
+    "warden": {
+      "memory_hint": "Prend effet au prochain démarrage.",
+      "autostart": "Démarrer avec la machine",
+      "autostart_hint": "Au démarrage de Warden, ce serveur est relancé s’il tournait avant.",
+      "changed": {
+        "memory": "RAM"
+      }
+    },
+    "world_fixed": "Fixé à la création du monde : pour le changer, il faut un nouveau monde."
   },
   "players": {
     "effect_now": "Le serveur est en ligne : les changements s’appliquent immédiatement.",
@@ -281,5 +331,160 @@
     "warning": "Éditeur de secours pour les configs de mods et de plugins. Une copie .bak de la version précédente est gardée.",
     "discard": "Abandonner les changements non enregistrés ?",
     "syntax_error_line": "Erreur de syntaxe ligne {line} : rien n’a été enregistré."
+  },
+  "crash_short": {
+    "oom": "manque de mémoire",
+    "exited": "code {code}",
+    "unhealthy": "ne répondait plus",
+    "unknown": "cause dans les logs",
+    "killed": "arrêté de force"
+  },
+  "crash_notice": {
+    "title": "A planté à {time} ({cause})",
+    "recovered": "redémarré seul",
+    "logs": "Voir les logs",
+    "raise_memory": "Augmenter la mémoire",
+    "seen": "Vu"
+  },
+  "logs": {
+    "file": "Fichier de logs",
+    "latest": "latest.log (session en cours)",
+    "levels": {
+      "label": "Niveaux affichés",
+      "info": "Info",
+      "warn": "Avertissement",
+      "error": "Erreur"
+    },
+    "search": "Chercher dans les logs",
+    "next_error": "Erreur suivante ({n}) | Erreur suivante ({n})",
+    "no_error": "Aucune erreur",
+    "older": "Lignes plus anciennes",
+    "empty": "Aucune ligne ne correspond.",
+    "no_files": "Pas encore de logs : le serveur n’a jamais démarré."
+  },
+  "confirm": {
+    "cancel": "Annuler"
+  },
+  "schedule": {
+    "label": "Fréquence des sauvegardes automatiques",
+    "presets": {
+      "off": "Désactivé",
+      "every6h": "Toutes les 6 h",
+      "nightly": "Chaque nuit",
+      "weekly": "Chaque semaine",
+      "advanced": "Avancé"
+    },
+    "day": "Jour",
+    "at": "À",
+    "hour": "{h} h",
+    "cron": "Expression cron",
+    "cron_hint": "5 champs : minute, heure, jour du mois, mois, jour de la semaine.",
+    "keep": "Gardées",
+    "next": "Prochaines : {list}",
+    "summary": {
+      "off": "désactivées",
+      "every6h": "toutes les 6 h",
+      "nightly": "chaque nuit à {h} h",
+      "weekly": "chaque {day} à {h} h",
+      "advanced": "planning personnalisé ({spec})"
+    }
+  },
+  "backups": {
+    "now_title": "Sauvegarder maintenant",
+    "note": "Note",
+    "note_placeholder": "Note (facultative) : avant d’installer Create…",
+    "now": "Sauvegarder",
+    "running": "Sauvegarde en cours…",
+    "schedule_title": "Sauvegardes automatiques",
+    "schedule_save": "Enregistrer le planning",
+    "list_title": "Sauvegardes",
+    "disk": "{free} libres sur {total}",
+    "disk_low": "Disque presque plein : plus que {free} libres.",
+    "empty": "Aucune sauvegarde pour l’instant.",
+    "kind": {
+      "auto": "Auto",
+      "manual": "Manuelle",
+      "safety": "Sécurité",
+      "deleted": "Archive"
+    },
+    "download": "Télécharger",
+    "restore": "Restaurer",
+    "delete": "Supprimer",
+    "restore_question": "L'état actuel sera sauvegardé avant. Restaurer ?",
+    "delete_question": "Supprimer cette sauvegarde ?",
+    "overview_empty": "Aucun serveur pour l’instant.",
+    "count": "Aucune sauvegarde | 1 sauvegarde · {size} | {n} sauvegardes · {size}",
+    "last_ok": "Dernière : {when}",
+    "never": "Jamais sauvegardé",
+    "next_run": "Prochaine : {when}",
+    "schedule_off": "Sauvegardes automatiques désactivées",
+    "deleted_title": "Serveurs supprimés",
+    "deleted_lead": "Archives gardées à la suppression d’un serveur. Elles ne s’effacent jamais seules.",
+    "erase": "Effacer",
+    "erase_question": "Effacer l’archive de {name} ? C’est définitif."
+  },
+  "journal": {
+    "source_label": "Que montrer",
+    "source": {
+      "events": "Événements des serveurs",
+      "actions": "Tes actions"
+    },
+    "server_label": "Serveur",
+    "all_servers": "Tous les serveurs",
+    "empty": "Rien pour l’instant.",
+    "more": "Voir plus",
+    "event_unknown": "{name} ({server})",
+    "action_unknown": "{name} ({target})",
+    "event": {
+      "crash": "{server} a planté ({cause}).",
+      "gave_up": "{server} a planté trop de fois : Warden a arrêté de le relancer.",
+      "slow_start": "{server} met plus de 20 minutes à démarrer.",
+      "stopped_ingame": "{server} a été arrêté depuis le jeu.",
+      "autostart": "{server} a été démarré avec Warden.",
+      "log_error": "Erreur dans les logs de {server}.",
+      "log_startup_error": "Erreur au démarrage de {server}.",
+      "lag": "{server} rame : il ne suit plus le rythme.",
+      "crash_report": "{server} a écrit un rapport de crash.",
+      "backup_done": "{what} de {server} terminée{size}.",
+      "backup_failed": "La sauvegarde de {server} a échoué. {reason}",
+      "restore_done": "{server} a été restauré.",
+      "restore_failed": "La restauration de {server} a échoué. {reason}",
+      "save_on_failed": "{server} n’enregistre plus le monde : tape save-on dans la console."
+    },
+    "action": {
+      "auth": {
+        "setup": "Compte administrateur créé.",
+        "login": "Connexion.",
+        "login_failed": "Tentative de connexion refusée.",
+        "logout": "Déconnexion."
+      },
+      "server": {
+        "create": "Tu as créé {target}.",
+        "delete": "Tu as supprimé {target}.",
+        "start": "Tu as démarré {target}.",
+        "stop": "Tu as arrêté {target}.",
+        "restart": "Tu as redémarré {target}.",
+        "command": "Tu as envoyé une commande à {target}.",
+        "config": "Tu as modifié les réglages de {target}.",
+        "paper_config": "Tu as modifié les réglages Paper de {target}.",
+        "file_write": "Tu as modifié un fichier de {target}.",
+        "list_add": "Tu as ajouté un joueur à une liste de {target}.",
+        "list_remove": "Tu as retiré un joueur d’une liste de {target}.",
+        "settings": "Tu as modifié les réglages Warden de {target}.",
+        "backup": "Tu as lancé une sauvegarde de {target}.",
+        "backup_delete": "Tu as supprimé une sauvegarde de {target}.",
+        "backup_schedule": "Tu as changé le planning des sauvegardes de {target}.",
+        "restore": "Tu as restauré {target}."
+      },
+      "backup": {
+        "delete_archive": "Tu as effacé l’archive de {target}."
+      }
+    },
+    "backup_what": {
+      "auto": "Sauvegarde auto",
+      "manual": "Sauvegarde manuelle",
+      "safety": "Sauvegarde de sécurité",
+      "other": "Sauvegarde"
+    }
   }
 }

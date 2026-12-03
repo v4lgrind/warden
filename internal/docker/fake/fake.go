@@ -27,6 +27,9 @@ type Engine struct {
 	images     map[string]bool
 	logs       map[string][]string
 	followers  map[string][]chan string
+	subs       []chan docker.Event
+	stats      map[string]docker.Stats
+	foreign    map[int]bool
 
 	// PullErr, when set, is returned by EnsureImage.
 	PullErr error
@@ -45,7 +48,7 @@ func New() *Engine {
 	return &Engine{
 		containers: map[string]*Container{}, images: map[string]bool{},
 		logs: map[string][]string{}, followers: map[string][]chan string{},
-		StartErr: map[string]error{},
+		StartErr: map[string]error{}, stats: map[string]docker.Stats{},
 	}
 }
 
@@ -65,20 +68,135 @@ func (e *Engine) Container(name string) (Container, bool) {
 // SetHealth sets the health of a running container.
 func (e *Engine) SetHealth(name, health string) {
 	e.mu.Lock()
-	defer e.mu.Unlock()
-	if c, ok := e.containers[name]; ok {
+	c, ok := e.containers[name]
+	if ok {
 		c.State.Health = health
+	}
+	e.mu.Unlock()
+	if ok && (health == "healthy" || health == "unhealthy") {
+		e.EmitEvent(docker.Event{Name: name, Action: health, At: time.Now()})
 	}
 }
 
 // Exit makes a running container exit with code.
 func (e *Engine) Exit(name string, code int) {
 	e.mu.Lock()
-	defer e.mu.Unlock()
-	if c, ok := e.containers[name]; ok {
+	c, ok := e.containers[name]
+	if ok {
 		c.State.Running, c.State.ExitCode, c.State.Health = false, code, ""
 		c.State.FinishedAt = time.Now()
 	}
+	e.mu.Unlock()
+	if ok {
+		e.EmitEvent(docker.Event{Name: name, Action: "die", ExitCode: code, At: time.Now()})
+	}
+}
+
+// OOM makes a running container get killed for lack of memory (exit 137).
+func (e *Engine) OOM(name string) {
+	e.mu.Lock()
+	c, ok := e.containers[name]
+	if ok {
+		c.State.Running, c.State.ExitCode, c.State.Health, c.State.OOMKilled = false, 137, "", true
+		c.State.FinishedAt = time.Now()
+	}
+	e.mu.Unlock()
+	if ok {
+		e.EmitEvent(docker.Event{Name: name, Action: "oom", At: time.Now()})
+		e.EmitEvent(docker.Event{Name: name, Action: "die", ExitCode: 137, At: time.Now()})
+	}
+}
+
+// EmitEvent delivers a Docker event to every subscriber.
+func (e *Engine) EmitEvent(ev docker.Event) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.emitLocked(ev)
+}
+
+func (e *Engine) emitLocked(ev docker.Event) {
+	for _, ch := range e.subs {
+		select {
+		case ch <- ev:
+		default: // a subscriber that stopped reading loses events, like a slow Docker client
+		}
+	}
+}
+
+// DropEvents closes every event stream, like a lost Docker connection.
+func (e *Engine) DropEvents() {
+	e.mu.Lock()
+	subs := e.subs
+	e.subs = nil
+	e.mu.Unlock()
+	for _, ch := range subs {
+		close(ch)
+	}
+}
+
+// SetStats sets what Stats and MemoryUsage return for a container.
+func (e *Engine) SetStats(name string, s docker.Stats) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.stats[name] = s
+}
+
+// SetForeignPorts sets the ports published by containers Warden does not manage.
+func (e *Engine) SetForeignPorts(ports map[int]bool) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.foreign = ports
+}
+
+func (e *Engine) Events(ctx context.Context) (<-chan docker.Event, error) {
+	ch := make(chan docker.Event, 64)
+	e.mu.Lock()
+	e.subs = append(e.subs, ch)
+	e.mu.Unlock()
+	go func() {
+		<-ctx.Done()
+		e.mu.Lock()
+		defer e.mu.Unlock()
+		for i, c := range e.subs {
+			if c == ch {
+				e.subs = append(e.subs[:i], e.subs[i+1:]...)
+				close(ch)
+				return
+			}
+		}
+	}()
+	return ch, nil
+}
+
+func (e *Engine) Stats(_ context.Context, name string) (docker.Stats, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.record("stats", name)
+	s, ok := e.stats[name]
+	if !ok {
+		return docker.Stats{}, fmt.Errorf("fake: no stats for %s", name)
+	}
+	return s, nil
+}
+
+func (e *Engine) MemoryUsage(_ context.Context, name string) (int, int, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	s, ok := e.stats[name]
+	if !ok {
+		return 0, 0, fmt.Errorf("fake: no stats for %s", name)
+	}
+	return s.MemUsedMB, s.MemLimitMB, nil
+}
+
+func (e *Engine) ForeignPorts(context.Context) (map[int]bool, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	out := map[int]bool{}
+	for p := range e.foreign {
+		out[p] = true
+	}
+	return out, nil
 }
 
 // Emit appends a log line and delivers it to followers.
@@ -88,7 +206,10 @@ func (e *Engine) Emit(name, line string) {
 	fs := append([]chan string(nil), e.followers[name]...)
 	e.mu.Unlock()
 	for _, f := range fs {
-		f <- line
+		select {
+		case f <- line:
+		default: // follower gone or not reading: never block the test
+		}
 	}
 }
 
@@ -135,8 +256,9 @@ func (e *Engine) Start(_ context.Context, name string) error {
 	if err := e.StartErr[name]; err != nil {
 		return err
 	}
-	c.State.Running, c.State.Health, c.State.ExitCode = true, "starting", 0
+	c.State.Running, c.State.Health, c.State.ExitCode, c.State.OOMKilled = true, "starting", 0, false
 	c.State.StartedAt = time.Now()
+	e.emitLocked(docker.Event{Name: name, Action: "start", At: c.State.StartedAt})
 	return nil
 }
 
@@ -147,6 +269,7 @@ func (e *Engine) Stop(_ context.Context, name string, _ time.Duration) error {
 	if c, ok := e.containers[name]; ok && c.State.Running {
 		c.State.Running, c.State.Health, c.State.ExitCode = false, "", 0
 		c.State.FinishedAt = time.Now()
+		e.emitLocked(docker.Event{Name: name, Action: "die", At: c.State.FinishedAt})
 	}
 	return nil
 }
@@ -212,6 +335,15 @@ func (e *Engine) Logs(ctx context.Context, name string, tail int, follow bool) (
 		for {
 			select {
 			case <-ctx.Done():
+				e.mu.Lock()
+				fs := e.followers[name]
+				for i, f := range fs {
+					if f == ch {
+						e.followers[name] = append(fs[:i:i], fs[i+1:]...)
+						break
+					}
+				}
+				e.mu.Unlock()
 				_ = pw.CloseWithError(ctx.Err())
 				return
 			case l := <-ch:
@@ -225,3 +357,16 @@ func (e *Engine) Logs(ctx context.Context, name string, tail int, follow bool) (
 }
 
 var _ docker.Engine = (*Engine)(nil)
+
+// CallCount counts recorded operations equal to call (safe while the engine is in use).
+func (e *Engine) CallCount(call string) int {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	n := 0
+	for _, c := range e.Calls {
+		if c == call {
+			n++
+		}
+	}
+	return n
+}

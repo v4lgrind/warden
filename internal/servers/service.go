@@ -50,6 +50,17 @@ type Server struct {
 	Port, MemoryMB            int
 	CreatedAt                 time.Time
 	LastError                 string
+	// DesiredState is what the admin asked for last: "running", "stopped" or
+	// "" (unknown, servers created before J3 until the first reconciliation).
+	DesiredState string
+	// Autostart: start the server when Warden (or the machine) starts.
+	Autostart bool
+	// CrashAttempts counts automatic restarts since the server was last stable.
+	CrashAttempts  int
+	BackupSchedule string // cron spec, "" = disabled
+	BackupKeep     int
+	// LogAlert: errors were flagged in the logs since the admin last opened them.
+	LogAlert bool
 }
 
 // View is a server plus its live state.
@@ -64,6 +75,20 @@ type View struct {
 	PendingChanges []string
 	Players        *Players
 	Since          time.Time
+	// LastCrash is the crash the admin has not acknowledged yet (nil: none).
+	LastCrash *CrashNotice
+	// Memory in use, filled by List for running servers (nil: unknown).
+	Memory *MemoryUsage
+}
+
+// MemoryUsage is the memory a running server uses, in MB.
+type MemoryUsage struct{ UsedMB, LimitMB int }
+
+// CrashNotice is a crash shown on the server page until the admin marks it seen.
+type CrashNotice struct {
+	EventID int64
+	At      time.Time
+	Cause   string
 }
 
 // CreateInput is what the create form sends.
@@ -73,6 +98,13 @@ type CreateInput struct {
 	MemoryMB      int
 	Port          int // 0 picks the first free port
 	EULA          bool
+	// BackupSchedule: nil keeps the default (every night at 4:00), "" disables.
+	BackupSchedule *string
+	// BackupKeep: automatic backups kept (0: defaults.backup_retention).
+	BackupKeep int
+	// World: options of the world generated at the first start
+	// (keys of WorldOptions → server.properties values).
+	World map[string]string
 }
 
 // Service runs Minecraft servers.
@@ -88,12 +120,32 @@ type Service struct {
 	PullTimeout time.Duration
 	// Mojang resolves player names for list edits on stopped servers (nil: public API).
 	Mojang *mojang.Client
+	// Delay waits before an automatic restart (default time.After). Tests make it instant.
+	Delay func(time.Duration) <-chan time.Time
+	// SweepEvery is how often the supervisor checks every server (default 30 s).
+	SweepEvery time.Duration
+	// VitalsEvery is how often a watched server is measured (default 2 s).
+	VitalsEvery time.Duration
+	// LogFlushAfter: a log quiet this long ends the entry in progress (default 2 s).
+	LogFlushAfter time.Duration
+	// Location is the time zone of backup schedules (default time.Local).
+	Location *time.Location
+	// DiskUsage reports free and total bytes of a path (default: statfs).
+	DiskUsage func(path string) (free, total uint64, err error)
 
 	mu          sync.Mutex
 	transitions map[string]string
 	players     map[string]cachedPlayers
 	ops         map[string]*job
 	jobs        sync.WaitGroup
+	watches     map[string]*watch    // crash policy memory, per server
+	expected    map[string]time.Time // stop asked for, until this time
+	vitals      map[string]*vitalsHub
+	logWatchers map[string]*logWatcher
+	backupBusy  map[string]bool
+	// schedBusy: when the scheduler first found a due server busy. Only the
+	// scheduler goroutine touches it.
+	schedBusy map[string]time.Time
 }
 
 // job is the one background operation (provision, start, stop, restart) a
@@ -193,12 +245,15 @@ func (s *Service) runJob(id, transition string, f func(ctx context.Context)) {
 
 // ---- reads ----
 
-const selectServer = `SELECT id, name, type, mc_version, port, memory_mb, created_at, COALESCE(last_error, '') FROM servers`
+const selectServer = `SELECT id, name, type, mc_version, port, memory_mb, created_at, COALESCE(last_error, ''),
+	COALESCE(desired_state, ''), autostart, crash_attempts, backup_schedule, backup_keep,
+	logs_alert_at IS NOT NULL FROM servers`
 
 func scanServer(row interface{ Scan(...any) error }) (Server, error) {
 	var sv Server
 	var created string
-	if err := row.Scan(&sv.ID, &sv.Name, &sv.Type, &sv.MCVersion, &sv.Port, &sv.MemoryMB, &created, &sv.LastError); err != nil {
+	if err := row.Scan(&sv.ID, &sv.Name, &sv.Type, &sv.MCVersion, &sv.Port, &sv.MemoryMB, &created, &sv.LastError,
+		&sv.DesiredState, &sv.Autostart, &sv.CrashAttempts, &sv.BackupSchedule, &sv.BackupKeep, &sv.LogAlert); err != nil {
 		return Server{}, err
 	}
 	sv.CreatedAt, _ = time.Parse(time.RFC3339Nano, created)
@@ -218,11 +273,14 @@ func (s *Service) view(ctx context.Context, sv Server) (View, error) {
 	if err != nil {
 		return View{}, err
 	}
-	v := View{Server: sv, State: DeriveState(st, sv.LastError, s.transition(sv.ID))}
+	h := s.hints(ctx, sv, st)
+	v := View{Server: sv, State: DeriveState(st, h)}
 	if v.State == StateCrashed {
 		v.Crash = CrashReason(st, sv.LastError)
 	}
 	switch {
+	case v.State == StateUnresponsive:
+		v.Since = s.unhealthySince(sv.ID, st.StartedAt)
 	case st.Running:
 		v.Since = st.StartedAt
 	case !st.FinishedAt.IsZero():
@@ -233,6 +291,7 @@ func (s *Service) view(ctx context.Context, sv Server) (View, error) {
 	if v.State == StateOnline {
 		v.Players = s.playersOf(ctx, sv.ID)
 	}
+	v.LastCrash = s.lastCrash(ctx, sv.ID)
 	if st.Running {
 		if changed := s.configChangedAt(ctx, sv.ID); !changed.IsZero() && changed.After(st.StartedAt) {
 			v.NeedsRestart = true
@@ -292,7 +351,30 @@ func (s *Service) List(ctx context.Context) ([]View, error) {
 		}
 		views = append(views, v)
 	}
+	s.fillMemory(ctx, views)
 	return views, nil
+}
+
+// fillMemory reads the memory of running servers in parallel, 2 s at most.
+func (s *Service) fillMemory(ctx context.Context, views []View) {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	var wg sync.WaitGroup
+	for i := range views {
+		switch views[i].State {
+		case StateOnline, StateStarting, StateUnresponsive:
+		default:
+			continue
+		}
+		wg.Add(1)
+		go func(v *View) {
+			defer wg.Done()
+			if used, limit, err := s.Engine.MemoryUsage(ctx, containerName(v.ID)); err == nil {
+				v.Memory = &MemoryUsage{UsedMB: used, LimitMB: limit}
+			}
+		}(&views[i])
+	}
+	wg.Wait()
 }
 
 // Get returns one server with its live state.
@@ -323,6 +405,13 @@ func (s *Service) freePort(ctx context.Context) (int, error) {
 	}
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 		return 0, err
+	}
+	foreign, err := s.Engine.ForeignPorts(ctx)
+	if err != nil {
+		return 0, err
+	}
+	for p := range foreign {
+		used[p] = true
 	}
 	for p := s.Config.Ports.Min; p <= s.Config.Ports.Max; p++ {
 		if !used[p] {
@@ -379,21 +468,58 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (View, error) {
 	if in.Port < s.Config.Ports.Min || in.Port > s.Config.Ports.Max {
 		return View{}, FieldError{"port", "port_out_of_range"}
 	}
+	// A container Warden does not manage already publishes this port.
+	foreign, err := s.Engine.ForeignPorts(ctx)
+	if err != nil {
+		return View{}, err
+	}
+	if foreign[in.Port] {
+		return View{}, FieldError{"port", "port_taken"}
+	}
 	if !in.EULA {
 		return View{}, FieldError{"eula", "eula_required"}
+	}
+	schedule, keep := DefaultBackupSchedule, in.BackupKeep
+	if in.BackupSchedule != nil {
+		schedule = *in.BackupSchedule
+	}
+	if keep == 0 {
+		keep = s.Config.Defaults.BackupRetention
+	}
+	if keep == 0 {
+		keep = defaultBackupKeep
+	}
+	if err := ValidateSchedule(schedule, keep); err != nil {
+		var fe FieldError
+		if errors.As(err, &fe) {
+			fe.Field = map[string]string{"spec": "backupSchedule", "keep": "backupKeep"}[fe.Field]
+			return View{}, fe
+		}
+		return View{}, err
+	}
+
+	world, err := worldProperties(in.Version, in.World)
+	if err != nil {
+		return View{}, err
 	}
 
 	pw := make([]byte, 32)
 	if _, err := rand.Read(pw); err != nil {
 		return View{}, err
 	}
-	sv := Server{Name: in.Name, Type: in.Type, MCVersion: in.Version, Port: in.Port, MemoryMB: in.MemoryMB, CreatedAt: s.now().UTC()}
+	sv := Server{Name: in.Name, Type: in.Type, MCVersion: in.Version, Port: in.Port, MemoryMB: in.MemoryMB, CreatedAt: s.now().UTC(),
+		BackupSchedule: schedule, BackupKeep: keep}
 	rcon := hex.EncodeToString(pw)
 	if sv.ID, err = s.insert(ctx, sv, rcon); err != nil {
 		return View{}, err
 	}
 	if err := os.MkdirAll(filepath.Join(s.serverDir(sv.ID), "data"), 0o755); err != nil {
 		return View{}, err
+	}
+	if world != nil {
+		if err := s.writeWorldOptions(sv.ID, world); err != nil {
+			return View{}, err
+		}
 	}
 	s.record(ctx, "server.create", sv.ID, map[string]any{"name": sv.Name, "version": sv.MCVersion, "port": sv.Port, "memoryMb": sv.MemoryMB})
 
@@ -417,9 +543,14 @@ func (s *Service) insert(ctx context.Context, sv Server, rcon string) (string, e
 		if n > 1 {
 			id = fmt.Sprintf("%s-%d", base, n)
 		}
+		if s.idHasBackups(ctx, id) {
+			continue // a deleted server's id: its archives must stay its own
+		}
 		_, err := s.DB.ExecContext(ctx,
-			`INSERT INTO servers(id, name, type, mc_version, port, memory_mb, rcon_password, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-			id, sv.Name, sv.Type, sv.MCVersion, sv.Port, sv.MemoryMB, rcon, sv.CreatedAt.Format(time.RFC3339Nano))
+			`INSERT INTO servers(id, name, type, mc_version, port, memory_mb, rcon_password, created_at, desired_state,
+				backup_schedule, backup_keep, backup_last_slot) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'running', ?, ?, ?)`,
+			id, sv.Name, sv.Type, sv.MCVersion, sv.Port, sv.MemoryMB, rcon, sv.CreatedAt.Format(time.RFC3339Nano),
+			sv.BackupSchedule, sv.BackupKeep, sv.CreatedAt.Format(time.RFC3339Nano))
 		if err == nil {
 			return id, nil
 		}
@@ -437,6 +568,17 @@ func (s *Service) insert(ctx context.Context, sv Server, rcon string) (string, e
 		}
 	}
 	return "", FieldError{"name", "name_taken"}
+}
+
+// idHasBackups reports whether backups (rows or files) still carry this id,
+// as a deleted server's do.
+func (s *Service) idHasBackups(ctx context.Context, id string) bool {
+	var one int
+	if s.DB.QueryRowContext(ctx, `SELECT 1 FROM backups WHERE server_id = ? LIMIT 1`, id).Scan(&one) == nil {
+		return true
+	}
+	_, err := os.Stat(filepath.Join(s.backupsDir(), id))
+	return err == nil
 }
 
 func (s *Service) spec(sv Server, image, rcon string) docker.ContainerSpec {
@@ -470,6 +612,16 @@ func (s *Service) setLastError(ctx context.Context, id, code string) {
 	_, _ = s.DB.ExecContext(ctx, `UPDATE servers SET last_error = ? WHERE id = ?`, v, id)
 }
 
+// setDesired records what the admin asked for. Asking to run also gives the
+// automatic restarts a fresh count.
+func (s *Service) setDesired(ctx context.Context, id, state string) {
+	q := `UPDATE servers SET desired_state = ? WHERE id = ?`
+	if state == "running" {
+		q = `UPDATE servers SET desired_state = ?, crash_attempts = 0 WHERE id = ?`
+	}
+	_, _ = s.DB.ExecContext(ctx, q, state, id)
+}
+
 // stillWanted reports whether the operation should go on: not cancelled by a
 // newer operation and the server not deleted meanwhile.
 func (s *Service) stillWanted(ctx context.Context, id string) bool {
@@ -489,6 +641,14 @@ func (s *Service) provisionAndStart(ctx context.Context, sv Server, image, rcon 
 			s.setLastError(ctx, sv.ID, "docker_error")
 		}
 		return
+	}
+	if st.Exists && !st.Running && s.recreatePending(ctx, sv.ID) {
+		// The memory changed: the container is rebuilt, the data folder stays.
+		if err := s.Engine.Remove(ctx, containerName(sv.ID)); err != nil {
+			s.setLastError(ctx, sv.ID, "docker_error")
+			return
+		}
+		st.Exists = false
 	}
 	if !st.Exists {
 		timeout := s.PullTimeout
@@ -512,6 +672,7 @@ func (s *Service) provisionAndStart(ctx context.Context, sv Server, image, rcon 
 			s.setLastError(ctx, sv.ID, "create_failed")
 			return
 		}
+		_, _ = s.DB.ExecContext(ctx, `UPDATE servers SET recreate_pending = 0 WHERE id = ?`, sv.ID)
 	}
 	if !s.stillWanted(ctx, sv.ID) {
 		return
@@ -546,18 +707,15 @@ func (s *Service) imageAndRcon(ctx context.Context, sv Server) (string, string, 
 
 // Start starts a stopped or crashed server, recreating its container if needed.
 func (s *Service) Start(ctx context.Context, id string) error {
-	sv, err := s.load(ctx, id)
-	if err != nil {
+	if _, err := s.load(ctx, id); err != nil {
 		return err
 	}
-	image, rcon, err := s.imageAndRcon(ctx, sv)
-	if err != nil {
+	if err := s.checkNotBackingUp(id); err != nil {
 		return err
 	}
-	s.setLastError(ctx, id, "")
+	s.setDesired(ctx, id, "running")
 	s.record(ctx, "server.start", id, nil)
-	s.runJob(id, StateStarting, func(bg context.Context) { s.provisionAndStart(bg, sv, image, rcon) })
-	return nil
+	return s.launch(ctx, id)
 }
 
 // Stop stops a server gracefully in the background.
@@ -565,9 +723,14 @@ func (s *Service) Stop(ctx context.Context, id string) error {
 	if _, err := s.load(ctx, id); err != nil {
 		return err
 	}
+	if err := s.checkNotBackingUp(id); err != nil {
+		return err
+	}
+	s.setDesired(ctx, id, "stopped")
 	s.record(ctx, "server.stop", id, nil)
 	s.runJob(id, StateStopping, func(bg context.Context) {
 		// Stopping must complete even if another operation is queued behind it.
+		s.expectStop(id)
 		_ = s.Engine.Stop(context.WithoutCancel(bg), containerName(id), stopTimeout)
 	})
 	return nil
@@ -579,12 +742,17 @@ func (s *Service) Restart(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
+	if err := s.checkNotBackingUp(id); err != nil {
+		return err
+	}
 	image, rcon, err := s.imageAndRcon(ctx, sv)
 	if err != nil {
 		return err
 	}
+	s.setDesired(ctx, id, "running")
 	s.record(ctx, "server.restart", id, nil)
 	s.runJob(id, StateStopping, func(bg context.Context) {
+		s.expectStop(id)
 		_ = s.Engine.Stop(context.WithoutCancel(bg), containerName(id), stopTimeout)
 		if bg.Err() != nil {
 			return
@@ -608,9 +776,14 @@ func (s *Service) Delete(ctx context.Context, id, confirmName string) error {
 	if confirmName != sv.Name {
 		return FieldError{"confirm", "confirm_mismatch"}
 	}
+	if err := s.lockBackup(id); err != nil {
+		return err
+	}
+	defer s.unlockBackup(id)
 	// Abort any provisioning first, so nothing recreates the container afterwards.
 	s.cancelJob(id)
 	name := containerName(id)
+	s.expectStop(id)
 	if err := s.Engine.Stop(ctx, name, stopTimeout); err != nil {
 		return err
 	}
@@ -621,6 +794,10 @@ func (s *Service) Delete(ctx context.Context, id, confirmName string) error {
 	archive := filepath.Join(s.DataDir, "backups", id, fmt.Sprintf("%s-deleted-%s.tar.zst", id, stamp))
 	if err := Archive(s.serverDir(id), archive); err != nil {
 		return err
+	}
+	if st, err := os.Stat(archive); err == nil {
+		_, _ = s.DB.ExecContext(ctx, `INSERT INTO backups(server_id, server_name, kind, file, size_bytes, created_at) VALUES (?, ?, 'deleted', ?, ?, ?)`,
+			id, sv.Name, id+"/"+filepath.Base(archive), st.Size(), s.now().UTC().Format(time.RFC3339Nano))
 	}
 	if err := os.RemoveAll(s.serverDir(id)); err != nil {
 		return err

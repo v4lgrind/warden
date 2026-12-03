@@ -198,6 +198,7 @@ func TestValidationOfOtherValues(t *testing.T) {
 		{"defaults:\n  memory_mb:\n    paper: -5\n", "defaults.memory_mb.paper", "defaults.memory_invalid", 3},
 		{"defaults:\n  backup_retention: 0\n", "defaults.backup_retention", "defaults.retention_invalid", 2},
 		{"monitoring:\n  mod_update_interval: -1h\n", "monitoring.mod_update_interval", "monitoring.interval_invalid", 2},
+		{"journal:\n  retention_days: 0\n", "journal.retention_days", "journal.retention_invalid", 2},
 	}
 	for _, c := range cases {
 		t.Run(c.path, func(t *testing.T) {
@@ -207,5 +208,15 @@ func TestValidationOfOtherValues(t *testing.T) {
 				t.Fatalf("ve = %+v", ve)
 			}
 		})
+	}
+}
+
+func TestConfigJournalRetentionDefault30(t *testing.T) {
+	l, err := config.Load(t.TempDir(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l.Config.Journal.RetentionDays != 30 {
+		t.Fatalf("retention = %d", l.Config.Journal.RetentionDays)
 	}
 }

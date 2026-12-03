@@ -19,6 +19,8 @@ export interface ServerConfig {
   fields: ConfigField[]
   unknown: string[]
   missing: boolean
+  /** The world named by level-name was generated: its worldgen keys are fixed. */
+  worldExists: boolean
 }
 
 export interface PaperConfig {

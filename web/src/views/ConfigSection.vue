@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
 import { Search } from 'lucide-vue-next'
 import { ApiError } from '@/api/client'
 import { getConfig, getPaper, patchConfig, patchPaper, type ConfigField as Field } from '@/api/config'
@@ -13,6 +14,7 @@ import ConfigField from '@/components/config/ConfigField.vue'
 import SaveBar from '@/components/config/SaveBar.vue'
 import RestartBanner from '@/components/config/RestartBanner.vue'
 import FilesPanel from './FilesPanel.vue'
+import WardenSettings from '@/components/config/WardenSettings.vue'
 
 const props = defineProps<{ server: ServerSummary }>()
 const emit = defineEmits<{ dirty: [boolean] }>()
@@ -28,6 +30,7 @@ const pending = computed(() => {
   const labels = (props.server.pendingChanges ?? []).map((ref) => {
     const dot = ref.indexOf('.')
     const [kind, key] = [ref.slice(0, dot), ref.slice(dot + 1)]
+    if (kind === 'warden') return t(`config.warden.changed.${key}`)
     return kind === 'props' || kind === 'paper' ? text.label(kind, key) : key
   })
   if (!labels.length) return ''
@@ -36,9 +39,13 @@ const pending = computed(() => {
   return rest > 0 ? t('config.restart.more', { list, n: rest }, rest) : list
 })
 
-type Tab = 'server' | 'paper' | 'files'
-const tab = ref<Tab>('server')
-const tabs = computed<Tab[]>(() => (props.server.type === 'paper' ? ['server', 'paper', 'files'] : ['server', 'files']))
+type Tab = 'server' | 'paper' | 'files' | 'warden'
+const tabs = computed<Tab[]>(() =>
+  props.server.type === 'paper' ? ['server', 'paper', 'files', 'warden'] : ['server', 'files', 'warden'],
+)
+// ?tab=warden opens a sub-tab directly (the crash notice's "Raise memory").
+const route = useRoute()
+const tab = ref<Tab>(tabs.value.includes(route.query.tab as Tab) ? (route.query.tab as Tab) : 'server')
 
 const ORDER: Record<ConfigKind, string[]> = {
   props: ['gameplay', 'players', 'world', 'display', 'performance', 'resourcepack', 'network', 'management'],
@@ -52,9 +59,10 @@ interface State {
   edited: Record<string, string>
   errors: Record<string, string>
   missing: boolean
+  worldExists: boolean
   loaded: boolean
 }
-const blank = (): State => ({ fields: [], unknown: [], original: {}, edited: {}, errors: {}, missing: false, loaded: false })
+const blank = (): State => ({ fields: [], unknown: [], original: {}, edited: {}, errors: {}, missing: false, worldExists: false, loaded: false })
 const state = reactive<Record<ConfigKind, State>>({ props: blank(), paper: blank() })
 const kind = computed<ConfigKind>(() => (tab.value === 'paper' ? 'paper' : 'props'))
 const current = computed(() => state[kind.value])
@@ -65,11 +73,12 @@ const busy = ref(false)
 const loadError = ref('')
 const saved = ref(false)
 
-function apply(k: ConfigKind, values: Record<string, string>, fields: Field[], unknown: string[] = [], missing = false) {
+function apply(k: ConfigKind, values: Record<string, string>, fields: Field[], unknown: string[] = [], missing = false, worldExists = false) {
   const s = state[k]
   s.fields = fields
   s.unknown = unknown
   s.missing = missing
+  s.worldExists = worldExists
   s.original = { ...values }
   for (const f of fields) if (f.secret) s.original[f.key] = ''
   s.edited = { ...s.original }
@@ -82,7 +91,7 @@ async function load(k: ConfigKind) {
   try {
     if (k === 'props') {
       const c = await getConfig(props.server.id)
-      apply('props', c.values, c.fields, c.unknown, c.missing)
+      apply('props', c.values, c.fields, c.unknown, c.missing, c.worldExists)
     } else {
       const p = await getPaper(props.server.id)
       apply('paper', p.values, p.fields)
@@ -112,7 +121,8 @@ watch(changeCount, (n) => {
 // the save bar in place of the phone's action rail.
 const filesDirty = ref(false)
 const edited = (s: State) => Object.entries(s.edited).some(([k, v]) => v !== s.original[k])
-const dirty = computed(() => edited(state.props) || edited(state.paper) || filesDirty.value)
+const wardenDirty = ref(false)
+const dirty = computed(() => edited(state.props) || edited(state.paper) || filesDirty.value || wardenDirty.value)
 watch(dirty, (d) => emit('dirty', d))
 onBeforeUnmount(() => emit('dirty', false))
 
@@ -150,7 +160,7 @@ async function save() {
   try {
     if (k === 'props') {
       const c = await patchConfig(props.server.id, changes.value)
-      apply('props', c.values, c.fields, c.unknown, c.missing)
+      apply('props', c.values, c.fields, c.unknown, c.missing, c.worldExists)
     } else {
       const p = await patchPaper(props.server.id, changes.value)
       apply('paper', p.values, p.fields)
@@ -187,18 +197,19 @@ async function save() {
           {{ $t(`config.tabs.${tb}`) }}
         </button>
       </div>
-      <label v-if="tab !== 'files'" class="search">
+      <label v-if="tab !== 'files' && tab !== 'warden'" class="search">
         <Search :size="18" aria-hidden="true" />
         <span class="visually-hidden">{{ $t('config.search') }}</span>
         <input v-model="search" type="search" data-test="config-search" :placeholder="$t('config.search')" />
       </label>
-      <label v-if="tab !== 'files'" class="advanced">
+      <label v-if="tab !== 'files' && tab !== 'warden'" class="advanced">
         <input v-model="advanced" type="checkbox" data-test="show-advanced" />
         {{ $t('config.show_advanced') }}
       </label>
     </div>
 
     <FilesPanel v-if="tab === 'files'" :server="server" @dirty="filesDirty = $event" />
+    <WardenSettings v-else-if="tab === 'warden'" :server="server" @dirty="wardenDirty = $event" />
     <template v-else>
     <p v-if="loadError" class="error" role="alert">{{ loadError }}</p>
     <p v-if="kind === 'props' && current.missing" class="note">{{ $t('config.missing') }}</p>
@@ -214,6 +225,7 @@ async function save() {
         :field="f"
         :kind="kind"
         :changed="current.edited[f.key] !== current.original[f.key]"
+        :fixed="!!f.worldgen && current.worldExists"
         :error="current.errors[f.key]"
       />
     </section>

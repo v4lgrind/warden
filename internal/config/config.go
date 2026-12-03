@@ -60,6 +60,9 @@ type Config struct {
 	Monitoring struct {
 		ModUpdateInterval time.Duration `yaml:"mod_update_interval"`
 	} `yaml:"monitoring"`
+	Journal struct {
+		RetentionDays int `yaml:"retention_days"`
+	} `yaml:"journal"`
 }
 
 // Loaded is a validated configuration and where it came from.
@@ -188,6 +191,9 @@ func validate(cfg *Config, doc *yaml.Node, locked map[string]bool) error {
 		if cfg.Defaults.MemoryMB[t] <= 0 {
 			return fail("defaults.memory_mb."+t, "defaults.memory_invalid")
 		}
+	}
+	if cfg.Journal.RetentionDays < 1 {
+		return fail("journal.retention_days", "journal.retention_invalid")
 	}
 	if cfg.Defaults.BackupRetention < 1 {
 		return fail("defaults.backup_retention", "defaults.retention_invalid")

@@ -111,9 +111,11 @@ La configuration de l'instance Warden vit dans un **fichier YAML**, `WARDEN_DATA
 ### 3.2 Gestion des serveurs
 - **Créer** : nom, type (Vanilla, Paper, Fabric, NeoForge), version MC (liste récupérée en ligne), RAM, port et case **EULA Mojang** obligatoire.
 - **RAM préremplie selon le type et modifiable :** Vanilla/Paper **2 Go**, Fabric **3 Go**, NeoForge **4 Go**. La valeur s'applique à la JVM (`MEMORY`) et à la limite mémoire du conteneur (+ ~25 % de marge).
-- **Démarrer, arrêter, redémarrer, supprimer.** La suppression demande une confirmation et propose une dernière sauvegarde.
-- **Démarrage auto :** option par serveur. Au lancement, Warden réconcilie l'état voulu (en marche ou arrêté) avec l'état réel des conteneurs.
-- **Redémarrage auto sur crash :** politique Docker `on-failure`. Warden écoute les événements Docker, enregistre le crash, l'affiche dans l'UI et notifie Discord (J5).
+- **Démarrer, arrêter, redémarrer, supprimer.** La suppression demande une confirmation ; tout le dossier est archivé (sauvegarde `deleted`, visible dans la page Sauvegardes).
+- **Nom et RAM modifiables après création** (Configuration › Warden). Une nouvelle RAM s'applique au prochain démarrage.
+- **Démarrage auto :** option « Démarrer avec la machine » par serveur, cochée d'office. Chaque serveur a un état voulu (en marche ou arrêté) fixé par les actions de l'admin. Au lancement, Warden réconcilie cet état avec les conteneurs portant `warden.managed=true` ; un conteneur sorti pendant que Warden était arrêté (reboot) n'est pas un crash, sauf manque de mémoire.
+- **Redémarrage auto sur crash :** c'est Warden qui relance, sans politique Docker. Il écoute les événements Docker ; un arrêt non demandé avec un code ≠ 0, un manque de mémoire ou un serveur figé (`unhealthy` 5 min après avoir été `healthy`, affiché « Ne répond plus » entre-temps) est un crash. Jusqu'à 3 essais, compteur remis à zéro après 10 min sans problème. Chaque crash est enregistré (cause, essai, fin du log) et affiché sur la page du serveur jusqu'à « Vu », avec un badge sur sa carte. Notification Discord en J5.
+- **Ports :** Warden tient compte des ports publiés par tous les conteneurs Docker, pas seulement les siens.
 
 ### 3.3 Configuration (100 % formulaire)
 - **`server.properties` complet :** toutes les clés sont décrites par un schéma versionné embarqué. Chaque clé a un type, une valeur par défaut, des bornes ou des valeurs possibles, une catégorie, un libellé et une aide en FR et EN, ainsi que des versions MC min et max.
@@ -136,20 +138,25 @@ La configuration de l'instance Warden vit dans un **fichier YAML**, `WARDEN_DATA
 - Envoi de commandes via **RCON**, avec historique des commandes saisies.
 
 ### 3.5 Monitoring temps réel (léger)
-- CPU et RAM via les stats Docker. Joueurs connectés via RCON `list`.
-- TPS lorsque le serveur le permet : Paper `tps`, NeoForge `neoforge tps`, Vanilla/Fabric `tick query` (1.20.3+). Sinon il s'affiche « n/d ».
-- **Aucun historique stocké.** La collecte ne tourne que lorsqu'au moins un client regarde, ce qui ne coûte rien au repos.
+- Carte Vitals de la page serveur, rafraîchie toutes les ~2 s par WebSocket : **thread principal** (temps moyen d'un tick sur sa cible via `tick query`, 1.20.3+, avec le P95 ; avertissement au-delà de 40 ms), **TPS** (`tps` sur Paper, sinon déduit du temps de tick), **CPU en cœurs** (« 1,2 cœur sur 4 », stats Docker), **RAM** utilisée sur la limite, **joueurs** avec leurs pseudos (RCON `list`). Une valeur indisponible s'affiche « n/d ».
+- **Aucun historique stocké.** Une seule collecte par serveur regardé, partagée entre les onglets ; rien ne tourne quand personne ne regarde.
 
 ### 3.6 Logs
-- **Historique + recherche :** lecture directe de `logs/latest.log` et des archives `*.log.gz`, avec filtre par niveau (INFO, WARN, ERROR) et recherche texte. Les logs ne sont pas copiés en base.
-- **Détection d'erreurs :** des motifs intégrés (exceptions, « Can't keep up! », nouveau fichier dans `crash-reports/`) affichent un badge d'alerte sur le serveur et créent un événement.
+- **Onglet Logs (le passé) :** lecture directe de `logs/latest.log` et des archives `*.log.gz` via `os.Root`, sans suivre de lien et sans copie en base. Choix du fichier, filtre par niveau (Info, Avertissement, Erreur, lignes de suite rattachées), recherche texte, saut à l'erreur suivante, chargement par pages. Les lignes de connexion RCON sont masquées, comme dans la console.
+- **Détection d'erreurs** en continu pour chaque serveur qui tourne : une exception survenue une fois le serveur en ligne crée un événement et un badge (une fois par erreur distincte et par session) ; les exceptions du démarrage vont au journal sans badge ; un nouveau rapport dans `crash-reports/` et « Can't keep up! » répété (3 fois en 5 min) créent un événement et un badge. Le badge disparaît quand l'admin ouvre l'onglet Logs.
 - **Alertes Discord sur motif** (J5) : des regex définies par serveur déclenchent une notification.
-- **Journal Warden (audit) :** chaque action faite dans le panel est enregistrée avec la date, l'action, la cible et le détail. L'enregistrement démarre en J1, l'écran de consultation arrive en J3.
+- **Journal** (menu du haut) : « Événements des serveurs » (crashs, relances, erreurs détectées, sauvegardes, restaurations, démarrages par réconciliation) et « Tes actions » (l'audit, enregistré depuis J1), filtrables par serveur, les plus récents d'abord. Rétention de 30 jours, réglable dans `warden.yaml`, purge automatique.
 
 ### 3.7 Sauvegardes
-- **Manuelles** (bouton) et **planifiées** (cron par serveur), avec une rétention de N archives (défaut 7).
-- Procédure pour un serveur en marche : RCON `save-off`, puis `save-all flush`, puis archive `tar.zst` du dossier `data/` (hors `logs/` et caches), puis `save-on`.
-- **Restauration** depuis l'UI : le serveur est arrêté et une sauvegarde de sécurité de l'état courant est faite avant la restauration.
+- **Types :** `auto` (planifiée), `manual` (bouton, avec une note facultative), `safety` (avant une restauration), `deleted` (archive de suppression).
+- **Contenu :** tout `data/` sauf `logs/`, les caches et le code téléchargé (`cache/`, `libraries/`, `versions/`, `.fabric/`) et les fichiers temporaires. Les liens symboliques ne sont jamais suivis. Archive `tar.zst` vérifiée avant d'être renommée.
+- **À chaud :** RCON `save-off`, `save-all flush`, archive, puis `save-on` garanti même en cas d'échec ; aucune annonce aux joueurs. Une seule sauvegarde ou restauration à la fois par serveur ; démarrer ou arrêter pendant ce temps est refusé avec un message clair.
+- **Planning par serveur** (onglet Sauvegardes, et dès la création) : Désactivé, Toutes les 6 h, Chaque nuit à [heure], Chaque semaine, ou cron « Avancé » ; heure locale de la machine (`/etc/localtime` monté dans le conteneur Warden, ou `TZ`). Défaut : **chaque nuit à 4 h, 7 gardées**. Une sauvegarde planifiée est sautée si le serveur n'a pas tourné depuis la dernière ; un créneau manqué (Warden éteint) est rattrapé une seule fois au démarrage.
+- **Rotation :** seulement les `auto`, on garde les N dernières (défaut `defaults.backup_retention`, 7). Les autres restent jusqu'à leur suppression.
+- **Restauration** depuis l'UI, confirmée dans la ligne sans fenêtre : l'archive est vérifiée, le serveur arrêté, une sauvegarde `safety` faite, tout `data/` remplacé, puis le serveur rallumé s'il tournait. L'extraction refuse chemins absolus, `..` et liens.
+- **Téléchargement** de l'archive en flux, avec un nom parlant.
+- **Disque :** espace libre affiché, avertissement sous 10 %, sauvegarde refusée si l'espace manque (une sauvegarde planifiée refusée crée un événement).
+- **Page globale Sauvegardes :** espace libre, et pour chaque serveur le nombre, la taille, la dernière et la prochaine ; section « Serveurs supprimés » avec leurs archives à télécharger ou effacer.
 
 ### 3.8 Mods et plugins (Modrinth + CurseForge)
 - **Recherche unifiée** sur les deux sources, filtrée selon le loader et la version MC du serveur : plugins pour Paper, mods pour Fabric et NeoForge.

@@ -11,7 +11,8 @@
     "online": "Online",
     "starting_eta": "About a minute left | About {minutes} minutes left",
     "crashed_plain": "The server stopped.",
-    "ready": "Ready: players can join on port {port}."
+    "ready": "Ready: players can join on port {port}.",
+    "unresponsive": "Not responding for {minutes} min"
   },
   "fleet": {
     "players": "No players online. | {n} player online. | {n} players online.",
@@ -46,7 +47,8 @@
     "starting": "Starting",
     "stopping": "Stopping",
     "stopped": "Stopped",
-    "crashed": "Crashed"
+    "crashed": "Crashed",
+    "unresponsive": "Not responding"
   },
   "type": {
     "vanilla": "Vanilla",
@@ -59,7 +61,9 @@
     "players": "of {max} players | of {max} players | of {max} players",
     "memory": "Memory: {used} of {limit} GB",
     "memory_label": "Memory used",
-    "world_ready": "of the world ready"
+    "world_ready": "of the world ready",
+    "badge_crash": "Crashed",
+    "badge_logs": "Errors in the logs"
   },
   "alert": {
     "title": "“{name}” crashed {when}"
@@ -111,7 +115,17 @@
   },
   "vitals": {
     "cpu": "CPU: {v}%",
-    "title": "Live status"
+    "title": "Live status",
+    "na": "n/a",
+    "tick": "Main thread",
+    "tick_value": "{avg} ms of {target}",
+    "tick_p95": "P95: {v} ms",
+    "tps": "TPS",
+    "cpu_label": "CPU",
+    "cpu_cores": "{cores} core of {total} | {cores} cores of {total}",
+    "memory_label": "Memory",
+    "cpu_idle": "Less than 0.1 core of {total}",
+    "memory_value": "{used} of {limit} GB"
   },
   "theme": {
     "label": "Theme",
@@ -155,7 +169,7 @@
     "version_unknown": "This version does not exist.",
     "memory_invalid": "Between 0.5 and 64 GB.",
     "port_out_of_range": "This port is outside the range allowed in warden.yaml.",
-    "port_taken": "This port is already used by another server.",
+    "port_taken": "This port is already used by another server or container.",
     "no_free_port": "No free port left in the warden.yaml range.",
     "eula_required": "You must accept Mojang's EULA to run a server.",
     "confirm_mismatch": "The name does not match.",
@@ -166,7 +180,8 @@
       "out_of_range": "Value outside the allowed range.",
       "not_allowed": "Value not allowed.",
       "managed": "This setting is managed by Warden.",
-      "missing_key": "This setting does not exist in this file."
+      "missing_key": "This setting does not exist in this file.",
+      "world_fixed": "Set when the world was created: changing it needs a new world."
     },
     "not_paper": "This server is not a Paper server.",
     "type_invalid": "Unknown server type.",
@@ -178,7 +193,21 @@
     "path_forbidden": "This file cannot be edited here.",
     "file_too_large": "File too large (1 MiB max).",
     "server_busy": "The server is starting or stopping: try again in a moment.",
-    "file_not_regular": "This file was replaced by a link or a folder: Warden will not touch it."
+    "file_not_regular": "This file was replaced by a link or a folder: Warden will not touch it.",
+    "backup_running": "A backup or restore is running on this server: wait for it to finish.",
+    "disk_full": "Not enough disk space for this backup. Delete old backups.",
+    "note_too_long": "200 characters max.",
+    "schedule_invalid": "Invalid schedule.",
+    "keep_invalid": "Between 1 and 100 backups.",
+    "backup_not_found": "This backup no longer exists.",
+    "backup_not_deleted_kind": "Only archives of deleted servers can be deleted here.",
+    "archive_invalid": "This archive is damaged or holds forbidden files: restore refused.",
+    "log_not_found": "This log file no longer exists.",
+    "log_too_large": "This log file is too large to display (256 MiB max).",
+    "log_unreadable": "This log file cannot be read.",
+    "query_invalid": "Invalid search.",
+    "source_invalid": "Unknown journal source.",
+    "restore_failed": "An error stopped it (details in Warden's logs)."
   },
   "danger": {
     "title": "Delete this server",
@@ -216,13 +245,25 @@
       "paper": "2 GB is enough for a few players, plugins included.",
       "fabric": "3 GB recommended: every mod uses memory.",
       "neoforge": "4 GB recommended, more for a big modpack."
-    }
+    },
+    "backups_summary": "Backups: {when}, {keep} kept | Backups: {when}, {keep} kept | Backups: {when}, {keep} kept",
+    "backups_off": "Backups: off",
+    "backups_edit": "Change",
+    "backups_done": "Close",
+    "world_summary": "World: {parts}",
+    "world_seed": "seed {seed}",
+    "world_seed_random": "random seed",
+    "world_hardcore": "hardcore",
+    "world_no_structures": "no structures",
+    "world_edit": "World options",
+    "world_hint": "Set when the world is created: they cannot change afterwards."
   },
   "config": {
     "tabs": {
       "server": "Server",
       "paper": "Paper",
-      "files": "Files"
+      "files": "Files",
+      "warden": "Warden"
     },
     "search": "Search settings",
     "show_advanced": "Show advanced settings",
@@ -244,7 +285,16 @@
       "button": "Restart now",
       "pending": "Waiting: {list}",
       "more": "{list} and {n} more | {list} and {n} more"
-    }
+    },
+    "warden": {
+      "memory_hint": "Takes effect at the next start.",
+      "autostart": "Start with the machine",
+      "autostart_hint": "When Warden starts, this server is brought back if it was running before.",
+      "changed": {
+        "memory": "RAM"
+      }
+    },
+    "world_fixed": "Set when the world was created: changing it needs a new world."
   },
   "players": {
     "effect_now": "The server is online: changes apply immediately.",
@@ -281,5 +331,160 @@
     "warning": "Fallback editor for mod and plugin configs. A .bak copy of the previous version is kept.",
     "discard": "Discard unsaved changes?",
     "syntax_error_line": "Syntax error on line {line}: nothing was saved."
+  },
+  "crash_short": {
+    "oom": "out of memory",
+    "exited": "code {code}",
+    "unhealthy": "stopped responding",
+    "unknown": "cause in the logs",
+    "killed": "force-killed"
+  },
+  "crash_notice": {
+    "title": "Crashed at {time} ({cause})",
+    "recovered": "restarted on its own",
+    "logs": "See the logs",
+    "raise_memory": "Give it more memory",
+    "seen": "Seen"
+  },
+  "logs": {
+    "file": "Log file",
+    "latest": "latest.log (current session)",
+    "levels": {
+      "label": "Levels shown",
+      "info": "Info",
+      "warn": "Warning",
+      "error": "Error"
+    },
+    "search": "Search the logs",
+    "next_error": "Next error ({n}) | Next error ({n})",
+    "no_error": "No errors",
+    "older": "Older lines",
+    "empty": "No line matches.",
+    "no_files": "No logs yet: the server has never started."
+  },
+  "confirm": {
+    "cancel": "Cancel"
+  },
+  "schedule": {
+    "label": "How often automatic backups run",
+    "presets": {
+      "off": "Off",
+      "every6h": "Every 6 h",
+      "nightly": "Every night",
+      "weekly": "Every week",
+      "advanced": "Advanced"
+    },
+    "day": "Day",
+    "at": "At",
+    "hour": "{h}:00",
+    "cron": "Cron expression",
+    "cron_hint": "5 fields: minute, hour, day of month, month, day of week.",
+    "keep": "Kept",
+    "next": "Next: {list}",
+    "summary": {
+      "off": "off",
+      "every6h": "every 6 h",
+      "nightly": "every night at {h}:00",
+      "weekly": "every {day} at {h}:00",
+      "advanced": "custom schedule ({spec})"
+    }
+  },
+  "backups": {
+    "now_title": "Back up now",
+    "note": "Note",
+    "note_placeholder": "Note (optional): before installing Create…",
+    "now": "Back up",
+    "running": "Backup in progress…",
+    "schedule_title": "Automatic backups",
+    "schedule_save": "Save the schedule",
+    "list_title": "Backups",
+    "disk": "{free} free of {total}",
+    "disk_low": "Disk nearly full: only {free} free.",
+    "empty": "No backups yet.",
+    "kind": {
+      "auto": "Auto",
+      "manual": "Manual",
+      "safety": "Safety",
+      "deleted": "Archive"
+    },
+    "download": "Download",
+    "restore": "Restore",
+    "delete": "Delete",
+    "restore_question": "The current state will be backed up first. Restore?",
+    "delete_question": "Delete this backup?",
+    "overview_empty": "No servers yet.",
+    "count": "No backups | 1 backup · {size} | {n} backups · {size}",
+    "last_ok": "Last: {when}",
+    "never": "Never backed up",
+    "next_run": "Next: {when}",
+    "schedule_off": "Automatic backups off",
+    "deleted_title": "Deleted servers",
+    "deleted_lead": "Archives kept when a server was deleted. They are never erased on their own.",
+    "erase": "Erase",
+    "erase_question": "Erase the archive of {name}? This cannot be undone."
+  },
+  "journal": {
+    "source_label": "What to show",
+    "source": {
+      "events": "Server events",
+      "actions": "Your actions"
+    },
+    "server_label": "Server",
+    "all_servers": "All servers",
+    "empty": "Nothing yet.",
+    "more": "Show more",
+    "event_unknown": "{name} ({server})",
+    "action_unknown": "{name} ({target})",
+    "event": {
+      "crash": "{server} crashed ({cause}).",
+      "gave_up": "{server} crashed too many times: Warden stopped bringing it back.",
+      "slow_start": "{server} has been starting for over 20 minutes.",
+      "stopped_ingame": "{server} was stopped from the game.",
+      "autostart": "{server} was started with Warden.",
+      "log_error": "Error in {server}'s logs.",
+      "log_startup_error": "Error while {server} was starting.",
+      "lag": "{server} is lagging: it can't keep up.",
+      "crash_report": "{server} wrote a crash report.",
+      "backup_done": "{what} of {server} done{size}.",
+      "backup_failed": "The backup of {server} failed. {reason}",
+      "restore_done": "{server} was restored.",
+      "restore_failed": "Restoring {server} failed. {reason}",
+      "save_on_failed": "{server} no longer saves the world: type save-on in the console."
+    },
+    "action": {
+      "auth": {
+        "setup": "Admin account created.",
+        "login": "Signed in.",
+        "login_failed": "Sign-in attempt refused.",
+        "logout": "Signed out."
+      },
+      "server": {
+        "create": "You created {target}.",
+        "delete": "You deleted {target}.",
+        "start": "You started {target}.",
+        "stop": "You stopped {target}.",
+        "restart": "You restarted {target}.",
+        "command": "You sent a command to {target}.",
+        "config": "You changed {target}'s settings.",
+        "paper_config": "You changed {target}'s Paper settings.",
+        "file_write": "You edited a file of {target}.",
+        "list_add": "You added a player to a list of {target}.",
+        "list_remove": "You removed a player from a list of {target}.",
+        "settings": "You changed {target}'s Warden settings.",
+        "backup": "You started a backup of {target}.",
+        "backup_delete": "You deleted a backup of {target}.",
+        "backup_schedule": "You changed {target}'s backup schedule.",
+        "restore": "You restored {target}."
+      },
+      "backup": {
+        "delete_archive": "You erased the archive of {target}."
+      }
+    },
+    "backup_what": {
+      "auto": "Auto backup",
+      "manual": "Manual backup",
+      "safety": "Safety backup",
+      "other": "Backup"
+    }
   }
 }

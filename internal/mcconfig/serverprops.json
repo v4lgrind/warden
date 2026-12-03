@@ -208,8 +208,7 @@
   "type": "string",
   "default": "world",
   "category": "world",
-  "advanced": true,
-  "worldgen": true
+  "advanced": true
  },
  {
   "key": "max-world-size",
