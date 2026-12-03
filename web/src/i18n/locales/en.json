@@ -115,7 +115,15 @@
   },
   "vitals": {
     "cpu": "CPU: {v}%",
-    "title": "Live status"
+    "title": "Live status",
+    "na": "n/a",
+    "tick": "Main thread",
+    "tick_value": "{avg} ms of {target}",
+    "tick_p95": "P95: {v} ms",
+    "tps": "TPS",
+    "cpu_label": "CPU",
+    "cpu_cores": "{cores} core of {total} | {cores} cores of {total}",
+    "memory_label": "Memory"
   },
   "theme": {
     "label": "Theme",
@@ -320,5 +328,21 @@
     "logs": "See the logs",
     "raise_memory": "Give it more memory",
     "seen": "Seen"
+  },
+  "logs": {
+    "file": "Log file",
+    "latest": "latest.log (current session)",
+    "levels": {
+      "label": "Levels shown",
+      "info": "Info",
+      "warn": "Warning",
+      "error": "Error"
+    },
+    "search": "Search the logs",
+    "next_error": "Next error ({n}) | Next error ({n})",
+    "no_error": "No errors",
+    "older": "Older lines",
+    "empty": "No line matches.",
+    "no_files": "No logs yet: the server has never started."
   }
 }

@@ -9,17 +9,19 @@ import { useAction } from '@/composables/action'
 import BaseButton from '@/components/BaseButton.vue'
 import ConsolePanel from '@/components/ConsolePanel.vue'
 import CrashNotice from '@/components/CrashNotice.vue'
+import VitalsCard from '@/components/VitalsCard.vue'
 import DangerZone from '@/components/DangerZone.vue'
 import StatePill from '@/components/StatePill.vue'
 import ComingSoonView from './ComingSoonView.vue'
 import ConfigSection from './ConfigSection.vue'
+import LogsSection from './LogsSection.vue'
 import PlayersSection from './PlayersSection.vue'
 import NotFoundView from './NotFoundView.vue'
 
 const props = defineProps<{ id: string; section?: string }>()
 const store = useServersStore()
 const phrase = usePhrase()
-const { number, gigabytes, relative } = useFormat()
+const { relative } = useFormat()
 const action = useAction()
 // While configuration changes are unsaved, the save bar takes the phone's thumb rail.
 const configDirty = ref(false)
@@ -29,7 +31,7 @@ const SECTIONS = [
   { id: 'config', milestone: '' },
   { id: 'mods', milestone: 'J4' },
   { id: 'backups', milestone: 'J3' },
-  { id: 'logs', milestone: 'J3' },
+  { id: 'logs', milestone: '' },
   { id: 'tasks', milestone: 'J5' },
   { id: 'players', milestone: '' },
 ] as const
@@ -40,10 +42,6 @@ watch(() => current.value?.id, () => (configDirty.value = false))
 const health = computed(() => (server.value ? phrase(describeHealth(server.value)) : ''))
 
 const cause = computed(() => (server.value ? phrase(describeCrash(server.value)) : ''))
-const memoryRatio = computed(() => {
-  const m = server.value?.memory
-  return m ? Math.min(1, m.usedMb / m.limitMb) : 0
-})
 
 </script>
 
@@ -105,34 +103,16 @@ const memoryRatio = computed(() => {
 
     <ConfigSection v-if="current.id === 'config'" :key="server.id" :server="server" @dirty="configDirty = $event" />
     <PlayersSection v-else-if="current.id === 'players'" :key="`p-${server.id}`" :server="server" />
+    <LogsSection v-else-if="current.id === 'logs'" :key="`l-${server.id}`" :server="server" />
     <ComingSoonView v-else-if="current.id !== 'overview'" embedded class="embedded" :title-key="`section.${current.id}`" :milestone="current.milestone" />
 
     <template v-else>
       <CrashNotice :server="server" />
-      <section v-if="server.state === 'online' && server.players" class="vitals" data-test="vitals" aria-labelledby="vitals-title">
-        <h2 id="vitals-title" class="visually-hidden">{{ $t('vitals.title') }}</h2>
-        <p class="players">
-          <span class="big">{{ server.players.online }}</span>
-          <span>{{ $t('card.players', { max: server.players.max }, server.players.online) }}</span>
-        </p>
-        <div v-if="server.memory" class="mem">
-          <p class="meta" data-test="memory">
-            {{ $t('card.memory', { used: gigabytes(server.memory.usedMb), limit: gigabytes(server.memory.limitMb) }) }}
-          </p>
-          <div
-            class="meter"
-            :class="{ high: memoryRatio >= 0.9 }"
-            role="meter"
-            :aria-label="$t('card.memory_label')"
-            :aria-valuenow="server.memory.usedMb"
-            aria-valuemin="0"
-            :aria-valuemax="server.memory.limitMb"
-          >
-            <i :style="{ width: `${memoryRatio * 100}%` }" />
-          </div>
-        </div>
-        <p v-if="server.cpuPercent !== null" class="meta">{{ $t('vitals.cpu', { v: number(server.cpuPercent, 0) }) }}</p>
-      </section>
+      <VitalsCard
+        v-if="(server.state === 'online' || server.state === 'unresponsive') && server.players"
+        :key="`v-${server.id}`"
+        :server="server"
+      />
 
       <ConsolePanel :key="server.id" :server-id="server.id" :online="server.state === 'online'" />
       <DangerZone :server="server" />

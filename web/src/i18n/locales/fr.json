@@ -115,7 +115,15 @@
   },
   "vitals": {
     "cpu": "Processeur : {v} %",
-    "title": "État en direct"
+    "title": "État en direct",
+    "na": "n/d",
+    "tick": "Thread principal",
+    "tick_value": "{avg} ms sur {target}",
+    "tick_p95": "P95 : {v} ms",
+    "tps": "TPS",
+    "cpu_label": "Processeur",
+    "cpu_cores": "{cores} cœur sur {total} | {cores} cœurs sur {total}",
+    "memory_label": "Mémoire"
   },
   "theme": {
     "label": "Thème",
@@ -320,5 +328,21 @@
     "logs": "Voir les logs",
     "raise_memory": "Augmenter la mémoire",
     "seen": "Vu"
+  },
+  "logs": {
+    "file": "Fichier de logs",
+    "latest": "latest.log (session en cours)",
+    "levels": {
+      "label": "Niveaux affichés",
+      "info": "Info",
+      "warn": "Avertissement",
+      "error": "Erreur"
+    },
+    "search": "Chercher dans les logs",
+    "next_error": "Erreur suivante ({n}) | Erreur suivante ({n})",
+    "no_error": "Aucune erreur",
+    "older": "Lignes plus anciennes",
+    "empty": "Aucune ligne ne correspond.",
+    "no_files": "Pas encore de logs : le serveur n’a jamais démarré."
   }
 }

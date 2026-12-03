@@ -11,6 +11,8 @@ import App from '@/App.vue'
 
 let mounted: VueWrapper | undefined
 let calls: ReturnType<typeof mockApi>['calls']
+// The overview also opens the vitals socket: console tests look at the console's own.
+const consoleWs = () => FakeWebSocket.instances.filter((ws) => ws.url.endsWith('/console'))
 
 async function mountAt(path: string, extra: Record<string, Handler> = {}) {
   ;({ calls } = mockApi({ 'GET /api/servers': () => [200, fixtureServers], ...extra }))
@@ -60,7 +62,12 @@ describe('ServerView', () => {
     expect(vitals.get('.big').text()).toBe('6')
     expect(vitals.text()).toContain('joueurs sur 20')
     expect(vitals.get('[data-test="memory"]').text()).toBe('Mémoire : 2,6 sur 4 Go')
-    expect(vitals.text()).toContain('Processeur : 38 %')
+    FakeWebSocket.instances.find((ws) => ws.url.endsWith('/vitals'))!.receive({
+      at: '2026-12-03T14:00:00Z', tickAvgMs: 8, tickP95Ms: 12, tickTargetMs: 50, tps: 20,
+      cpuCores: 0.8, onlineCpus: 4, memUsedMb: 2662, memLimitMb: 4096, players: { online: 6, max: 20 },
+    })
+    await flushPromises()
+    expect(vitals.text()).toContain('0,8 cœur sur 4')
     expect(w.findAll('[data-test="stat-value"]')).toHaveLength(0)
   })
 
@@ -74,7 +81,7 @@ describe('ServerView', () => {
 
   it('console : ouvre le WebSocket du serveur et affiche les lignes reçues', async () => {
     const w = await mountAt('/servers/survie')
-    const ws = FakeWebSocket.last()
+    const ws = consoleWs().at(-1)!
     expect(ws.url).toMatch(/\/api\/servers\/survie\/console$/)
     ws.receive({ type: 'line', text: '[10:00:00 INFO]: Done (4.8s)!' })
     await flushPromises()
@@ -83,7 +90,7 @@ describe('ServerView', () => {
 
   it('console : envoie la commande, affiche la réponse, ↑ rappelle la précédente', async () => {
     const w = await mountAt('/servers/survie')
-    const ws = FakeWebSocket.last()
+    const ws = consoleWs().at(-1)!
     const input = w.get('[data-test="console-input"]')
     await input.setValue('say salut')
     await w.get('[data-test="console-form"]').trigger('submit')
@@ -100,7 +107,7 @@ describe('ServerView', () => {
 
   it('console : erreur server_not_running → message traduit', async () => {
     const w = await mountAt('/servers/survie')
-    FakeWebSocket.last().receive({ type: 'error', code: 'server_not_running' })
+    consoleWs().at(-1)!.receive({ type: 'error', code: 'server_not_running' })
     await flushPromises()
     expect(w.get('[data-test="console"]').text()).toContain("Le serveur n'est pas en marche")
   })
@@ -109,13 +116,13 @@ describe('ServerView', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     try {
       const w = await mountAt('/servers/survie')
-      FakeWebSocket.last().receive({ type: 'line', text: 'Done (4.8s)!' })
+      consoleWs().at(-1)!.receive({ type: 'line', text: 'Done (4.8s)!' })
       await flushPromises()
-      FakeWebSocket.last().close(1006) // proxy timeout, Warden restart…
+      consoleWs().at(-1)!.close(1006) // proxy timeout, Warden restart…
       await vi.advanceTimersByTimeAsync(1100)
       await flushPromises()
-      expect(FakeWebSocket.instances).toHaveLength(2)
-      FakeWebSocket.last().receive({ type: 'line', text: 'Done (4.8s)!' }) // backlog sent again
+      expect(consoleWs()).toHaveLength(2)
+      consoleWs().at(-1)!.receive({ type: 'line', text: 'Done (4.8s)!' }) // backlog sent again
       await flushPromises()
       const done = w.findAll('[data-test="console-line"]').filter((l) => l.text() === 'Done (4.8s)!')
       expect(done).toHaveLength(1)
@@ -129,11 +136,11 @@ describe('ServerView', () => {
     const seen = vi.fn<() => void>()
     apiEvents.addEventListener('unauthenticated', seen)
     await mountAt('/servers/survie')
-    FakeWebSocket.last().close(4401)
+    consoleWs().at(-1)!.close(4401)
     await flushPromises()
     apiEvents.removeEventListener('unauthenticated', seen)
     expect(seen).toHaveBeenCalledOnce()
-    expect(FakeWebSocket.instances).toHaveLength(1)
+    expect(consoleWs()).toHaveLength(1)
   })
 
   it('une action qui échoue affiche pourquoi', async () => {
