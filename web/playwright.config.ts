@@ -28,12 +28,14 @@ export default defineConfig({
       name: 'desktop',
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, storageState: AUTH_STATE },
       dependencies: ['setup'],
+      testIgnore: /config-phone/,
     },
     {
       name: 'mobile',
       use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 }, storageState: AUTH_STATE },
       dependencies: ['setup'],
-      testIgnore: /server-lifecycle/,
+      // Docker journeys run once: the J1 lifecycle and J2 files/players on desktop, J2 configuration on the phone.
+      testIgnore: /server-lifecycle|config-desktop/,
     },
   ],
   webServer: {
