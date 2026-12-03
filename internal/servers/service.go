@@ -73,6 +73,15 @@ type View struct {
 	PendingChanges []string
 	Players        *Players
 	Since          time.Time
+	// LastCrash is the crash the admin has not acknowledged yet (nil: none).
+	LastCrash *CrashNotice
+}
+
+// CrashNotice is a crash shown on the server page until the admin marks it seen.
+type CrashNotice struct {
+	EventID int64
+	At      time.Time
+	Cause   string
 }
 
 // CreateInput is what the create form sends.
@@ -244,6 +253,7 @@ func (s *Service) view(ctx context.Context, sv Server) (View, error) {
 	if v.State == StateOnline {
 		v.Players = s.playersOf(ctx, sv.ID)
 	}
+	v.LastCrash = s.lastCrash(ctx, sv.ID)
 	if st.Running {
 		if changed := s.configChangedAt(ctx, sv.ID); !changed.IsZero() && changed.After(st.StartedAt) {
 			v.NeedsRestart = true
@@ -591,19 +601,12 @@ func (s *Service) imageAndRcon(ctx context.Context, sv Server) (string, string, 
 
 // Start starts a stopped or crashed server, recreating its container if needed.
 func (s *Service) Start(ctx context.Context, id string) error {
-	sv, err := s.load(ctx, id)
-	if err != nil {
+	if _, err := s.load(ctx, id); err != nil {
 		return err
 	}
-	image, rcon, err := s.imageAndRcon(ctx, sv)
-	if err != nil {
-		return err
-	}
-	s.setLastError(ctx, id, "")
 	s.setDesired(ctx, id, "running")
 	s.record(ctx, "server.start", id, nil)
-	s.runJob(id, StateStarting, func(bg context.Context) { s.provisionAndStart(bg, sv, image, rcon) })
-	return nil
+	return s.launch(ctx, id)
 }
 
 // Stop stops a server gracefully in the background.

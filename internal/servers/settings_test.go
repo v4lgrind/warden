@@ -125,3 +125,5 @@ func TestUpdateSettingsNameTaken(t *testing.T) {
 		t.Fatalf("%+v", fe)
 	}
 }
+
+func autostartInput(on *bool) servers.SettingsInput { return servers.SettingsInput{Autostart: on} }

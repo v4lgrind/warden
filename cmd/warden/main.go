@@ -69,6 +69,10 @@ func run(ctx context.Context, environ []string, stderr io.Writer) error {
 	svc := newServers(ctx, stderr, db, catalog, &cfg.Config, dataDir, rec)
 	if svc != nil {
 		defer svc.Wait()
+		// Bring back the servers a reboot of the machine or of Docker stopped.
+		if err := svc.Reconcile(ctx); err != nil {
+			_, _ = fmt.Fprintf(stderr, "reconcile: %v\n", err)
+		}
 	}
 
 	ln, err := net.Listen("tcp", cfg.Config.Server.Listen)

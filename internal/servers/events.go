@@ -2,6 +2,7 @@ package servers
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -46,4 +47,23 @@ func (s *Service) event(ctx context.Context, serverID, kind string, details map[
 	}
 	id, _ := res.LastInsertId()
 	return id
+}
+
+// lastCrash returns the crash the admin has not acknowledged yet.
+func (s *Service) lastCrash(ctx context.Context, id string) *CrashNotice {
+	var n CrashNotice
+	var at string
+	var details sql.NullString
+	err := s.DB.QueryRowContext(ctx, `SELECT e.id, e.at, e.details FROM servers s JOIN events e ON e.id = s.crash_unseen_event WHERE s.id = ?`, id).
+		Scan(&n.EventID, &at, &details)
+	if err != nil {
+		return nil
+	}
+	n.At, _ = time.Parse(time.RFC3339Nano, at)
+	var d struct {
+		Cause string `json:"cause"`
+	}
+	_ = json.Unmarshal([]byte(details.String), &d)
+	n.Cause = d.Cause
+	return &n
 }
