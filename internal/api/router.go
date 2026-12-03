@@ -71,6 +71,7 @@ func NewRouter(d Deps) http.Handler {
 	protected("PUT /api/servers/{id}/backups/schedule", d.handlePutSchedule)
 	protected("DELETE /api/servers/{id}/backups/{bid}", d.handleDeleteBackup)
 	protected("POST /api/servers/{id}/backups/{bid}/restore", d.handleRestore)
+	protected("GET /api/journal", d.handleJournal)
 	protected("GET /api/backups", d.handleBackupOverview)
 	protected("GET /api/backups/{bid}/download", d.handleDownloadBackup)
 	protected("DELETE /api/backups/{bid}", d.handleDeleteArchive)

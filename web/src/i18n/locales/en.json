@@ -190,7 +190,8 @@
     "log_not_found": "This log file no longer exists.",
     "log_too_large": "This log file is too large to display (256 MiB max).",
     "log_unreadable": "This log file cannot be read.",
-    "query_invalid": "Invalid search."
+    "query_invalid": "Invalid search.",
+    "source_invalid": "Unknown journal source."
   },
   "danger": {
     "title": "Delete this server",

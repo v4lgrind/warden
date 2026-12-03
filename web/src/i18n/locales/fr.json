@@ -190,7 +190,8 @@
     "log_not_found": "Ce fichier de logs n'existe plus.",
     "log_too_large": "Ce fichier de logs est trop gros pour être affiché (256 Mio max).",
     "log_unreadable": "Ce fichier de logs ne peut pas être lu.",
-    "query_invalid": "Recherche invalide."
+    "query_invalid": "Recherche invalide.",
+    "source_invalid": "Source de journal inconnue."
   },
   "danger": {
     "title": "Supprimer ce serveur",
