@@ -22,7 +22,11 @@ const memoryRatio = computed(() =>
 
 <template>
   <article class="card" data-test="server-card" :class="`is-${server.state}`">
-    <StatePill :state="server.state" />
+    <div class="tags">
+      <StatePill :state="server.state" />
+      <span v-if="server.lastCrash" class="badge bad" data-test="badge-crash">{{ $t('card.badge_crash') }}</span>
+      <span v-if="server.logAlert" class="badge warn" data-test="badge-logs">{{ $t('card.badge_logs') }}</span>
+    </div>
     <div>
       <h2 class="name" data-test="server-name">
         <RouterLink :to="`/servers/${server.id}`" class="stretched">{{ server.name }}</RouterLink>
@@ -87,6 +91,25 @@ const memoryRatio = computed(() =>
 }
 .card > :first-child {
   align-self: flex-start;
+}
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.badge {
+  padding: 4px 11px;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+.badge.bad {
+  background: var(--bad-tint);
+  color: var(--bad);
+}
+.badge.warn {
+  background: var(--warn-tint);
+  color: var(--warn);
 }
 .name {
   font-size: var(--fs-xl);

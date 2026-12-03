@@ -11,7 +11,8 @@
     "online": "Online",
     "starting_eta": "About a minute left | About {minutes} minutes left",
     "crashed_plain": "The server stopped.",
-    "ready": "Ready: players can join on port {port}."
+    "ready": "Ready: players can join on port {port}.",
+    "unresponsive": "Not responding for {minutes} min"
   },
   "fleet": {
     "players": "No players online. | {n} player online. | {n} players online.",
@@ -46,7 +47,8 @@
     "starting": "Starting",
     "stopping": "Stopping",
     "stopped": "Stopped",
-    "crashed": "Crashed"
+    "crashed": "Crashed",
+    "unresponsive": "Not responding"
   },
   "type": {
     "vanilla": "Vanilla",
@@ -59,7 +61,9 @@
     "players": "of {max} players | of {max} players | of {max} players",
     "memory": "Memory: {used} of {limit} GB",
     "memory_label": "Memory used",
-    "world_ready": "of the world ready"
+    "world_ready": "of the world ready",
+    "badge_crash": "Crashed",
+    "badge_logs": "Errors in the logs"
   },
   "alert": {
     "title": "“{name}” crashed {when}"
@@ -235,7 +239,8 @@
     "tabs": {
       "server": "Server",
       "paper": "Paper",
-      "files": "Files"
+      "files": "Files",
+      "warden": "Warden"
     },
     "search": "Search settings",
     "show_advanced": "Show advanced settings",
@@ -257,6 +262,14 @@
       "button": "Restart now",
       "pending": "Waiting: {list}",
       "more": "{list} and {n} more | {list} and {n} more"
+    },
+    "warden": {
+      "memory_hint": "Takes effect at the next start.",
+      "autostart": "Start with the machine",
+      "autostart_hint": "When Warden starts, this server is brought back if it was running before.",
+      "changed": {
+        "memory": "RAM"
+      }
     }
   },
   "players": {
@@ -294,5 +307,18 @@
     "warning": "Fallback editor for mod and plugin configs. A .bak copy of the previous version is kept.",
     "discard": "Discard unsaved changes?",
     "syntax_error_line": "Syntax error on line {line}: nothing was saved."
+  },
+  "crash_short": {
+    "oom": "out of memory",
+    "exited": "code {code}",
+    "unhealthy": "stopped responding",
+    "unknown": "cause in the logs"
+  },
+  "crash_notice": {
+    "title": "Crashed at {time} ({cause})",
+    "recovered": "restarted on its own",
+    "logs": "See the logs",
+    "raise_memory": "Give it more memory",
+    "seen": "Seen"
   }
 }

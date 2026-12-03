@@ -8,6 +8,7 @@ import { useServersStore } from '@/stores/servers'
 import { useAction } from '@/composables/action'
 import BaseButton from '@/components/BaseButton.vue'
 import ConsolePanel from '@/components/ConsolePanel.vue'
+import CrashNotice from '@/components/CrashNotice.vue'
 import DangerZone from '@/components/DangerZone.vue'
 import StatePill from '@/components/StatePill.vue'
 import ComingSoonView from './ComingSoonView.vue'
@@ -73,7 +74,7 @@ const memoryRatio = computed(() => {
         <p v-if="action.error.value" class="action-error" role="alert" data-test="action-error">{{ action.error.value }}</p>
       </div>
       <div class="actions" :class="{ 'rail-hidden': configDirty }" data-test="server-actions">
-        <template v-if="server.state === 'online'">
+        <template v-if="server.state === 'online' || server.state === 'unresponsive'">
           <BaseButton @click="action.run(() => store.stop(id))">{{ $t('actions.stop') }}</BaseButton>
           <BaseButton variant="primary" @click="action.run(() => store.restart(id))">{{ $t('actions.restart') }}</BaseButton>
         </template>
@@ -107,6 +108,7 @@ const memoryRatio = computed(() => {
     <ComingSoonView v-else-if="current.id !== 'overview'" embedded class="embedded" :title-key="`section.${current.id}`" :milestone="current.milestone" />
 
     <template v-else>
+      <CrashNotice :server="server" />
       <section v-if="server.state === 'online' && server.players" class="vitals" data-test="vitals" aria-labelledby="vitals-title">
         <h2 id="vitals-title" class="visually-hidden">{{ $t('vitals.title') }}</h2>
         <p class="players">

@@ -1,5 +1,6 @@
 export type ServerType = 'vanilla' | 'paper' | 'fabric' | 'neoforge'
-export type ServerState = 'online' | 'starting' | 'stopping' | 'stopped' | 'crashed'
+/** unresponsive: was ready, no longer answers its health checks (J3). */
+export type ServerState = 'online' | 'starting' | 'stopping' | 'stopped' | 'crashed' | 'unresponsive'
 
 export interface ServerSummary {
   id: string
@@ -30,6 +31,12 @@ export interface ServerSummary {
   needsRestart?: boolean
   /** What changed since the server started: "props.<key>", "paper.<key>" or "file.<path>". */
   pendingChanges?: string[]
+  /** Started with Warden (and the machine). */
+  autostart?: boolean
+  /** Errors were found in the logs since the admin last opened them. */
+  logAlert?: boolean
+  /** A crash the admin has not marked seen; cause uses the crash reason codes. */
+  lastCrash?: { eventId: number; at: string; cause: string } | null
 }
 
 /** An i18n key and its parameters: the UI translates, the domain decides. */
@@ -43,8 +50,10 @@ const TPS_SLOW = 18
 const MEMORY_HIGH = 0.9
 
 /** The spoken status line: one sentence that says how a server is doing. */
-export function describeHealth(s: ServerSummary): Phrase {
+export function describeHealth(s: ServerSummary, now = Date.now()): Phrase {
   switch (s.state) {
+    case 'unresponsive':
+      return { key: 'health.unresponsive', params: { minutes: Math.max(1, Math.floor((now - Date.parse(s.stateSince)) / 60_000)) } }
     case 'crashed':
       return s.crash?.maxAttempts
         ? { key: 'health.crashed', params: { attempt: s.crash.attempt, max: s.crash.maxAttempts } }
@@ -78,6 +87,14 @@ export function describeCrash(s: ServerSummary): Phrase {
   return KNOWN_CRASHES.has(reason) ? { key: `crash.${reason}`, params: {} } : { key: 'crash.unknown', params: {} }
 }
 
+const SHORT_CAUSES = new Set(['oom', 'unhealthy'])
+
+/** The crash cause in a few words, for "crashed at 14:05 (cause)". */
+export function describeCause(reason: string): Phrase {
+  if (reason.startsWith('exited:')) return { key: 'crash_short.exited', params: { code: Number(reason.slice(7)) } }
+  return SHORT_CAUSES.has(reason) ? { key: `crash_short.${reason}`, params: {} } : { key: 'crash_short.unknown', params: {} }
+}
+
 /** The dashboard headline: how many players, and whether anything needs the admin. */
 export function summarizeFleet(list: ServerSummary[]): Phrase {
   if (list.length === 0) return { key: 'fleet.empty', params: {} }
@@ -88,9 +105,9 @@ export function summarizeFleet(list: ServerSummary[]): Phrase {
   return { key: 'fleet.all_good', params: { players, online } }
 }
 
-const ORDER: Record<ServerState, number> = { crashed: 0, starting: 1, stopping: 1, online: 2, stopped: 3 }
+const ORDER: Record<ServerState, number> = { crashed: 0, unresponsive: 1, starting: 1, stopping: 1, online: 2, stopped: 3 }
 
-/** Crashes first, then transitions, then online, then stopped; by name within a group. */
+/** Crashes first, then servers not answering and transitions, then online, then stopped; by name within a group. */
 export function sortForDashboard(list: ServerSummary[]): ServerSummary[] {
   return [...list].sort((a, b) => ORDER[a.state] - ORDER[b.state] || a.name.localeCompare(b.name))
 }

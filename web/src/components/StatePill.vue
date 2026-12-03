@@ -34,7 +34,8 @@ defineProps<{ state: ServerState }>()
   --fg: var(--ok);
 }
 .pill-starting,
-.pill-stopping {
+.pill-stopping,
+.pill-unresponsive {
   --tint: var(--warn-tint);
   --fg: var(--warn);
 }

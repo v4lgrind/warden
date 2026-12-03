@@ -11,7 +11,8 @@
     "online": "En ligne",
     "starting_eta": "Encore environ une minute | Encore environ {minutes} minutes",
     "crashed_plain": "Le serveur s'est arrêté.",
-    "ready": "Prêt : les joueurs peuvent se connecter sur le port {port}."
+    "ready": "Prêt : les joueurs peuvent se connecter sur le port {port}.",
+    "unresponsive": "Ne répond plus depuis {minutes} min"
   },
   "fleet": {
     "players": "Aucun joueur connecté. | {n} joueur connecté. | {n} joueurs connectés.",
@@ -46,7 +47,8 @@
     "starting": "Démarrage",
     "stopping": "Arrêt",
     "stopped": "Arrêté",
-    "crashed": "En panne"
+    "crashed": "En panne",
+    "unresponsive": "Ne répond plus"
   },
   "type": {
     "vanilla": "Vanilla",
@@ -59,7 +61,9 @@
     "players": "joueur sur {max} | joueur sur {max} | joueurs sur {max}",
     "memory": "Mémoire : {used} sur {limit} Go",
     "memory_label": "Mémoire utilisée",
-    "world_ready": "du monde prêt"
+    "world_ready": "du monde prêt",
+    "badge_crash": "A planté",
+    "badge_logs": "Erreurs dans les logs"
   },
   "alert": {
     "title": "« {name} » s'est arrêté brutalement {when}"
@@ -235,7 +239,8 @@
     "tabs": {
       "server": "Serveur",
       "paper": "Paper",
-      "files": "Fichiers"
+      "files": "Fichiers",
+      "warden": "Warden"
     },
     "search": "Chercher un réglage",
     "show_advanced": "Afficher les réglages avancés",
@@ -257,6 +262,14 @@
       "button": "Redémarrer maintenant",
       "pending": "En attente : {list}",
       "more": "{list} et {n} autre | {list} et {n} autres"
+    },
+    "warden": {
+      "memory_hint": "Prend effet au prochain démarrage.",
+      "autostart": "Démarrer avec la machine",
+      "autostart_hint": "Au démarrage de Warden, ce serveur est relancé s’il tournait avant.",
+      "changed": {
+        "memory": "RAM"
+      }
     }
   },
   "players": {
@@ -294,5 +307,18 @@
     "warning": "Éditeur de secours pour les configs de mods et de plugins. Une copie .bak de la version précédente est gardée.",
     "discard": "Abandonner les changements non enregistrés ?",
     "syntax_error_line": "Erreur de syntaxe ligne {line} : rien n’a été enregistré."
+  },
+  "crash_short": {
+    "oom": "manque de mémoire",
+    "exited": "code {code}",
+    "unhealthy": "ne répondait plus",
+    "unknown": "cause dans les logs"
+  },
+  "crash_notice": {
+    "title": "A planté à {time} ({cause})",
+    "recovered": "redémarré seul",
+    "logs": "Voir les logs",
+    "raise_memory": "Augmenter la mémoire",
+    "seen": "Vu"
   }
 }

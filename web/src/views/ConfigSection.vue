@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
 import { Search } from 'lucide-vue-next'
 import { ApiError } from '@/api/client'
 import { getConfig, getPaper, patchConfig, patchPaper, type ConfigField as Field } from '@/api/config'
@@ -13,6 +14,7 @@ import ConfigField from '@/components/config/ConfigField.vue'
 import SaveBar from '@/components/config/SaveBar.vue'
 import RestartBanner from '@/components/config/RestartBanner.vue'
 import FilesPanel from './FilesPanel.vue'
+import WardenSettings from '@/components/config/WardenSettings.vue'
 
 const props = defineProps<{ server: ServerSummary }>()
 const emit = defineEmits<{ dirty: [boolean] }>()
@@ -28,6 +30,7 @@ const pending = computed(() => {
   const labels = (props.server.pendingChanges ?? []).map((ref) => {
     const dot = ref.indexOf('.')
     const [kind, key] = [ref.slice(0, dot), ref.slice(dot + 1)]
+    if (kind === 'warden') return t(`config.warden.changed.${key}`)
     return kind === 'props' || kind === 'paper' ? text.label(kind, key) : key
   })
   if (!labels.length) return ''
@@ -36,9 +39,13 @@ const pending = computed(() => {
   return rest > 0 ? t('config.restart.more', { list, n: rest }, rest) : list
 })
 
-type Tab = 'server' | 'paper' | 'files'
-const tab = ref<Tab>('server')
-const tabs = computed<Tab[]>(() => (props.server.type === 'paper' ? ['server', 'paper', 'files'] : ['server', 'files']))
+type Tab = 'server' | 'paper' | 'files' | 'warden'
+const tabs = computed<Tab[]>(() =>
+  props.server.type === 'paper' ? ['server', 'paper', 'files', 'warden'] : ['server', 'files', 'warden'],
+)
+// ?tab=warden opens a sub-tab directly (the crash notice's "Raise memory").
+const route = useRoute()
+const tab = ref<Tab>(tabs.value.includes(route.query.tab as Tab) ? (route.query.tab as Tab) : 'server')
 
 const ORDER: Record<ConfigKind, string[]> = {
   props: ['gameplay', 'players', 'world', 'display', 'performance', 'resourcepack', 'network', 'management'],
@@ -112,7 +119,8 @@ watch(changeCount, (n) => {
 // the save bar in place of the phone's action rail.
 const filesDirty = ref(false)
 const edited = (s: State) => Object.entries(s.edited).some(([k, v]) => v !== s.original[k])
-const dirty = computed(() => edited(state.props) || edited(state.paper) || filesDirty.value)
+const wardenDirty = ref(false)
+const dirty = computed(() => edited(state.props) || edited(state.paper) || filesDirty.value || wardenDirty.value)
 watch(dirty, (d) => emit('dirty', d))
 onBeforeUnmount(() => emit('dirty', false))
 
@@ -187,18 +195,19 @@ async function save() {
           {{ $t(`config.tabs.${tb}`) }}
         </button>
       </div>
-      <label v-if="tab !== 'files'" class="search">
+      <label v-if="tab !== 'files' && tab !== 'warden'" class="search">
         <Search :size="18" aria-hidden="true" />
         <span class="visually-hidden">{{ $t('config.search') }}</span>
         <input v-model="search" type="search" data-test="config-search" :placeholder="$t('config.search')" />
       </label>
-      <label v-if="tab !== 'files'" class="advanced">
+      <label v-if="tab !== 'files' && tab !== 'warden'" class="advanced">
         <input v-model="advanced" type="checkbox" data-test="show-advanced" />
         {{ $t('config.show_advanced') }}
       </label>
     </div>
 
     <FilesPanel v-if="tab === 'files'" :server="server" @dirty="filesDirty = $event" />
+    <WardenSettings v-else-if="tab === 'warden'" :server="server" @dirty="wardenDirty = $event" />
     <template v-else>
     <p v-if="loadError" class="error" role="alert">{{ loadError }}</p>
     <p v-if="kind === 'props' && current.missing" class="note">{{ $t('config.missing') }}</p>
