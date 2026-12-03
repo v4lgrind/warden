@@ -180,7 +180,8 @@
       "out_of_range": "Value outside the allowed range.",
       "not_allowed": "Value not allowed.",
       "managed": "This setting is managed by Warden.",
-      "missing_key": "This setting does not exist in this file."
+      "missing_key": "This setting does not exist in this file.",
+      "world_fixed": "Set when the world was created: changing it needs a new world."
     },
     "not_paper": "This server is not a Paper server.",
     "type_invalid": "Unknown server type.",
@@ -248,7 +249,14 @@
     "backups_summary": "Backups: {when}, {keep} kept | Backups: {when}, {keep} kept | Backups: {when}, {keep} kept",
     "backups_off": "Backups: off",
     "backups_edit": "Change",
-    "backups_done": "Close"
+    "backups_done": "Close",
+    "world_summary": "World: {parts}",
+    "world_seed": "seed {seed}",
+    "world_seed_random": "random seed",
+    "world_hardcore": "hardcore",
+    "world_no_structures": "no structures",
+    "world_edit": "World options",
+    "world_hint": "Set when the world is created: they cannot change afterwards."
   },
   "config": {
     "tabs": {
@@ -285,7 +293,8 @@
       "changed": {
         "memory": "RAM"
       }
-    }
+    },
+    "world_fixed": "Set when the world was created: changing it needs a new world."
   },
   "players": {
     "effect_now": "The server is online: changes apply immediately.",

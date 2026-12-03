@@ -102,6 +102,9 @@ type CreateInput struct {
 	BackupSchedule *string
 	// BackupKeep: automatic backups kept (0: defaults.backup_retention).
 	BackupKeep int
+	// World: options of the world generated at the first start
+	// (keys of WorldOptions → server.properties values).
+	World map[string]string
 }
 
 // Service runs Minecraft servers.
@@ -495,6 +498,11 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (View, error) {
 		return View{}, err
 	}
 
+	world, err := worldProperties(in.Version, in.World)
+	if err != nil {
+		return View{}, err
+	}
+
 	pw := make([]byte, 32)
 	if _, err := rand.Read(pw); err != nil {
 		return View{}, err
@@ -507,6 +515,11 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (View, error) {
 	}
 	if err := os.MkdirAll(filepath.Join(s.serverDir(sv.ID), "data"), 0o755); err != nil {
 		return View{}, err
+	}
+	if world != nil {
+		if err := s.writeWorldOptions(sv.ID, world); err != nil {
+			return View{}, err
+		}
 	}
 	s.record(ctx, "server.create", sv.ID, map[string]any{"name": sv.Name, "version": sv.MCVersion, "port": sv.Port, "memoryMb": sv.MemoryMB})
 

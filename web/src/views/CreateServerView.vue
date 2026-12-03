@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { ArrowLeft } from 'lucide-vue-next'
@@ -9,6 +9,9 @@ import { useErrorText } from '@/composables/errors'
 import BaseButton from '@/components/BaseButton.vue'
 import TextField from '@/components/TextField.vue'
 import ScheduleEditor from '@/components/ScheduleEditor.vue'
+import ConfigField from '@/components/config/ConfigField.vue'
+import { useConfigText } from '@/composables/configText'
+import { WORLD_FIELDS, worldChanges } from '@/domain/world'
 import { describeSchedule, weekday } from '@/domain/schedule'
 import { usePhrase } from '@/composables/phrase'
 
@@ -28,6 +31,7 @@ const phrase = usePhrase()
 const router = useRouter()
 const store = useServersStore()
 const errorText = useErrorText()
+const configText = useConfigText()
 
 const TYPES = ['vanilla', 'paper', 'fabric', 'neoforge'] as const
 type ServerType = (typeof TYPES)[number]
@@ -48,6 +52,17 @@ const loading = ref(true)
 const backupSpec = ref('0 4 * * *')
 const backupKeep = ref(7)
 const editBackups = ref(false)
+// World options: Minecraft's defaults unless changed here; fixed once generated.
+const world = reactive<Record<string, string>>(Object.fromEntries(WORLD_FIELDS.map((f) => [f.key, f.default])))
+const editWorld = ref(false)
+const worldSummary = computed(() => {
+  const parts = [configText.value('props', 'level-type', world['level-type'] ?? '')]
+  if (world.hardcore === 'true') parts.push(t('create.world_hardcore'))
+  if (world['generate-structures'] === 'false') parts.push(t('create.world_no_structures'))
+  const seed = (world['level-seed'] ?? '').trim()
+  parts.push(seed ? t('create.world_seed', { seed }) : t('create.world_seed_random'))
+  return t('create.world_summary', { parts: parts.join(', ') })
+})
 const backupSummary = computed(() =>
   backupSpec.value === ''
     ? t('create.backups_off')
@@ -110,10 +125,14 @@ async function submit() {
       eula: eula.value,
       backupSchedule: backupSpec.value,
       backupKeep: backupKeep.value,
+      ...(Object.keys(worldChanges(world)).length ? { world: worldChanges(world) } : {}),
     })
     await router.push(`/servers/${created.id}`)
   } catch (e) {
-    if (e instanceof ApiError && e.field) errors.value[FIELD[e.field] ?? e.field] = errorText(e)
+    if (e instanceof ApiError && e.field) {
+      errors.value[FIELD[e.field] ?? e.field] = errorText(e)
+      if (e.field.startsWith('world.')) editWorld.value = true
+    }
     else formError.value = errorText(e)
   } finally {
     busy.value = false
@@ -179,7 +198,7 @@ async function submit() {
       </label>
       <p v-if="errors.eula" class="error" data-test="error-eula">{{ errors.eula }}</p>
 
-      <div class="backups">
+      <div class="block backups">
         <p class="summary" data-test="backup-summary">{{ backupSummary }}</p>
         <button
           type="button"
@@ -193,6 +212,25 @@ async function submit() {
         <ScheduleEditor v-if="editBackups" v-model:spec="backupSpec" v-model:keep="backupKeep" class="editor" />
       </div>
 
+      <div class="block world">
+        <p class="summary" data-test="world-summary">{{ worldSummary }}</p>
+        <button type="button" class="edit" data-test="world-edit" :aria-expanded="editWorld" @click="editWorld = !editWorld">
+          {{ editWorld ? $t('create.backups_done') : $t('create.world_edit') }}
+        </button>
+        <div v-if="editWorld" class="editor">
+          <p class="hint">{{ $t('create.world_hint') }}</p>
+          <ConfigField
+            v-for="f in WORLD_FIELDS"
+            :key="f.key"
+            v-model="world[f.key]!"
+            :field="f"
+            kind="props"
+            :changed="false"
+            :error="errors[`world.${f.key}`]"
+          />
+        </div>
+      </div>
+
       <p v-if="formError" class="error" role="alert" data-test="form-error">{{ formError }}</p>
       <BaseButton type="submit" variant="primary" data-test="create-submit" :disabled="!canSubmit" :loading="busy">
         {{ $t('create.submit') }}
@@ -203,7 +241,7 @@ async function submit() {
 </template>
 
 <style scoped>
-.backups {
+.block {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -213,10 +251,10 @@ async function submit() {
   border-radius: var(--r-control);
   background: var(--surface-sunk);
 }
-.backups .summary {
+.block .summary {
   font-weight: 700;
 }
-.backups .edit {
+.block .edit {
   min-height: 40px;
   margin-right: calc(-1 * var(--s-3));
   padding: 0 var(--s-3);
@@ -229,11 +267,20 @@ async function submit() {
   text-decoration: underline;
   cursor: pointer;
 }
-.backups .editor {
+.block .editor {
   flex-basis: 100%;
 }
+/* World options: the fields line up with the block's text, not indented twice. */
+.world .editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.world .editor :deep(.field) {
+  padding-inline: 0;
+}
 /* The preset control is sunk too: lift it so it reads on the sunk block. */
-.backups .editor :deep(.presets) {
+.block .editor :deep(.presets) {
   background: var(--surface);
 }
 .page {

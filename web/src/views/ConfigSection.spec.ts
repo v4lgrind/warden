@@ -50,6 +50,15 @@ describe('ConfigSection', () => {
     expect(field(w, 'level-seed').text()).toContain('nouveaux mondes')
   })
 
+  it('monde déjà généré : ses réglages de génération sont figés, avec la raison', async () => {
+    const w = await mountConfig({ 'GET /api/servers/survie/config': () => [200, { ...structuredClone(configFixture), worldExists: true }] })
+    const seed = field(w, 'level-seed')
+    expect(seed.get('input').attributes('disabled')).toBeDefined()
+    expect(seed.text()).toContain('Fixé à la création du monde : pour le changer, il faut un nouveau monde.')
+    expect(seed.text()).not.toContain('nouveaux mondes')
+    expect(field(w, 'difficulty').get('select').attributes('disabled')).toBeUndefined()
+  })
+
   it('les réglages avancés sont repliés, puis révélés', async () => {
     const w = await mountConfig()
     expect(field(w, 'entity-broadcast-range-percentage').exists()).toBe(false)

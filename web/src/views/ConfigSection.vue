@@ -59,9 +59,10 @@ interface State {
   edited: Record<string, string>
   errors: Record<string, string>
   missing: boolean
+  worldExists: boolean
   loaded: boolean
 }
-const blank = (): State => ({ fields: [], unknown: [], original: {}, edited: {}, errors: {}, missing: false, loaded: false })
+const blank = (): State => ({ fields: [], unknown: [], original: {}, edited: {}, errors: {}, missing: false, worldExists: false, loaded: false })
 const state = reactive<Record<ConfigKind, State>>({ props: blank(), paper: blank() })
 const kind = computed<ConfigKind>(() => (tab.value === 'paper' ? 'paper' : 'props'))
 const current = computed(() => state[kind.value])
@@ -72,11 +73,12 @@ const busy = ref(false)
 const loadError = ref('')
 const saved = ref(false)
 
-function apply(k: ConfigKind, values: Record<string, string>, fields: Field[], unknown: string[] = [], missing = false) {
+function apply(k: ConfigKind, values: Record<string, string>, fields: Field[], unknown: string[] = [], missing = false, worldExists = false) {
   const s = state[k]
   s.fields = fields
   s.unknown = unknown
   s.missing = missing
+  s.worldExists = worldExists
   s.original = { ...values }
   for (const f of fields) if (f.secret) s.original[f.key] = ''
   s.edited = { ...s.original }
@@ -89,7 +91,7 @@ async function load(k: ConfigKind) {
   try {
     if (k === 'props') {
       const c = await getConfig(props.server.id)
-      apply('props', c.values, c.fields, c.unknown, c.missing)
+      apply('props', c.values, c.fields, c.unknown, c.missing, c.worldExists)
     } else {
       const p = await getPaper(props.server.id)
       apply('paper', p.values, p.fields)
@@ -158,7 +160,7 @@ async function save() {
   try {
     if (k === 'props') {
       const c = await patchConfig(props.server.id, changes.value)
-      apply('props', c.values, c.fields, c.unknown, c.missing)
+      apply('props', c.values, c.fields, c.unknown, c.missing, c.worldExists)
     } else {
       const p = await patchPaper(props.server.id, changes.value)
       apply('paper', p.values, p.fields)
@@ -223,6 +225,7 @@ async function save() {
         :field="f"
         :kind="kind"
         :changed="current.edited[f.key] !== current.original[f.key]"
+        :fixed="!!f.worldgen && current.worldExists"
         :error="current.errors[f.key]"
       />
     </section>

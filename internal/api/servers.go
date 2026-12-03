@@ -181,13 +181,15 @@ func (d Deps) handleCreateServer(w http.ResponseWriter, r *http.Request) {
 		// BackupSchedule: absent keeps the default (every night at 4:00), "" disables.
 		BackupSchedule *string `json:"backupSchedule"`
 		BackupKeep     int     `json:"backupKeep"`
+		// World: options of the world generated at the first start.
+		World map[string]string `json:"world"`
 	}
 	if !decodeJSON(w, r, &in) {
 		return
 	}
 	v, err := d.Servers.Create(r.Context(), servers.CreateInput{
 		Name: in.Name, Type: in.Type, Version: in.Version, MemoryMB: in.MemoryMB, Port: in.Port, EULA: in.EULA,
-		BackupSchedule: in.BackupSchedule, BackupKeep: in.BackupKeep,
+		BackupSchedule: in.BackupSchedule, BackupKeep: in.BackupKeep, World: in.World,
 	})
 	if err != nil {
 		writeServiceError(w, err)

@@ -180,7 +180,8 @@
       "out_of_range": "Valeur hors des limites autorisées.",
       "not_allowed": "Valeur non autorisée.",
       "managed": "Ce réglage est géré par Warden.",
-      "missing_key": "Ce réglage n’existe pas dans ce fichier."
+      "missing_key": "Ce réglage n’existe pas dans ce fichier.",
+      "world_fixed": "Fixé à la création du monde : pour le changer, il faut un nouveau monde."
     },
     "not_paper": "Ce serveur n’est pas un serveur Paper.",
     "type_invalid": "Type de serveur inconnu.",
@@ -248,7 +249,14 @@
     "backups_summary": "Sauvegardes : {when}, {keep} gardée | Sauvegardes : {when}, {keep} gardée | Sauvegardes : {when}, {keep} gardées",
     "backups_off": "Sauvegardes : désactivées",
     "backups_edit": "Modifier",
-    "backups_done": "Fermer"
+    "backups_done": "Fermer",
+    "world_summary": "Monde : {parts}",
+    "world_seed": "graine {seed}",
+    "world_seed_random": "graine au hasard",
+    "world_hardcore": "hardcore",
+    "world_no_structures": "sans structures",
+    "world_edit": "Options du monde",
+    "world_hint": "Fixées à la création du monde : elles ne pourront plus changer ensuite."
   },
   "config": {
     "tabs": {
@@ -285,7 +293,8 @@
       "changed": {
         "memory": "RAM"
       }
-    }
+    },
+    "world_fixed": "Fixé à la création du monde : pour le changer, il faut un nouveau monde."
   },
   "players": {
     "effect_now": "Le serveur est en ligne : les changements s’appliquent immédiatement.",

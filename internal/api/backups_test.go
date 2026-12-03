@@ -195,3 +195,20 @@ func TestCreateWithBackupSchedule(t *testing.T) {
 		t.Fatalf("%d %s", rec.Code, body(rec))
 	}
 }
+
+func TestCreateWithWorldOptions(t *testing.T) {
+	e := newServersEnv(t, true)
+	code, obj, _ := e.do(t, "POST", "/api/servers", `{"name":"Survie","version":"26.3","memoryMb":2048,"port":25565,"eula":true,"world":{"hardcore":"true","level-seed":"42"}}`)
+	if code != 202 {
+		t.Fatalf("create %d %v", code, obj)
+	}
+	e.svc.Wait()
+	_, obj, _ = e.do(t, "GET", "/api/servers/survie/config", "")
+	if v := obj["values"].(map[string]any); v["hardcore"] != "true" || v["level-seed"] != "42" || obj["worldExists"] != false {
+		t.Fatalf("config = %v worldExists=%v", v, obj["worldExists"])
+	}
+	rec := send(t, e.h, req{method: "POST", path: "/api/servers", cookie: e.cookie, body: `{"name":"Autre","version":"26.3","memoryMb":2048,"port":25567,"eula":true,"world":{"level-type":"minecraft:moon"}}`})
+	if rec.Code != 422 || body(rec) != `{"error":{"code":"config.not_allowed","field":"world.level-type"}}` {
+		t.Fatalf("%d %s", rec.Code, body(rec))
+	}
+}

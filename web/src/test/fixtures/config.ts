@@ -1,6 +1,7 @@
 // Shaped like GET /api/servers/:id/config (a subset of the real schema).
 export const configFixture = {
   missing: false,
+  worldExists: false,
   unknown: ['my-plugin-flag'],
   values: {
     difficulty: 'easy',

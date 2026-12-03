@@ -5,16 +5,18 @@ import type { ConfigField } from '@/api/config'
 import { useConfigText, type ConfigKind } from '@/composables/configText'
 import MotdPreview from './MotdPreview.vue'
 
-const props = defineProps<{ field: ConfigField; kind: ConfigKind; modelValue: string; error?: string; changed: boolean }>()
+const props = defineProps<{ field: ConfigField; kind: ConfigKind; modelValue: string; error?: string; changed: boolean; fixed?: boolean }>()
 const emit = defineEmits<{ 'update:modelValue': [string] }>()
 const text = useConfigText()
 const id = computed(() => `cfg-${props.kind}-${props.field.key.replace(/[^a-z0-9]+/gi, '-')}`)
 const on = computed(() => props.modelValue === 'true')
 const set = (v: string | number) => emit('update:modelValue', String(v))
+// Read-only: managed by Warden, or a worldgen key of a world already generated.
+const locked = computed(() => !!props.field.managed || !!props.fixed)
 </script>
 
 <template>
-  <div class="field" :class="{ changed, disabled: field.managed }" :data-field="field.key">
+  <div class="field" :class="{ changed, disabled: locked }" :data-field="field.key">
     <div class="head">
       <label :for="id">{{ text.label(kind, field.key) }}</label>
       <code class="key">{{ field.key }}</code>
@@ -27,7 +29,7 @@ const set = (v: string | number) => emit('update:modelValue', String(v))
       role="switch"
       class="switch"
       :aria-checked="on"
-      :disabled="field.managed"
+      :disabled="locked"
       @click="set(on ? 'false' : 'true')"
     >
       <span class="thumb" />
@@ -36,7 +38,7 @@ const set = (v: string | number) => emit('update:modelValue', String(v))
       v-else-if="field.type === 'enum'"
       :id="id"
       :value="modelValue"
-      :disabled="field.managed"
+      :disabled="locked"
       @change="set(($event.target as HTMLSelectElement).value)"
     >
       <option v-for="v in field.values" :key="v" :value="v">{{ text.value(kind, field.key, v) }}</option>
@@ -50,7 +52,7 @@ const set = (v: string | number) => emit('update:modelValue', String(v))
       :max="field.max"
       :step="field.type === 'number' ? 'any' : 1"
       :value="modelValue"
-      :disabled="field.managed"
+      :disabled="locked"
       :aria-invalid="error ? 'true' : undefined"
       @input="set(($event.target as HTMLInputElement).value)"
     />
@@ -61,7 +63,7 @@ const set = (v: string | number) => emit('update:modelValue', String(v))
       :value="modelValue"
       :placeholder="field.secret ? $t('config.secret_placeholder') : undefined"
       :autocomplete="field.secret ? 'new-password' : 'off'"
-      :disabled="field.managed"
+      :disabled="locked"
       :aria-invalid="error ? 'true' : undefined"
       spellcheck="false"
       @input="set(($event.target as HTMLInputElement).value)"
@@ -70,6 +72,7 @@ const set = (v: string | number) => emit('update:modelValue', String(v))
     <MotdPreview v-if="field.key === 'motd' && modelValue" :text="modelValue" />
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <p v-else-if="field.managed" class="managed"><Lock :size="14" aria-hidden="true" /> {{ $t('config.managed') }}</p>
+    <p v-else-if="fixed" class="managed"><Lock :size="14" aria-hidden="true" /> {{ $t('config.world_fixed') }}</p>
     <p v-else class="help">
       {{ text.help(kind, field.key) }}
       <span v-if="field.worldgen" class="worldgen">{{ $t('config.worldgen') }}</span>

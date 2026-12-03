@@ -21,6 +21,9 @@ type ServerConfig struct {
 	Unknown []string          `json:"unknown"`
 	// Missing is true before the server's first start generated the file.
 	Missing bool `json:"missing"`
+	// WorldExists: the world named by level-name was generated. Its worldgen
+	// keys are then fixed: Minecraft reads them only when creating a world.
+	WorldExists bool `json:"worldExists"`
 }
 
 func (s *Service) dataPath(id string, rel ...string) string {
@@ -61,6 +64,7 @@ func (s *Service) GetConfig(ctx context.Context, id string) (ServerConfig, error
 	b, err := mcconfig.ReadFile(root, "server.properties")
 	if errors.Is(err, os.ErrNotExist) {
 		c.Missing = true
+		c.WorldExists = worldExists(root, c.Values["level-name"])
 		return c, nil
 	}
 	if err != nil {
@@ -82,7 +86,18 @@ func (s *Service) GetConfig(ctx context.Context, id string) (ServerConfig, error
 		}
 	}
 	sort.Strings(c.Unknown)
+	c.WorldExists = worldExists(root, c.Values["level-name"])
 	return c, nil
+}
+
+// worldExists reports whether the world folder named level (level-name) was
+// generated, i.e. holds a level.dat.
+func worldExists(root *os.Root, level string) bool {
+	if level == "" {
+		level = "world"
+	}
+	_, err := root.Stat(filepath.Join(level, "level.dat"))
+	return err == nil
 }
 
 // UpdateConfig applies changes (key → value) to server.properties. The file is
@@ -128,6 +143,19 @@ func (s *Service) UpdateConfig(ctx context.Context, id string, changes map[strin
 	p, err := mcconfig.ParseProperties(b)
 	if err != nil {
 		return ServerConfig{}, err
+	}
+	// Worldgen keys are read only when a world is generated: once the world
+	// they would apply to exists, changing them would do nothing.
+	level, ok := changes["level-name"]
+	if !ok {
+		level, _ = p.Get("level-name")
+	}
+	if worldExists(root, level) {
+		for _, k := range keys {
+			if known[k].Worldgen {
+				return ServerConfig{}, FieldError{"props." + k, "config.world_fixed"}
+			}
+		}
 	}
 	for _, k := range keys {
 		p.Set(k, changes[k])

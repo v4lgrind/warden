@@ -135,4 +135,30 @@ describe('CreateServerView', () => {
     await flushPromises()
     expect(calls.find((c) => c.method === 'POST')!.body).toMatchObject({ backupSchedule: '' })
   })
+
+  it('options du monde : résumé, puis hardcore, graine et type envoyés', async () => {
+    const w = await mountCreate({ 'POST /api/servers': () => [202, fixtureServers[0]!] })
+    expect(w.get('[data-test="world-summary"]').text()).toBe('Monde : Normal, graine au hasard')
+    expect(w.find('[data-field="hardcore"]').exists()).toBe(false)
+    await w.get('[data-test="world-edit"]').trigger('click')
+    expect(w.text()).toContain('Fixées à la création du monde')
+    await w.get('[data-field="hardcore"] [role="switch"]').trigger('click')
+    await w.get('[data-field="level-seed"] input').setValue(' 12345 ')
+    await w.get('[data-field="level-type"] select').setValue('minecraft:flat')
+    expect(w.get('[data-test="world-summary"]').text()).toBe('Monde : Plat, hardcore, graine 12345')
+    await fill(w)
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    expect(calls.find((c) => c.method === 'POST')!.body).toMatchObject({
+      world: { hardcore: 'true', 'level-seed': '12345', 'level-type': 'minecraft:flat' },
+    })
+  })
+
+  it('une option du monde refusée : le bloc s’ouvre, l’erreur est sous le champ', async () => {
+    const w = await mountCreate({ 'POST /api/servers': () => [422, { error: { code: 'config.not_allowed', field: 'world.level-type' } }] })
+    await fill(w)
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    expect(w.get('[data-field="level-type"]').text()).toContain('Valeur non autorisée.')
+  })
 })
