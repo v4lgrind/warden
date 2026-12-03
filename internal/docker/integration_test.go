@@ -137,7 +137,11 @@ func TestMobyEventsAndStats(t *testing.T) {
 	_ = e.Remove(ctx, name)
 	t.Cleanup(func() { _ = e.Remove(context.Background(), name) })
 	_ = e.EnsureImage(ctx, "busybox:1.36")
-	if err := e.Create(ctx, busybox(name, freePort(t), t.TempDir())); err != nil {
+	spec := busybox(name, freePort(t), t.TempDir())
+	// An idle shell uses well under 1 MiB once page cache is excluded: hold 8 MiB
+	// in a shell variable so the used memory is measurable.
+	spec.Cmd = []string{"sh", "-c", "x=$(head -c 8388608 /dev/zero | tr '\\0' a); echo ready; sleep 300"}
+	if err := e.Create(ctx, spec); err != nil {
 		t.Fatal(err)
 	}
 	evCtx, evCancel := context.WithCancel(ctx)
@@ -149,8 +153,14 @@ func TestMobyEventsAndStats(t *testing.T) {
 	if err := e.Start(ctx, name); err != nil {
 		t.Fatal(err)
 	}
-	st, err := e.Stats(ctx, name)
-	if err != nil || st.OnlineCPUs < 1 || st.MemLimitMB != 64 || st.MemUsedMB <= 0 {
+	var st docker.Stats
+	for deadline := time.Now().Add(30 * time.Second); ; time.Sleep(500 * time.Millisecond) {
+		st, err = e.Stats(ctx, name)
+		if err != nil || st.MemUsedMB >= 4 || time.Now().After(deadline) {
+			break
+		}
+	}
+	if err != nil || st.OnlineCPUs < 1 || st.MemLimitMB != 64 || st.MemUsedMB < 4 {
 		t.Fatalf("stats = %+v err = %v", st, err)
 	}
 	if used, limit, err := e.MemoryUsage(ctx, name); err != nil || limit != 64 || used <= 0 {
