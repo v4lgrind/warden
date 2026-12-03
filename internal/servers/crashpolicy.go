@@ -90,7 +90,7 @@ func (w *watch) decide(o observation) verdict {
 
 // crashed turns a crash into a restart (kind) while attempts remain, else gives up.
 func (w *watch) crashed(o observation, cause, kind string) verdict {
-	if o.Attempts >= maxCrashAttempts {
+	if o.Attempts >= MaxCrashAttempts {
 		return verdict{Kind: verdictGiveUp, Cause: cause}
 	}
 	w.unhealthySince = time.Time{}

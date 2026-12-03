@@ -15,26 +15,44 @@ const (
 	StateStopping = "stopping"
 	StateStopped  = "stopped"
 	StateCrashed  = "crashed"
+	// StateUnresponsive: running, was online, health checks now fail. Warden
+	// restarts it after a while (crash policy); it is not "crashed" yet.
+	StateUnresponsive = "unresponsive"
 )
 
-// DeriveState maps a container state, the last recorded error and any
-// in-flight Warden operation to the state shown in the UI.
-func DeriveState(st docker.State, lastError, transition string) string {
-	switch transition {
+// StateHints is what Warden knows beyond the container state.
+type StateHints struct {
+	LastError  string // stable error code recorded by Warden ("" if none)
+	Transition string // in-flight Warden operation (starting, stopping)
+	// EverHealthy: the server has been online since the container started.
+	EverHealthy bool
+	// ExitHandled: the supervisor already handled the container's last exit
+	// (asked for, or a reboot): a non-zero exit code alone is then not a crash.
+	ExitHandled bool
+}
+
+// DeriveState maps a container state and what Warden knows about it to the
+// state shown in the UI.
+func DeriveState(st docker.State, h StateHints) string {
+	switch h.Transition {
 	case StateStopping, StateStarting:
-		return transition
+		return h.Transition
 	}
 	if st.Running {
-		switch st.Health {
-		case "healthy":
+		switch {
+		case st.Health == "healthy":
 			return StateOnline
-		case "unhealthy":
-			return StateCrashed
+		case st.Health == "unhealthy" && h.EverHealthy:
+			return StateUnresponsive
 		default:
+			// Includes "unhealthy" before ever being online: a slow first start.
 			return StateStarting
 		}
 	}
-	if lastError != "" || st.OOMKilled || (st.Exists && st.ExitCode != 0) {
+	if h.LastError != "" {
+		return StateCrashed
+	}
+	if !h.ExitHandled && (st.OOMKilled || (st.Exists && st.ExitCode != 0)) {
 		return StateCrashed
 	}
 	return StateStopped

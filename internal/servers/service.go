@@ -106,12 +106,18 @@ type Service struct {
 	PullTimeout time.Duration
 	// Mojang resolves player names for list edits on stopped servers (nil: public API).
 	Mojang *mojang.Client
+	// Delay waits before an automatic restart (default time.After). Tests make it instant.
+	Delay func(time.Duration) <-chan time.Time
+	// SweepEvery is how often the supervisor checks every server (default 30 s).
+	SweepEvery time.Duration
 
 	mu          sync.Mutex
 	transitions map[string]string
 	players     map[string]cachedPlayers
 	ops         map[string]*job
 	jobs        sync.WaitGroup
+	watches     map[string]*watch    // crash policy memory, per server
+	expected    map[string]time.Time // stop asked for, until this time
 }
 
 // job is the one background operation (provision, start, stop, restart) a
@@ -238,11 +244,14 @@ func (s *Service) view(ctx context.Context, sv Server) (View, error) {
 	if err != nil {
 		return View{}, err
 	}
-	v := View{Server: sv, State: DeriveState(st, sv.LastError, s.transition(sv.ID))}
+	h := s.hints(ctx, sv, st)
+	v := View{Server: sv, State: DeriveState(st, h)}
 	if v.State == StateCrashed {
 		v.Crash = CrashReason(st, sv.LastError)
 	}
 	switch {
+	case v.State == StateUnresponsive:
+		v.Since = s.unhealthySince(sv.ID, st.StartedAt)
 	case st.Running:
 		v.Since = st.StartedAt
 	case !st.FinishedAt.IsZero():
@@ -618,6 +627,7 @@ func (s *Service) Stop(ctx context.Context, id string) error {
 	s.record(ctx, "server.stop", id, nil)
 	s.runJob(id, StateStopping, func(bg context.Context) {
 		// Stopping must complete even if another operation is queued behind it.
+		s.expectStop(id)
 		_ = s.Engine.Stop(context.WithoutCancel(bg), containerName(id), stopTimeout)
 	})
 	return nil
@@ -636,6 +646,7 @@ func (s *Service) Restart(ctx context.Context, id string) error {
 	s.setDesired(ctx, id, "running")
 	s.record(ctx, "server.restart", id, nil)
 	s.runJob(id, StateStopping, func(bg context.Context) {
+		s.expectStop(id)
 		_ = s.Engine.Stop(context.WithoutCancel(bg), containerName(id), stopTimeout)
 		if bg.Err() != nil {
 			return
@@ -662,6 +673,7 @@ func (s *Service) Delete(ctx context.Context, id, confirmName string) error {
 	// Abort any provisioning first, so nothing recreates the container afterwards.
 	s.cancelJob(id)
 	name := containerName(id)
+	s.expectStop(id)
 	if err := s.Engine.Stop(ctx, name, stopTimeout); err != nil {
 		return err
 	}

@@ -26,3 +26,14 @@ func (d Deps) handlePatchSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, toJSON(v))
 }
+
+func (d Deps) handleCrashSeen(w http.ResponseWriter, r *http.Request) {
+	if !d.serversAvailable(w) {
+		return
+	}
+	if err := d.Servers.CrashSeen(r.Context(), r.PathValue("id")); err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

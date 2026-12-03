@@ -9,8 +9,8 @@ import (
 	"time"
 )
 
-// maxCrashAttempts is how many automatic restarts Warden tries before giving up.
-const maxCrashAttempts = 3
+// MaxCrashAttempts is how many automatic restarts Warden tries before giving up.
+const MaxCrashAttempts = 3
 
 // Reconcile brings servers back to what the admin wanted after Warden starts:
 // a reboot of the machine or of Docker stopped them. It only looks at servers
@@ -59,7 +59,7 @@ func (s *Service) reconcileOne(ctx context.Context, sv Server) error {
 			return err
 		}
 	}
-	if sv.DesiredState == "running" && sv.Autostart && !st.Running && sv.CrashAttempts < maxCrashAttempts {
+	if sv.DesiredState == "running" && sv.Autostart && !st.Running && sv.CrashAttempts < MaxCrashAttempts {
 		if err := s.launch(ctx, sv.ID); err != nil {
 			return err
 		}

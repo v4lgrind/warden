@@ -32,6 +32,14 @@ type serverJSON struct {
 	PendingChanges []string `json:"pendingChanges,omitempty"`
 	// Autostart: started with Warden (and the machine).
 	Autostart bool `json:"autostart"`
+	// LastCrash: a crash the admin has not marked seen (null: none).
+	LastCrash *lastCrashJSON `json:"lastCrash"`
+}
+
+type lastCrashJSON struct {
+	EventID int64  `json:"eventId"`
+	At      string `json:"at"`
+	Cause   string `json:"cause"`
 }
 
 type crashJSON struct {
@@ -49,7 +57,10 @@ func toJSON(v servers.View) serverJSON {
 		Autostart:      v.Autostart,
 	}
 	if v.Crash != "" {
-		j.Crash = &crashJSON{Reason: v.Crash}
+		j.Crash = &crashJSON{Reason: v.Crash, Attempt: v.CrashAttempts, MaxAttempts: servers.MaxCrashAttempts}
+	}
+	if c := v.LastCrash; c != nil {
+		j.LastCrash = &lastCrashJSON{EventID: c.EventID, At: c.At.UTC().Format(time.RFC3339), Cause: c.Cause}
 	}
 	return j
 }
