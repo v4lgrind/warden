@@ -25,7 +25,8 @@ func (m *moby) Events(ctx context.Context) (<-chan Event, error) {
 			select {
 			case <-ctx.Done():
 				return
-			case <-res.Err:
+			case err := <-res.Err:
+				_ = err // connection lost or stream ended: closing out tells the caller to resubscribe
 				return
 			case msg, ok := <-res.Messages:
 				if !ok {
