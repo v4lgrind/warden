@@ -61,3 +61,19 @@ func TestCountJarsReadsNoMetadata(t *testing.T) {
 		t.Fatalf("%d jars read", n)
 	}
 }
+
+// An upload over the limit is refused and leaves no partial file.
+func TestWriteBoundedRefusesTooLarge(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "pack.zip")
+	err := writeBounded(path, strings.NewReader("0123456789x"), 10)
+	if fe, ok := err.(FieldError); !ok || fe.Code != "file_too_large" {
+		t.Fatalf("err = %v", err)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("partial file kept: %v", err)
+	}
+	if err := writeBounded(path, strings.NewReader("0123456789"), 10); err != nil {
+		t.Fatalf("at the limit: %v", err)
+	}
+}
