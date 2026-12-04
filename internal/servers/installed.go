@@ -180,8 +180,26 @@ func classify(sv Server, entries []ModEntry, files []jarFile) []InstalledMod {
 		hasIcon := m.Icon != nil
 		m.Icon = nil
 		out[i] = InstalledMod{File: f.name, Enabled: f.enabled, Unreadable: f.err != nil, HasIcon: hasIcon, Meta: m, DependencyOf: []string{}}
+	}
+	// The mod id says it best; the file name is the fallback (unreadable jar,
+	// or a Modrinth slug that differs from the mod id).
+	for i := range out {
+		if out[i].ID == "" {
+			continue
+		}
 		for _, e := range entries {
-			if slug := entrySlug(e); slug != "" && (looseName(m.ID) == slug || strings.Contains(looseName(f.name), slug)) {
+			if slug := entrySlug(e); slug != "" && looseName(out[i].ID) == slug {
+				out[i].Origin, out[i].EntryID = OriginEntry, e.ID
+				break
+			}
+		}
+	}
+	for i := range out {
+		if out[i].Origin != "" {
+			continue
+		}
+		for _, e := range entries {
+			if fileOfEntry(out[i].File, e) {
 				out[i].Origin, out[i].EntryID = OriginEntry, e.ID
 				break
 			}
@@ -239,6 +257,43 @@ func entrySlug(e ModEntry) string {
 		return ""
 	}
 	return looseName(ref)
+}
+
+// fileOfEntry: the file name is the entry's slug followed by a version or a
+// loader ("lithium-fabric-mc26.3-0.26.4.jar"), not by another word
+// ("sodium-extra-0.6.jar" is not sodium).
+func fileOfEntry(file string, e ModEntry) bool {
+	ref := e.Ref
+	if i := strings.LastIndex(ref, "/"); i >= 0 {
+		ref = ref[i+1:]
+	}
+	slug, _, _ := strings.Cut(strings.ToLower(ref), ":")
+	if slug == "" || strings.Trim(slug, "0123456789") == "" {
+		return false
+	}
+	name := strings.ToLower(strings.TrimSuffix(strings.TrimSuffix(file, ".disabled"), ".jar"))
+	rest, ok := strings.CutPrefix(name, slug)
+	if !ok {
+		return false
+	}
+	if rest == "" {
+		return true
+	}
+	if !strings.ContainsRune("-_+", rune(rest[0])) {
+		return false
+	}
+	next := strings.FieldsFunc(rest[1:], func(r rune) bool { return r == '-' || r == '_' || r == '+' })
+	if len(next) == 0 {
+		return false
+	}
+	tok := next[0]
+	switch {
+	case tok[0] >= '0' && tok[0] <= '9':
+		return true
+	case len(tok) > 1 && (tok[0] == 'v' || strings.HasPrefix(tok, "mc")) && strings.ContainsAny(tok[1:], "0123456789"):
+		return true
+	}
+	return slices.Contains([]string{"fabric", "neoforge", "forge", "quilt", "paper", "bukkit", "spigot"}, tok)
 }
 
 func looseName(s string) string {

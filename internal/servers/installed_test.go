@@ -201,3 +201,55 @@ func TestPendingCountsSinceLastStart(t *testing.T) {
 		t.Fatalf("after adding: pending=%d", v.Pending)
 	}
 }
+
+// An add-on whose file name starts with an entry's slug is not that entry:
+// "sodium-extra" next to "sodium", "create-*" add-ons next to "create".
+func TestInstalledAddOnsAreNotTheirParentEntry(t *testing.T) {
+	e := newEnv(t)
+	fabric(t, e)
+	for _, r := range []string{"sodium", "create"} {
+		if _, err := e.svc.AddMod(ctx(), "survie", ref(t, r), ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	putJar(t, e, "sodium-extra-fabric-0.6.jar", fabricJar(t, "sodium-extra", "Sodium Extra", `"sodium":"*"`))
+	putJar(t, e, "sodium-fabric-0.6.1+mc26.3.jar", fabricJar(t, "sodium", "Sodium", ""))
+	putJar(t, e, "create-enchantment-industry-2.0.jar", fabricJar(t, "create_enchantment_industry", "Create EI", ""))
+	putJar(t, e, "create-fabric-6.0.jar", fabricJar(t, "create", "Create", ""))
+	putJar(t, e, "noid-1.0.jar", []byte("not a zip"))
+	got := installed(t, e)
+	if m := got["sodium-fabric-0.6.1+mc26.3.jar"]; m.Origin != "entry" {
+		t.Fatalf("sodium = %+v", m)
+	}
+	if m := got["create-fabric-6.0.jar"]; m.Origin != "entry" {
+		t.Fatalf("create = %+v", m)
+	}
+	if m := got["sodium-extra-fabric-0.6.jar"]; m.Origin != "manual" || m.EntryID != 0 {
+		t.Fatalf("sodium-extra = %+v", m)
+	}
+	if m := got["create-enchantment-industry-2.0.jar"]; m.Origin != "manual" || m.EntryID != 0 {
+		t.Fatalf("create add-on = %+v", m)
+	}
+	// Disabling sodium names Sodium Extra, which needs it.
+	if m := got["sodium-fabric-0.6.1+mc26.3.jar"]; !slices.Equal(m.DependencyOf, []string{"Sodium Extra"}) {
+		t.Fatalf("sodium dependents = %+v", m.DependencyOf)
+	}
+}
+
+// A jar without readable metadata still finds its entry by its file name.
+func TestInstalledUnreadableJarMatchesByFileName(t *testing.T) {
+	e := newEnv(t)
+	fabric(t, e)
+	if _, err := e.svc.AddMod(ctx(), "survie", ref(t, "lithium"), ""); err != nil {
+		t.Fatal(err)
+	}
+	putJar(t, e, "lithium-fabric-mc26.3-0.26.4.jar", []byte("not a zip"))
+	putJar(t, e, "lithiumextra-1.0.jar", []byte("not a zip"))
+	got := installed(t, e)
+	if m := got["lithium-fabric-mc26.3-0.26.4.jar"]; m.Origin != "entry" {
+		t.Fatalf("lithium = %+v", m)
+	}
+	if m := got["lithiumextra-1.0.jar"]; m.Origin != "manual" {
+		t.Fatalf("lithiumextra = %+v", m)
+	}
+}
