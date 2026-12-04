@@ -17,6 +17,7 @@ import ConfigSection from './ConfigSection.vue'
 import LogsSection from './LogsSection.vue'
 import BackupsSection from './BackupsSection.vue'
 import PlayersSection from './PlayersSection.vue'
+import ModsSection from './ModsSection.vue'
 import NotFoundView from './NotFoundView.vue'
 
 const props = defineProps<{ id: string; section?: string }>()
@@ -30,7 +31,7 @@ const configDirty = ref(false)
 const SECTIONS = [
   { id: 'overview', milestone: '' },
   { id: 'config', milestone: '' },
-  { id: 'mods', milestone: 'J4' },
+  { id: 'mods', milestone: '' },
   { id: 'backups', milestone: '' },
   { id: 'logs', milestone: '' },
   { id: 'tasks', milestone: 'J5' },
@@ -103,6 +104,7 @@ const cause = computed(() => (server.value ? phrase(describeCrash(server.value))
     </nav>
 
     <ConfigSection v-if="current.id === 'config'" :key="server.id" :server="server" @dirty="configDirty = $event" />
+    <ModsSection v-else-if="current.id === 'mods'" :key="`m-${server.id}`" :server="server" />
     <PlayersSection v-else-if="current.id === 'players'" :key="`p-${server.id}`" :server="server" />
     <LogsSection v-else-if="current.id === 'logs'" :key="`l-${server.id}`" :server="server" />
     <BackupsSection v-else-if="current.id === 'backups'" :key="`b-${server.id}`" :server="server" />

@@ -189,9 +189,10 @@ describe('ServerView', () => {
     expect(w.find('[data-test="not-found"]').exists()).toBe(true)
   })
 
-  it('onglet Mods → bientôt disponible, au jalon J4', async () => {
+  it('onglet Mods → la section des mods (plus de « bientôt disponible »)', async () => {
     const w = await mountAt('/servers/survie/mods')
-    expect(w.text()).toContain('J4')
+    expect(w.text()).not.toContain('J4')
+    expect(w.find('.mods-section').exists()).toBe(true)
     expect(w.get('[aria-current="page"][data-test="section-tab"]').text()).toBe('Mods')
   })
 })

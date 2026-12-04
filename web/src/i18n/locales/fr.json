@@ -207,7 +207,10 @@
     "log_unreadable": "Ce fichier de logs ne peut pas être lu.",
     "query_invalid": "Recherche invalide.",
     "source_invalid": "Source de journal inconnue.",
-    "restore_failed": "Une erreur l'a interrompue (le détail est dans les logs de Warden)."
+    "restore_failed": "Une erreur l'a interrompue (le détail est dans les logs de Warden).",
+    "mod_ref_invalid": "Ce lien n’est pas reconnu : colle un lien Modrinth ou CurseForge, ou l’identifiant d’un mod.",
+    "not_moddable": "Un serveur Vanilla ne prend pas de mods.",
+    "modrinth_unavailable": "Modrinth ne répond pas. Réessaie dans un instant, ou colle un lien."
   },
   "danger": {
     "title": "Supprimer ce serveur",
@@ -486,5 +489,56 @@
       "safety": "Sauvegarde de sécurité",
       "other": "Sauvegarde"
     }
+  },
+  "mods": {
+    "vanilla": "Un serveur Vanilla ne prend pas de mods. Pour en ajouter, crée un serveur Fabric, NeoForge ou Paper.",
+    "add": "Ajouter des mods",
+    "add_plugins": "Ajouter des plugins",
+    "search_label": "Chercher sur Modrinth",
+    "search_placeholder": "Chercher sur Modrinth (ex. Lithium, Chunky)",
+    "downloads": "{n} téléchargements",
+    "added": "Ajouté",
+    "add_one": "Ajouter",
+    "no_hits": "Aucun résultat compatible avec ce serveur.",
+    "paste_label": "Lien ou identifiant d’un mod",
+    "paste_placeholder": "Coller un lien Modrinth ou CurseForge",
+    "cf_deps": "Modrinth installe les dépendances tout seul. Pour CurseForge, ajoute aussi chaque dépendance (ex. Fabric API).",
+    "requested": "Mods demandés",
+    "requested_lead": "L’image Docker les télécharge à chaque démarrage, dans la version qui va avec Minecraft.",
+    "source": {
+      "modrinth": "Modrinth",
+      "curseforge": "CurseForge"
+    },
+    "fixed": "Version fixe",
+    "fixed_help": "Ce lien vise une version précise : elle ne suit pas les changements de version de Minecraft.",
+    "next_start": "au prochain démarrage",
+    "toggle": "Activer {name}",
+    "remove": "Retirer {name}",
+    "remove_question": "Retirer {name} ?",
+    "needed_by": "{list} en dépend. | {list} en dépendent.",
+    "remove_ok": "Retirer",
+    "none_requested": "Aucun mod demandé pour l’instant.",
+    "pending": "{n} mod arrivera au prochain démarrage. | {n} mods arriveront au prochain démarrage.",
+    "running": "Ce qui tourne",
+    "last_start": "Liste du dernier démarrage, le {when}.",
+    "never_started": "Le serveur n’a pas encore démarré avec des mods.",
+    "origin": {
+      "entry": "Ajoutés par toi ({n})",
+      "dependency": "Dépendances ({n})",
+      "pack": "Modpack ({n})",
+      "manual": "Ajoutés à la main ({n})"
+    },
+    "off": "désactivé",
+    "unreadable": "Fichier illisible ({file}) : ce n’est peut-être pas un mod.",
+    "by": "par {authors}",
+    "dependency_of": "Dépendance de {list}",
+    "description": "Description",
+    "delete": "Supprimer {name}",
+    "delete_question": "Supprimer le fichier de {name} ? Il ne pourra pas être récupéré.",
+    "delete_ok": "Supprimer",
+    "none_installed": "Aucun fichier dans le dossier pour l’instant.",
+    "disable_question": "Désactiver {name} ?",
+    "disable_ok": "Désactiver",
+    "changed": "mod {name}"
   }
 }

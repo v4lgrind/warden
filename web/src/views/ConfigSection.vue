@@ -31,6 +31,7 @@ const pending = computed(() => {
     const dot = ref.indexOf('.')
     const [kind, key] = [ref.slice(0, dot), ref.slice(dot + 1)]
     if (kind === 'warden') return t(`config.warden.changed.${key}`)
+    if (kind === 'mods') return t('mods.changed', { name: key })
     return kind === 'props' || kind === 'paper' ? text.label(kind, key) : key
   })
   if (!labels.length) return ''

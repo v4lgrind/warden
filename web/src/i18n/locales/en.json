@@ -207,7 +207,10 @@
     "log_unreadable": "This log file cannot be read.",
     "query_invalid": "Invalid search.",
     "source_invalid": "Unknown journal source.",
-    "restore_failed": "An error stopped it (details in Warden's logs)."
+    "restore_failed": "An error stopped it (details in Warden's logs).",
+    "mod_ref_invalid": "This link is not recognised: paste a Modrinth or CurseForge link, or a mod id.",
+    "not_moddable": "A Vanilla server takes no mods.",
+    "modrinth_unavailable": "Modrinth is not answering. Try again in a moment, or paste a link."
   },
   "danger": {
     "title": "Delete this server",
@@ -486,5 +489,56 @@
       "safety": "Safety backup",
       "other": "Backup"
     }
+  },
+  "mods": {
+    "vanilla": "A Vanilla server takes no mods. To add some, create a Fabric, NeoForge or Paper server.",
+    "add": "Add mods",
+    "add_plugins": "Add plugins",
+    "search_label": "Search Modrinth",
+    "search_placeholder": "Search Modrinth (e.g. Lithium, Chunky)",
+    "downloads": "{n} downloads",
+    "added": "Added",
+    "add_one": "Add",
+    "no_hits": "No results that fit this server.",
+    "paste_label": "Link or id of a mod",
+    "paste_placeholder": "Paste a Modrinth or CurseForge link",
+    "cf_deps": "Modrinth installs dependencies by itself. For CurseForge, add each dependency too (e.g. Fabric API).",
+    "requested": "Requested mods",
+    "requested_lead": "The Docker image downloads them at every start, in the version that fits Minecraft.",
+    "source": {
+      "modrinth": "Modrinth",
+      "curseforge": "CurseForge"
+    },
+    "fixed": "Pinned version",
+    "fixed_help": "This link points to one exact version: it does not follow Minecraft version changes.",
+    "next_start": "at the next start",
+    "toggle": "Turn on {name}",
+    "remove": "Remove {name}",
+    "remove_question": "Remove {name}?",
+    "needed_by": "{list} depends on it. | {list} depend on it.",
+    "remove_ok": "Remove",
+    "none_requested": "No mods requested yet.",
+    "pending": "{n} mod will arrive at the next start. | {n} mods will arrive at the next start.",
+    "running": "What runs",
+    "last_start": "List from the last start, on {when}.",
+    "never_started": "The server has not started with mods yet.",
+    "origin": {
+      "entry": "Added by you ({n})",
+      "dependency": "Dependencies ({n})",
+      "pack": "Modpack ({n})",
+      "manual": "Added by hand ({n})"
+    },
+    "off": "off",
+    "unreadable": "Unreadable file ({file}): it may not be a mod.",
+    "by": "by {authors}",
+    "dependency_of": "Dependency of {list}",
+    "description": "Description",
+    "delete": "Delete {name}",
+    "delete_question": "Delete the file of {name}? It cannot be recovered.",
+    "delete_ok": "Delete",
+    "none_installed": "No files in the folder yet.",
+    "disable_question": "Turn off {name}?",
+    "disable_ok": "Turn off",
+    "changed": "mod {name}"
   }
 }
