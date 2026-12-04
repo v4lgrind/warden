@@ -59,13 +59,13 @@
     "modpack": "Modpack"
   },
   "card": {
-    "subtitle": "{type} {version} · port {port}",
     "players": "of {max} players | of {max} players | of {max} players",
     "memory": "Memory: {used} of {limit} GB",
     "memory_label": "Memory used",
     "world_ready": "of the world ready",
     "badge_crash": "Crashed",
-    "badge_logs": "Errors in the logs"
+    "badge_logs": "Errors in the logs",
+    "port": "port {port}"
   },
   "alert": {
     "title": "“{name}” crashed {when}"

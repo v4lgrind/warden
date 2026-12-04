@@ -7,7 +7,7 @@ import { useServersStore } from '@/stores/servers'
 import { useAction } from '@/composables/action'
 import BaseButton from './BaseButton.vue'
 import StatePill from './StatePill.vue'
-import ModsSummary from './ModsSummary.vue'
+import { useServerSubtitle } from '@/composables/subtitle'
 
 const props = defineProps<{ server: ServerSummary }>()
 const phrase = usePhrase()
@@ -19,6 +19,7 @@ const health = computed(() => phrase(describeHealth(props.server)))
 const memoryRatio = computed(() =>
   props.server.memory ? Math.min(1, props.server.memory.usedMb / props.server.memory.limitMb) : 0,
 )
+const subtitle = useServerSubtitle()
 </script>
 
 <template>
@@ -32,10 +33,7 @@ const memoryRatio = computed(() =>
       <h2 class="name" data-test="server-name">
         <RouterLink :to="`/servers/${server.id}`" class="stretched">{{ server.name }}</RouterLink>
       </h2>
-      <p class="sub">
-        {{ $t('card.subtitle', { type: $t(`type.${server.type}`), version: server.mcVersion, port: server.port }) }}
-      </p>
-      <ModsSummary :server="server" />
+      <p class="sub" data-test="server-sub">{{ subtitle(server) }}</p>
     </div>
 
     <p v-if="server.state === 'online' && server.players" class="players">

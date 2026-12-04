@@ -59,13 +59,13 @@
     "modpack": "Modpack"
   },
   "card": {
-    "subtitle": "{type} {version} · port {port}",
     "players": "joueur sur {max} | joueur sur {max} | joueurs sur {max}",
     "memory": "Mémoire : {used} sur {limit} Go",
     "memory_label": "Mémoire utilisée",
     "world_ready": "du monde prêt",
     "badge_crash": "A planté",
-    "badge_logs": "Erreurs dans les logs"
+    "badge_logs": "Erreurs dans les logs",
+    "port": "port {port}"
   },
   "alert": {
     "title": "« {name} » s'est arrêté brutalement {when}"

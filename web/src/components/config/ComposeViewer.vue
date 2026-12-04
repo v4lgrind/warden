@@ -93,7 +93,7 @@ h3 {
   font-weight: 800;
 }
 .code {
-  max-height: 420px;
+  max-height: min(70vh, 760px);
   overflow: auto;
   border: 1px solid var(--line-strong);
   border-radius: 14px;

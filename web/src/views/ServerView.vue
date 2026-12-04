@@ -13,7 +13,7 @@ import ImageFailureNotice from '@/components/ImageFailureNotice.vue'
 import VitalsCard from '@/components/VitalsCard.vue'
 import DangerZone from '@/components/DangerZone.vue'
 import StatePill from '@/components/StatePill.vue'
-import ModsSummary from '@/components/ModsSummary.vue'
+import { useServerSubtitle } from '@/composables/subtitle'
 import ComingSoonView from './ComingSoonView.vue'
 import ConfigSection from './ConfigSection.vue'
 import LogsSection from './LogsSection.vue'
@@ -27,6 +27,7 @@ const store = useServersStore()
 const phrase = usePhrase()
 const { relative } = useFormat()
 const action = useAction()
+const subtitle = useServerSubtitle()
 // While configuration changes are unsaved, the save bar takes the phone's thumb rail.
 const configDirty = ref(false)
 
@@ -65,10 +66,7 @@ const cause = computed(() => (server.value ? phrase(describeCrash(server.value))
       <div class="who">
         <StatePill :state="server.state" />
         <h1>{{ server.name }}</h1>
-        <p class="sub">
-          {{ $t('card.subtitle', { type: $t(`type.${server.type}`), version: server.mcVersion, port: server.port }) }}
-        </p>
-        <ModsSummary :server="server" />
+        <p class="sub" data-test="server-sub">{{ subtitle(server) }}</p>
         <template v-if="server.state === 'crashed'">
           <p class="cause" data-test="crash-cause">{{ cause }} {{ $t('crash.when', { when: relative(server.stateSince) }) }}</p>
           <p class="sub">{{ health }}</p>

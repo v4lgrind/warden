@@ -46,21 +46,24 @@ describe('ServerCard — mods', () => {
     setActivePinia(createPinia())
     i18n.global.locale.value = 'fr'
   })
-  const card = (server: object) => mount(ServerCard, { props: { server: { ...survie, ...server } }, global: { plugins: [i18n, router] } })
+  const sub = (server: object) =>
+    mount(ServerCard, { props: { server: { ...survie, port: 25641, mcVersion: '26.3', ...server } }, global: { plugins: [i18n, router] } })
+      .get('[data-test="server-sub"]')
+      .text()
 
-  it('« Fabric · 42 mods », « Paper · 12 plugins », « Modpack Cobblemon · 186 mods »', () => {
-    expect(card({ type: 'fabric', mods: { loader: 'fabric', count: 42, pack: null } }).get('[data-test="mods-summary"]').text()).toBe('Fabric · 42 mods')
-    expect(card({ type: 'paper', mods: { loader: 'paper', count: 12, pack: null } }).get('[data-test="mods-summary"]').text()).toBe('Paper · 12 plugins')
-    expect(
-      card({ type: 'modpack', mods: { loader: 'fabric', count: 186, pack: { name: 'Cobblemon', version: '1.6.1' } } })
-        .get('[data-test="mods-summary"]')
-        .text(),
-    ).toBe('Modpack Cobblemon · 186 mods')
+  it('le nombre de mods dans le sous-titre, sans répéter le loader', () => {
+    expect(sub({ type: 'fabric', mods: { loader: 'fabric', count: 42, pack: null } })).toBe('Fabric 26.3 · 42 mods · port 25641')
+    expect(sub({ type: 'paper', mods: { loader: 'paper', count: 12, pack: null } })).toBe('Paper 26.3 · 12 plugins · port 25641')
+    expect(sub({ type: 'modpack', mods: { loader: 'fabric', count: 186, pack: { name: 'Cobblemon', version: '1.6.1' } } })).toBe(
+      'Modpack Cobblemon 26.3 · 186 mods · port 25641',
+    )
   })
 
-  it('rien tant que les mods n’ont pas été comptés, ni pour Vanilla', () => {
-    expect(card({ type: 'fabric', mods: { loader: 'fabric', count: null, pack: null } }).find('[data-test="mods-summary"]').exists()).toBe(false)
-    expect(card({ mods: null }).find('[data-test="mods-summary"]').exists()).toBe(false)
-    expect(card({ type: 'modpack', mods: { loader: 'fabric', count: null, pack: { name: 'Cobblemon', version: '' } } }).get('[data-test="mods-summary"]').text()).toBe('Modpack Cobblemon')
+  it('pas de nombre tant que les mods n’ont pas été comptés, ni pour Vanilla', () => {
+    expect(sub({ type: 'fabric', mods: { loader: 'fabric', count: null, pack: null } })).toBe('Fabric 26.3 · port 25641')
+    expect(sub({ type: 'vanilla', mods: null })).toBe('Vanilla 26.3 · port 25641')
+    expect(sub({ type: 'modpack', mods: { loader: 'fabric', count: null, pack: { name: 'Cobblemon', version: '' } } })).toBe(
+      'Modpack Cobblemon 26.3 · port 25641',
+    )
   })
 })
