@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"warden/internal/modrinth"
 	"warden/internal/servers"
@@ -203,5 +204,31 @@ func TestDownloadsDirMountedForPacks(t *testing.T) {
 	running(t, e2)
 	if c, _ := e2.eng.Container("warden-survie"); c.Spec.DownloadsDir != "" {
 		t.Fatalf("vanilla downloads = %q", c.Spec.DownloadsDir)
+	}
+}
+
+// A pack sent but never used to create a server is purged after a day.
+func TestStagedPacksExpire(t *testing.T) {
+	e := newEnv(t)
+	dir := filepath.Join(e.dataDir, "uploads")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	old, recent := filepath.Join(dir, "0123456789abcdef0123456789abcdef.mrpack"), filepath.Join(dir, "fedcba9876543210fedcba9876543210.zip")
+	for _, f := range []string{old, recent} {
+		if err := os.WriteFile(f, []byte("pack"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	twoDays := time.Now().Add(-48 * time.Hour)
+	_ = os.Chtimes(old, twoDays, twoDays)
+	if _, err := e.svc.StagePackFile(ctx(), "new.mrpack", strings.NewReader("x")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(old); !os.IsNotExist(err) {
+		t.Fatalf("old upload kept: %v", err)
+	}
+	if _, err := os.Stat(recent); err != nil {
+		t.Fatalf("recent upload removed: %v", err)
 	}
 }

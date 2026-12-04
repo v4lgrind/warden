@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 
 	"warden/internal/modrinth"
 	"warden/internal/mods"
@@ -60,6 +61,25 @@ func (s *Service) modrinthClient() *modrinth.Client {
 
 func (s *Service) uploadsDir() string { return filepath.Join(s.DataDir, "uploads") }
 
+// stagedPackTTL: a pack sent for a server that was never created is kept this long.
+const stagedPackTTL = 24 * time.Hour
+
+// purgeStagedPacks removes staged packs older than stagedPackTTL (only Warden's
+// own token-named files).
+func (s *Service) purgeStagedPacks() {
+	entries, err := os.ReadDir(s.uploadsDir())
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		info, err := e.Info()
+		if err != nil || !info.Mode().IsRegular() || !tokenRe.MatchString(e.Name()) || time.Since(info.ModTime()) < stagedPackTTL {
+			continue
+		}
+		_ = os.Remove(filepath.Join(s.uploadsDir(), e.Name()))
+	}
+}
+
 // StagePackFile keeps an uploaded .mrpack or .zip until a server is created
 // from it; the returned token goes in PackInput.Upload.
 func (s *Service) StagePackFile(_ context.Context, name string, r io.Reader) (string, error) {
@@ -75,6 +95,7 @@ func (s *Service) StagePackFile(_ context.Context, name string, r io.Reader) (st
 	if err := os.MkdirAll(s.uploadsDir(), 0o700); err != nil {
 		return "", err
 	}
+	s.purgeStagedPacks()
 	if err := writeBounded(filepath.Join(s.uploadsDir(), token), r, maxPackUpload); err != nil {
 		return "", err
 	}
