@@ -3,11 +3,11 @@ package docker
 import (
 	"context"
 	"encoding/json"
-	"github.com/containerd/errdefs"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/containerd/errdefs"
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/api/types/events"
 	"github.com/moby/moby/client"

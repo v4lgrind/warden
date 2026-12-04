@@ -238,7 +238,6 @@ func packEnv(p PackInfo) map[string]string {
 
 func (s *Service) downloadsDir(id string) string { return filepath.Join(s.serverDir(id), "downloads") }
 
-
 // PreviewPack describes a Modrinth modpack before creating a server from it.
 func (s *Service) PreviewPack(ctx context.Context, ref, version string) (modrinth.PackVersion, error) {
 	r, err := mods.ParsePackRef(ref, mods.Modrinth)

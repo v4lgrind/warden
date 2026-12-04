@@ -67,7 +67,6 @@ func (d Deps) handleStagePack(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, map[string]string{"token": token})
 }
 
-
 func packJSON(p *servers.PackInfo) *packInfoJSON {
 	if p == nil {
 		return nil
