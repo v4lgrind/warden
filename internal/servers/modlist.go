@@ -83,11 +83,17 @@ func (s *Service) AddMod(ctx context.Context, id string, ref mods.Ref, label str
 		return ModEntry{}, err
 	}
 	now := s.now().UTC().Format(time.RFC3339Nano)
+	// Two adds at once: the second finds the first's row instead of failing.
 	res, err := s.DB.ExecContext(ctx,
-		`INSERT INTO mod_entries(server_id, source, ref, label, page_url, fixed, enabled, added_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?)`,
+		`INSERT INTO mod_entries(server_id, source, ref, label, page_url, fixed, enabled, added_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?)
+		ON CONFLICT(server_id, source, ref) DO NOTHING`,
 		id, ref.Source, ref.Value, label, ref.PageURL, ref.Fixed, now)
 	if err != nil {
 		return ModEntry{}, err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return scanModEntry(s.DB.QueryRowContext(ctx, selectModEntry+` WHERE server_id = ? AND source = ? AND ref = ?`,
+			id, ref.Source, ref.Value))
 	}
 	eid, _ := res.LastInsertId()
 	sources := s.modSources(ctx, id)
