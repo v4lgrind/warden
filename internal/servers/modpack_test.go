@@ -251,3 +251,26 @@ func TestCurseForgeFileIdMustBeANumber(t *testing.T) {
 		t.Fatalf("change: %+v", fe)
 	}
 }
+
+// A link planted in the data folder never sends the pack outside it.
+func TestPackUploadStaysInsideTheDataFolder(t *testing.T) {
+	e := newEnv(t)
+	outside := t.TempDir()
+	data := filepath.Join(e.dataDir, "servers", "survie", "data")
+	if err := os.MkdirAll(data, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(data, ".warden")); err != nil {
+		t.Fatal(err)
+	}
+	token, err := e.svc.StagePackFile(ctx(), "my pack.mrpack", bytes.NewReader(mrpack(t,
+		`{"formatVersion":1,"game":"minecraft","name":"Home Pack","versionId":"4.2","dependencies":{"minecraft":"26.3","fabric-loader":"0.20.1"}}`)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = e.svc.Create(ctx(), packInput(servers.PackInput{Source: "modrinth", Upload: token}))
+	e.svc.Wait()
+	if list, _ := os.ReadDir(outside); len(list) != 0 {
+		t.Fatalf("written outside: %v", list)
+	}
+}

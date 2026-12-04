@@ -230,12 +230,34 @@ func (s *Service) installPack(id string, p *PackInfo, staged string) error {
 	if strings.HasSuffix(staged, ".zip") {
 		name = "pack.zip"
 	}
-	dir := filepath.Join(s.dataPath(id), packDir)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	// Through os.Root: a link planted in the data folder cannot send the pack elsewhere.
+	root, err := s.dataRoot(id)
+	if err != nil {
 		return err
 	}
+	defer func() { _ = root.Close() }()
+	if err := root.MkdirAll(packDir, 0o755); err != nil {
+		return err
+	}
+	src, err := os.Open(staged)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = src.Close() }()
+	dst, err := root.OpenFile(packDir+"/"+name, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o644)
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(dst, src)
+	if cerr := dst.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return err
+	}
+	_ = os.Remove(staged)
 	p.File = packDir + "/" + name
-	return os.Rename(staged, filepath.Join(dir, name))
+	return nil
 }
 
 // packEnv is the image environment for a modpack server.
