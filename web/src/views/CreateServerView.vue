@@ -1,246 +1,234 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
-import { useRouter } from "vue-router";
-import { ArrowLeft } from "lucide-vue-next";
-import { api, apiUpload, ApiError } from "@/api/client";
-import { useServersStore } from "@/stores/servers";
-import { useErrorText } from "@/composables/errors";
-import BaseButton from "@/components/BaseButton.vue";
-import TextField from "@/components/TextField.vue";
-import ScheduleEditor from "@/components/ScheduleEditor.vue";
-import ConfigField from "@/components/config/ConfigField.vue";
-import { useConfigText } from "@/composables/configText";
-import { WORLD_FIELDS, worldChanges } from "@/domain/world";
-import { describeSchedule, weekday } from "@/domain/schedule";
-import { usePhrase } from "@/composables/phrase";
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
+import { ArrowLeft } from 'lucide-vue-next'
+import { api, apiUpload, ApiError } from '@/api/client'
+import { useServersStore } from '@/stores/servers'
+import { useErrorText } from '@/composables/errors'
+import BaseButton from '@/components/BaseButton.vue'
+import TextField from '@/components/TextField.vue'
+import ScheduleEditor from '@/components/ScheduleEditor.vue'
+import ConfigField from '@/components/config/ConfigField.vue'
+import { useConfigText } from '@/composables/configText'
+import { WORLD_FIELDS, worldChanges } from '@/domain/world'
+import { describeSchedule, weekday } from '@/domain/schedule'
+import { usePhrase } from '@/composables/phrase'
 
 interface VersionList {
-  latest: string;
-  versions: { id: string; type: "release" | "snapshot" }[];
+  latest: string
+  versions: { id: string; type: 'release' | 'snapshot' }[]
 }
 interface Defaults {
-  memoryMb: Record<string, number>;
-  port: number;
-  backupSchedule: string;
-  backupKeep: number;
+  memoryMb: Record<string, number>
+  port: number
+  backupSchedule: string
+  backupKeep: number
 }
 
-const { t, locale } = useI18n();
-const phrase = usePhrase();
-const router = useRouter();
-const store = useServersStore();
-const errorText = useErrorText();
-const configText = useConfigText();
+const { t, locale } = useI18n()
+const phrase = usePhrase()
+const router = useRouter()
+const store = useServersStore()
+const errorText = useErrorText()
+const configText = useConfigText()
 
-const TYPES = ["vanilla", "paper", "fabric", "neoforge"] as const;
-type ServerType = (typeof TYPES)[number];
+const TYPES = ['vanilla', 'paper', 'fabric', 'neoforge'] as const
+type ServerType = (typeof TYPES)[number]
 // An empty server of a type, or a modpack (which brings its own loader and version).
-const start = ref<"empty" | "modpack">("empty");
-const fromPack = computed(() => start.value === "modpack");
-const effectiveType = computed(() => (fromPack.value ? "modpack" : type.value));
-const type = ref<ServerType>("vanilla");
-const defaults = ref<Defaults | null>(null);
-const name = ref("");
-const version = ref("");
-const versions = ref<VersionList["versions"]>([]);
-const snapshots = ref(false);
-const memoryGb = ref<string | number>("2");
-const port = ref<string | number>("");
-const eula = ref(false);
-const errors = ref<Record<string, string>>({});
-const formError = ref("");
-const busy = ref(false);
-const loading = ref(true);
+const start = ref<'empty' | 'modpack'>('empty')
+const fromPack = computed(() => start.value === 'modpack')
+const effectiveType = computed(() => (fromPack.value ? 'modpack' : type.value))
+const type = ref<ServerType>('vanilla')
+const defaults = ref<Defaults | null>(null)
+const name = ref('')
+const version = ref('')
+const versions = ref<VersionList['versions']>([])
+const snapshots = ref(false)
+const memoryGb = ref<string | number>('2')
+const port = ref<string | number>('')
+const eula = ref(false)
+const errors = ref<Record<string, string>>({})
+const formError = ref('')
+const busy = ref(false)
+const loading = ref(true)
 // Automatic backups: on by default (every night at 4:00), changed here if wanted.
-const backupSpec = ref("0 4 * * *");
-const backupKeep = ref(7);
-const editBackups = ref(false);
+const backupSpec = ref('0 4 * * *')
+const backupKeep = ref(7)
+const editBackups = ref(false)
 // World options: Minecraft's defaults unless changed here; fixed once generated.
-const world = reactive<Record<string, string>>(
-  Object.fromEntries(WORLD_FIELDS.map((f) => [f.key, f.default])),
-);
-const editWorld = ref(false);
+const world = reactive<Record<string, string>>(Object.fromEntries(WORLD_FIELDS.map((f) => [f.key, f.default])))
+const editWorld = ref(false)
 const worldSummary = computed(() => {
-  const parts = [configText.value("props", "level-type", world["level-type"] ?? "")];
-  if (world.hardcore === "true") parts.push(t("create.world_hardcore"));
-  if (world["generate-structures"] === "false") parts.push(t("create.world_no_structures"));
-  const seed = (world["level-seed"] ?? "").trim();
-  parts.push(seed ? t("create.world_seed", { seed }) : t("create.world_seed_random"));
-  return t("create.world_summary", { parts: parts.join(", ") });
-});
+  const parts = [configText.value('props', 'level-type', world['level-type'] ?? '')]
+  if (world.hardcore === 'true') parts.push(t('create.world_hardcore'))
+  if (world['generate-structures'] === 'false') parts.push(t('create.world_no_structures'))
+  const seed = (world['level-seed'] ?? '').trim()
+  parts.push(seed ? t('create.world_seed', { seed }) : t('create.world_seed_random'))
+  return t('create.world_summary', { parts: parts.join(', ') })
+})
 const backupSummary = computed(() =>
-  backupSpec.value === ""
-    ? t("create.backups_off")
+  backupSpec.value === ''
+    ? t('create.backups_off')
     : t(
-        "create.backups_summary",
+        'create.backups_summary',
         {
           when: phrase(describeSchedule(backupSpec.value, (d) => weekday(locale.value, d))),
           keep: backupKeep.value,
         },
         backupKeep.value,
       ),
-);
+)
 
 // Modpack: the pack gives the Minecraft version (CurseForge: asked, it picks the Java image).
-type PackSource = "modrinth" | "curseforge";
+type PackSource = 'modrinth' | 'curseforge'
 interface PackPreview {
-  projectTitle: string;
-  versionNumber: string;
-  mcVersion: string;
-  loader: string;
+  projectTitle: string
+  versionNumber: string
+  mcVersion: string
+  loader: string
 }
-const packSource = ref<PackSource>("modrinth");
-const packRef = ref("");
-const packVersion = ref("");
-const packMc = ref("");
-const packUpload = ref("");
-const packFileName = ref("");
-const uploading = ref(false);
-const packPreview = ref<PackPreview | null>(null);
+const packSource = ref<PackSource>('modrinth')
+const packRef = ref('')
+const packVersion = ref('')
+const packMc = ref('')
+const packUpload = ref('')
+const packFileName = ref('')
+const uploading = ref(false)
+const packPreview = ref<PackPreview | null>(null)
 const packPreviewText = computed(() => {
-  const p = packPreview.value;
-  return p
-    ? `${p.projectTitle} ${p.versionNumber} · Minecraft ${p.mcVersion} · ${t(`type.${p.loader}`)}`
-    : "";
-});
-let previewTimer: ReturnType<typeof setTimeout> | undefined;
+  const p = packPreview.value
+  return p ? `${p.projectTitle} ${p.versionNumber} · Minecraft ${p.mcVersion} · ${t(`type.${p.loader}`)}` : ''
+})
+let previewTimer: ReturnType<typeof setTimeout> | undefined
 async function previewPack() {
-  clearTimeout(previewTimer);
-  packPreview.value = null;
-  delete errors.value["pack.ref"];
-  const ref = packRef.value.trim();
-  if (!fromPack.value || packSource.value !== "modrinth" || !ref) return;
+  clearTimeout(previewTimer)
+  packPreview.value = null
+  delete errors.value['pack.ref']
+  const ref = packRef.value.trim()
+  if (!fromPack.value || packSource.value !== 'modrinth' || !ref) return
   try {
-    const q = `source=modrinth&ref=${encodeURIComponent(ref)}&version=${encodeURIComponent(packVersion.value.trim())}`;
-    packPreview.value = await api<PackPreview>("GET", `/api/modpacks/preview?${q}`);
+    const q = `source=modrinth&ref=${encodeURIComponent(ref)}&version=${encodeURIComponent(packVersion.value.trim())}`
+    packPreview.value = await api<PackPreview>('GET', `/api/modpacks/preview?${q}`)
   } catch (e) {
-    errors.value["pack.ref"] = errorText(e);
+    errors.value['pack.ref'] = errorText(e)
   }
 }
 function packTyped() {
-  clearTimeout(previewTimer);
-  previewTimer = setTimeout(previewPack, 500);
+  clearTimeout(previewTimer)
+  previewTimer = setTimeout(previewPack, 500)
 }
 watch(packSource, () => {
-  packPreview.value = null;
-  errors.value = {};
-});
+  packPreview.value = null
+  errors.value = {}
+})
 async function choosePackFile(ev: Event) {
-  const file = (ev.target as HTMLInputElement).files?.[0];
-  if (!file) return;
-  uploading.value = true;
-  delete errors.value["pack.upload"];
+  const file = (ev.target as HTMLInputElement).files?.[0]
+  if (!file) return
+  uploading.value = true
+  delete errors.value['pack.upload']
   try {
-    const { token } = await apiUpload<{ token: string }>("/api/servers/packfile", file);
-    packUpload.value = token;
-    packFileName.value = file.name;
+    const { token } = await apiUpload<{ token: string }>('/api/servers/packfile', file)
+    packUpload.value = token
+    packFileName.value = file.name
   } catch (e) {
-    packUpload.value = "";
-    packFileName.value = "";
-    errors.value["pack.upload"] = errorText(e);
+    packUpload.value = ''
+    packFileName.value = ''
+    errors.value['pack.upload'] = errorText(e)
   } finally {
-    uploading.value = false;
+    uploading.value = false
   }
 }
 const packReady = computed(() =>
-  packSource.value === "modrinth"
-    ? packRef.value.trim() !== "" || packUpload.value !== ""
-    : packRef.value.trim() !== "" && packMc.value !== "",
-);
+  packSource.value === 'modrinth'
+    ? packRef.value.trim() !== '' || packUpload.value !== ''
+    : packRef.value.trim() !== '' && packMc.value !== '',
+)
 
 const canSubmit = computed(
   () =>
-    eula.value &&
-    name.value.trim() !== "" &&
-    (fromPack.value ? packReady.value : version.value !== "") &&
-    !busy.value &&
-    !uploading.value,
-);
+    eula.value && name.value.trim() !== '' && (fromPack.value ? packReady.value : version.value !== '') && !busy.value && !uploading.value,
+)
 // API field → form field
-const FIELD: Record<string, string> = { memoryMb: "memory", file: "pack.upload" };
+const FIELD: Record<string, string> = { memoryMb: 'memory', file: 'pack.upload' }
 
 async function loadVersions() {
   try {
     // A CurseForge pack asks for its Minecraft version among the stable releases.
     const path =
-      fromPack.value || type.value === "vanilla"
+      fromPack.value || type.value === 'vanilla'
         ? snapshots.value && !fromPack.value
-          ? "/api/versions?snapshots=1"
-          : "/api/versions"
-        : `/api/versions?type=${type.value}`;
-    const list = await api<VersionList>("GET", path);
-    versions.value = list.versions;
-    if (!fromPack.value && !list.versions.some((v) => v.id === version.value))
-      version.value = list.latest;
+          ? '/api/versions?snapshots=1'
+          : '/api/versions'
+        : `/api/versions?type=${type.value}`
+    const list = await api<VersionList>('GET', path)
+    versions.value = list.versions
+    if (!fromPack.value && !list.versions.some((v) => v.id === version.value)) version.value = list.latest
   } catch (e) {
-    formError.value = errorText(e);
+    formError.value = errorText(e)
   }
 }
 
 onMounted(async () => {
   try {
-    const [, d] = await Promise.all([
-      loadVersions(),
-      api<Defaults>("GET", "/api/servers/defaults"),
-    ]);
-    defaults.value = d;
-    memoryGb.value = String((d.memoryMb.vanilla ?? 2048) / 1024);
-    port.value = String(d.port);
-    backupSpec.value = d.backupSchedule ?? backupSpec.value;
-    backupKeep.value = d.backupKeep ?? backupKeep.value;
+    const [, d] = await Promise.all([loadVersions(), api<Defaults>('GET', '/api/servers/defaults')])
+    defaults.value = d
+    memoryGb.value = String((d.memoryMb.vanilla ?? 2048) / 1024)
+    port.value = String(d.port)
+    backupSpec.value = d.backupSchedule ?? backupSpec.value
+    backupKeep.value = d.backupKeep ?? backupKeep.value
   } catch (e) {
-    formError.value = errorText(e);
+    formError.value = errorText(e)
   } finally {
-    loading.value = false;
+    loading.value = false
   }
-});
-watch(snapshots, loadVersions);
+})
+watch(snapshots, loadVersions)
 watch(effectiveType, async (t) => {
-  snapshots.value = false;
-  version.value = "";
-  if (defaults.value) memoryGb.value = String((defaults.value.memoryMb[t] ?? 2048) / 1024);
-  await loadVersions();
-});
+  snapshots.value = false
+  version.value = ''
+  if (defaults.value) memoryGb.value = String((defaults.value.memoryMb[t] ?? 2048) / 1024)
+  await loadVersions()
+})
 
 async function submit() {
-  if (!canSubmit.value) return;
-  errors.value = {};
-  formError.value = "";
-  busy.value = true;
+  if (!canSubmit.value) return
+  errors.value = {}
+  formError.value = ''
+  busy.value = true
   try {
-    const modpack = fromPack.value;
+    const modpack = fromPack.value
     const pack = modpack
       ? Object.fromEntries(
           Object.entries({
             source: packSource.value,
             ref: packRef.value.trim(),
             version: packVersion.value.trim(),
-            mcVersion: packSource.value === "curseforge" ? packMc.value : "",
+            mcVersion: packSource.value === 'curseforge' ? packMc.value : '',
             upload: packUpload.value,
-          }).filter(([, v]) => v !== ""),
+          }).filter(([, v]) => v !== ''),
         )
-      : undefined;
+      : undefined
     const created = await store.create({
       name: name.value.trim(),
       type: effectiveType.value,
-      version: modpack ? "" : version.value,
+      version: modpack ? '' : version.value,
       ...(pack ? { pack: pack as { source: PackSource } } : {}),
-      memoryMb: Math.round(Number(String(memoryGb.value).replace(",", ".")) * 1024),
+      memoryMb: Math.round(Number(String(memoryGb.value).replace(',', '.')) * 1024),
       port: Number(port.value),
       eula: eula.value,
       backupSchedule: backupSpec.value,
       backupKeep: backupKeep.value,
       ...(Object.keys(worldChanges(world)).length ? { world: worldChanges(world) } : {}),
-    });
-    await router.push(`/servers/${created.id}`);
+    })
+    await router.push(`/servers/${created.id}`)
   } catch (e) {
     if (e instanceof ApiError && e.field) {
-      errors.value[FIELD[e.field] ?? e.field] = errorText(e);
-      if (e.field.startsWith("world.")) editWorld.value = true;
-    } else formError.value = errorText(e);
+      errors.value[FIELD[e.field] ?? e.field] = errorText(e)
+      if (e.field.startsWith('world.')) editWorld.value = true
+    } else formError.value = errorText(e)
   } finally {
-    busy.value = false;
+    busy.value = false
   }
 }
 </script>
@@ -249,14 +237,14 @@ async function submit() {
   <main class="page">
     <RouterLink to="/" class="back">
       <ArrowLeft :size="18" aria-hidden="true" />
-      {{ $t("nav.servers") }}
+      {{ $t('nav.servers') }}
     </RouterLink>
     <form class="card" novalidate :aria-busy="loading" @submit.prevent="submit">
-      <h1>{{ $t("create.title") }}</h1>
-      <p class="lead">{{ $t("create.lead") }}</p>
+      <h1>{{ $t('create.title') }}</h1>
+      <p class="lead">{{ $t('create.lead') }}</p>
 
       <fieldset class="segmented start" data-test="start">
-        <legend class="visually-hidden">{{ $t("create.start.label") }}</legend>
+        <legend class="visually-hidden">{{ $t('create.start.label') }}</legend>
         <label v-for="st in ['empty', 'modpack'] as const" :key="st" :class="{ on: start === st }">
           <input v-model="start" type="radio" name="start" :value="st" />
           {{ $t(`create.start.${st}`) }}
@@ -264,7 +252,7 @@ async function submit() {
       </fieldset>
 
       <div v-if="!fromPack" class="field">
-        <p id="type-label" class="field-label">{{ $t("create.type") }}</p>
+        <p id="type-label" class="field-label">{{ $t('create.type') }}</p>
         <fieldset class="segmented type-choice" aria-labelledby="type-label">
           <label v-for="tp in TYPES" :key="tp" :class="{ on: type === tp }">
             <input v-model="type" type="radio" name="type" :value="tp" />
@@ -273,30 +261,20 @@ async function submit() {
         </fieldset>
       </div>
 
-      <TextField
-        v-model="name"
-        name="name"
-        :label="$t('create.name')"
-        :hint="$t('create.name_hint')"
-        :error="errors.name"
-      />
+      <TextField v-model="name" name="name" :label="$t('create.name')" :hint="$t('create.name_hint')" :error="errors.name" />
 
       <template v-if="fromPack">
         <div class="field">
-          <p id="pack-source-label" class="field-label">{{ $t("create.pack.source") }}</p>
+          <p id="pack-source-label" class="field-label">{{ $t('create.pack.source') }}</p>
           <fieldset class="segmented" data-test="pack-source" aria-labelledby="pack-source-label">
-            <label
-              v-for="src in ['modrinth', 'curseforge'] as const"
-              :key="src"
-              :class="{ on: packSource === src }"
-            >
+            <label v-for="src in ['modrinth', 'curseforge'] as const" :key="src" :class="{ on: packSource === src }">
               <input v-model="packSource" type="radio" name="pack-source" :value="src" />
               {{ $t(`mods.source.${src}`) }}
             </label>
           </fieldset>
         </div>
         <div class="field">
-          <label for="f-pack-ref">{{ $t("create.pack.ref") }}</label>
+          <label for="f-pack-ref">{{ $t('create.pack.ref') }}</label>
           <input
             id="f-pack-ref"
             v-model="packRef"
@@ -309,7 +287,7 @@ async function submit() {
             @change="previewPack"
           />
           <p v-if="errors['pack.ref']" class="error" data-test="error-pack-ref">
-            {{ errors["pack.ref"] }}
+            {{ errors['pack.ref'] }}
           </p>
           <p v-else-if="packPreviewText" class="preview" data-test="pack-preview">
             {{ packPreviewText }}
@@ -325,62 +303,48 @@ async function submit() {
           @change="previewPack"
         />
         <div v-if="packSource === 'curseforge'" class="field">
-          <label for="f-pack-mcversion">{{ $t("create.pack.mc_version") }}</label>
+          <label for="f-pack-mcversion">{{ $t('create.pack.mc_version') }}</label>
           <select
             id="f-pack-mcversion"
             v-model="packMc"
             name="pack-mcversion"
             :aria-invalid="errors['pack.mcVersion'] ? 'true' : undefined"
           >
-            <option value="" disabled>{{ $t("create.pack.mc_version_choose") }}</option>
+            <option value="" disabled>{{ $t('create.pack.mc_version_choose') }}</option>
             <option v-for="v in versions" :key="v.id" :value="v.id">{{ v.id }}</option>
           </select>
           <p v-if="errors['pack.mcVersion']" class="error" data-test="error-pack-mcVersion">
-            {{ errors["pack.mcVersion"] }}
+            {{ errors['pack.mcVersion'] }}
           </p>
-          <p v-else class="hint">{{ $t("create.pack.mc_version_hint") }}</p>
+          <p v-else class="hint">{{ $t('create.pack.mc_version_hint') }}</p>
         </div>
         <div class="field">
-          <p class="field-label">{{ $t("create.pack.file") }}</p>
-          <input
-            id="f-pack-file"
-            class="file-input"
-            type="file"
-            name="pack-file"
-            accept=".mrpack,.zip"
-            @change="choosePackFile"
-          />
-          <label for="f-pack-file" class="file-button" :aria-busy="uploading">{{
-            $t("create.pack.file_choose")
-          }}</label>
+          <p class="field-label">{{ $t('create.pack.file') }}</p>
+          <input id="f-pack-file" class="file-input" type="file" name="pack-file" accept=".mrpack,.zip" @change="choosePackFile" />
+          <label for="f-pack-file" class="file-button" :aria-busy="uploading">{{ $t('create.pack.file_choose') }}</label>
           <p v-if="errors['pack.upload']" class="error" data-test="error-pack-upload">
-            {{ errors["pack.upload"] }}
+            {{ errors['pack.upload'] }}
           </p>
           <p v-else-if="packFileName" class="hint" data-test="pack-file-name">
-            {{ $t("create.pack.file_sent", { name: packFileName }) }}
+            {{ $t('create.pack.file_sent', { name: packFileName }) }}
           </p>
           <p v-else class="hint">{{ $t(`create.pack.file_hint.${packSource}`) }}</p>
         </div>
       </template>
 
       <div v-else class="field">
-        <label for="f-version">{{ $t("create.version") }}</label>
+        <label for="f-version">{{ $t('create.version') }}</label>
         <div class="row">
-          <select
-            id="f-version"
-            v-model="version"
-            name="version"
-            :aria-invalid="errors.version ? 'true' : undefined"
-          >
+          <select id="f-version" v-model="version" name="version" :aria-invalid="errors.version ? 'true' : undefined">
             <option v-for="v in versions" :key="v.id" :value="v.id">{{ v.id }}</option>
           </select>
           <label v-if="type === 'vanilla'" class="check">
             <input v-model="snapshots" type="checkbox" name="snapshots" />
-            {{ $t("create.snapshots") }}
+            {{ $t('create.snapshots') }}
           </label>
         </div>
         <p v-if="errors.version" class="error" data-test="error-version">{{ errors.version }}</p>
-        <p v-else class="hint">{{ $t("create.version_hint") }}</p>
+        <p v-else class="hint">{{ $t('create.version_hint') }}</p>
       </div>
 
       <div class="pair">
@@ -405,47 +369,28 @@ async function submit() {
       <label class="check eula">
         <input v-model="eula" type="checkbox" name="eula" />
         <span>
-          {{ $t("create.eula_before") }}
-          <a href="https://aka.ms/MinecraftEULA" target="_blank" rel="noopener noreferrer">{{
-            $t("create.eula_link")
-          }}</a>
-          {{ $t("create.eula_after") }}
+          {{ $t('create.eula_before') }}
+          <a href="https://aka.ms/MinecraftEULA" target="_blank" rel="noopener noreferrer">{{ $t('create.eula_link') }}</a>
+          {{ $t('create.eula_after') }}
         </span>
       </label>
       <p v-if="errors.eula" class="error" data-test="error-eula">{{ errors.eula }}</p>
 
       <div class="block backups">
         <p class="summary" data-test="backup-summary">{{ backupSummary }}</p>
-        <button
-          type="button"
-          class="edit"
-          data-test="backup-edit"
-          :aria-expanded="editBackups"
-          @click="editBackups = !editBackups"
-        >
-          {{ editBackups ? $t("create.backups_done") : $t("create.backups_edit") }}
+        <button type="button" class="edit" data-test="backup-edit" :aria-expanded="editBackups" @click="editBackups = !editBackups">
+          {{ editBackups ? $t('create.backups_done') : $t('create.backups_edit') }}
         </button>
-        <ScheduleEditor
-          v-if="editBackups"
-          v-model:spec="backupSpec"
-          v-model:keep="backupKeep"
-          class="editor"
-        />
+        <ScheduleEditor v-if="editBackups" v-model:spec="backupSpec" v-model:keep="backupKeep" class="editor" />
       </div>
 
       <div class="block world">
         <p class="summary" data-test="world-summary">{{ worldSummary }}</p>
-        <button
-          type="button"
-          class="edit"
-          data-test="world-edit"
-          :aria-expanded="editWorld"
-          @click="editWorld = !editWorld"
-        >
-          {{ editWorld ? $t("create.backups_done") : $t("create.world_edit") }}
+        <button type="button" class="edit" data-test="world-edit" :aria-expanded="editWorld" @click="editWorld = !editWorld">
+          {{ editWorld ? $t('create.backups_done') : $t('create.world_edit') }}
         </button>
         <div v-if="editWorld" class="editor">
-          <p class="hint">{{ $t("create.world_hint") }}</p>
+          <p class="hint">{{ $t('create.world_hint') }}</p>
           <ConfigField
             v-for="f in WORLD_FIELDS"
             :key="f.key"
@@ -459,16 +404,10 @@ async function submit() {
       </div>
 
       <p v-if="formError" class="error" role="alert" data-test="form-error">{{ formError }}</p>
-      <BaseButton
-        type="submit"
-        variant="primary"
-        data-test="create-submit"
-        :disabled="!canSubmit"
-        :loading="busy"
-      >
-        {{ $t("create.submit") }}
+      <BaseButton type="submit" variant="primary" data-test="create-submit" :disabled="!canSubmit" :loading="busy">
+        {{ $t('create.submit') }}
       </BaseButton>
-      <p class="hint">{{ t("create.after") }}</p>
+      <p class="hint">{{ t('create.after') }}</p>
     </form>
   </main>
 </template>
@@ -651,7 +590,7 @@ select:focus-visible {
   opacity: 0;
   pointer-events: none;
 }
-.field > input:not([type="file"]) {
+.field > input:not([type='file']) {
   min-height: 44px;
   padding: 0 var(--s-4);
   border: 1px solid var(--line-strong);
