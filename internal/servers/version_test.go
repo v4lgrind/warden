@@ -320,3 +320,27 @@ func TestNoRollbackOnceItsBackupIsDeleted(t *testing.T) {
 		t.Fatalf("rollback: %v", err)
 	}
 }
+
+// A deleted server takes its mods and version history with it: a new server
+// with the same name (same id) starts clean.
+func TestDeleteForgetsModsAndVersionHistory(t *testing.T) {
+	e := versionsEnv(t)
+	if err := e.svc.ChangeVersion(ctx(), "survie", target("26.3")); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	if list, _ := e.svc.ModEntries(ctx(), "survie"); len(list) == 0 {
+		t.Fatal("no mod to forget")
+	}
+	if err := e.svc.Delete(ctx(), "survie", "Survie"); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	for _, table := range []string{"mod_entries", "version_changes"} {
+		var n int
+		_ = e.svc.DB.QueryRow(`SELECT COUNT(*) FROM ` + table + ` WHERE server_id = 'survie'`).Scan(&n)
+		if n != 0 {
+			t.Errorf("%s: %d rows left", table, n)
+		}
+	}
+}

@@ -908,7 +908,19 @@ func (s *Service) Delete(ctx context.Context, id, confirmName string) error {
 	if err := os.RemoveAll(s.serverDir(id)); err != nil {
 		return err
 	}
-	if _, err := s.DB.ExecContext(ctx, `DELETE FROM servers WHERE id = ?`, id); err != nil {
+	// Its mods and version history go with it: a new server with the same
+	// name gets the same id and must start clean.
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	for _, q := range []string{`DELETE FROM mod_entries WHERE server_id = ?`, `DELETE FROM version_changes WHERE server_id = ?`, `DELETE FROM servers WHERE id = ?`} {
+		if _, err := tx.ExecContext(ctx, q, id); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
 		return err
 	}
 	s.record(ctx, "server.delete", id, map[string]any{"archive": archive})
