@@ -207,3 +207,60 @@ func TestRollbackOnlyLastChange(t *testing.T) {
 		t.Fatalf("second rollback: %v", err)
 	}
 }
+
+// imageFailed leaves survie as the supervisor does after an image failure:
+// container exited, cause recorded, still wanted running.
+func imageFailed(t *testing.T, e *env) {
+	t.Helper()
+	e.eng.Exit("warden-survie", 2)
+	if _, err := e.svc.DB.Exec(`UPDATE servers SET last_error = 'image:no_compatible_version' WHERE id = 'survie'`); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRollbackAfterImageFailureRelaunches(t *testing.T) {
+	e := versionsEnv(t)
+	if err := e.svc.ChangeVersion(ctx(), "survie", target("26.3")); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	imageFailed(t, e)
+	if err := e.svc.Rollback(ctx(), "survie"); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	v := e.state(t, "survie")
+	c, _ := e.eng.Container("warden-survie")
+	if v.MCVersion != "26.2" || !c.State.Running || v.ImageFailure != nil || v.Crash != "" {
+		t.Fatalf("version=%s running=%v image=%+v crash=%q", v.MCVersion, c.State.Running, v.ImageFailure, v.Crash)
+	}
+}
+
+func TestChangeVersionAfterImageFailureRelaunches(t *testing.T) {
+	e := versionsEnv(t)
+	imageFailed(t, e)
+	if err := e.svc.ChangeVersion(ctx(), "survie", target("26.3")); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	v := e.state(t, "survie")
+	c, _ := e.eng.Container("warden-survie")
+	if v.MCVersion != "26.3" || !c.State.Running || v.ImageFailure != nil || v.Crash != "" {
+		t.Fatalf("version=%s running=%v image=%+v crash=%q", v.MCVersion, c.State.Running, v.ImageFailure, v.Crash)
+	}
+}
+
+func TestChangeVersionOfStoppedServerStaysStopped(t *testing.T) {
+	e := versionsEnv(t)
+	if err := e.svc.Stop(ctx(), "survie"); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	if err := e.svc.ChangeVersion(ctx(), "survie", target("26.3")); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	if c, _ := e.eng.Container("warden-survie"); c.State.Running {
+		t.Fatal("a server the admin stopped was started by a version change")
+	}
+}

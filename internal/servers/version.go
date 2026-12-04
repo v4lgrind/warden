@@ -7,6 +7,7 @@ import (
 	"errors"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"warden/internal/mcversions"
@@ -273,7 +274,7 @@ func (s *Service) changeVersion(ctx context.Context, sv Server, plan versionPlan
 		id, s.now().UTC().Format(time.RFC3339Nano), sv.MCVersion, plan.to, plan.from, plan.label, image, fromPack, string(modsBefore), backupID); err != nil {
 		return relaunch(err)
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE servers SET mc_version = ?, image = ?, pack = ?, recreate_pending = 1 WHERE id = ?`,
+	if _, err := tx.ExecContext(ctx, `UPDATE servers SET mc_version = ?, image = ?, pack = ?, recreate_pending = 1, last_error = '' WHERE id = ?`,
 		plan.to, plan.image, toPack, id); err != nil {
 		return relaunch(err)
 	}
@@ -281,10 +282,16 @@ func (s *Service) changeVersion(ctx context.Context, sv Server, plan versionPlan
 		return relaunch(err)
 	}
 	s.event(ctx, id, EventVersionChanged, map[string]any{"from": plan.from, "to": plan.label, "backupId": backupID})
-	if wasRunning {
+	if wasRunning || stoppedOnImage(sv) {
 		return s.launch(ctx, id)
 	}
 	return nil
+}
+
+// stoppedOnImage: the admin wants it running but the image could not get a
+// mod. A new version is the way out, so the server starts again on it.
+func stoppedOnImage(sv Server) bool {
+	return sv.DesiredState == "running" && strings.HasPrefix(sv.LastError, "image:")
 }
 
 // LastVersionChange returns the newest version change if it was not undone (nil otherwise).
@@ -380,7 +387,7 @@ func (s *Service) rollback(ctx context.Context, sv Server, c *VersionChange, arc
 	if c.fromPack.Valid {
 		pack = c.fromPack.String
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE servers SET mc_version = ?, image = ?, pack = ?, recreate_pending = 1 WHERE id = ?`,
+	if _, err := tx.ExecContext(ctx, `UPDATE servers SET mc_version = ?, image = ?, pack = ?, recreate_pending = 1, last_error = '' WHERE id = ?`,
 		c.fromVersion, c.fromImage, pack, id); err != nil {
 		return relaunch(err)
 	}
@@ -391,7 +398,7 @@ func (s *Service) rollback(ctx context.Context, sv Server, c *VersionChange, arc
 		return relaunch(err)
 	}
 	s.event(ctx, id, EventVersionRolledBack, map[string]any{"from": c.To, "to": c.From})
-	if wasRunning {
+	if wasRunning || stoppedOnImage(sv) {
 		return s.launch(ctx, id)
 	}
 	return nil
