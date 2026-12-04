@@ -156,3 +156,14 @@ func TestUserAgentIsGeneric(t *testing.T) {
 		t.Fatalf("headers = %v", r.Header)
 	}
 }
+
+// A pack with many versions stays under the body cap: changelogs are not asked for.
+func TestPackVersionSkipsChangelogs(t *testing.T) {
+	f, c := newFake(t)
+	if _, err := c.PackVersion(context.Background(), "cobblemon-fabric", ""); err != nil {
+		t.Fatal(err)
+	}
+	if r := f.last.Load(); r.URL.Path != "/v2/project/5FFgwNNP/version" || r.URL.Query().Get("include_changelog") != "false" {
+		t.Fatalf("last request = %s?%s", r.URL.Path, r.URL.RawQuery)
+	}
+}

@@ -125,7 +125,7 @@ func (c *Client) PackVersion(ctx context.Context, slugOrID, version string) (Pac
 		Loaders       []string `json:"loaders"`
 		VersionType   string   `json:"version_type"`
 	}
-	if err := c.get(ctx, "/v2/project/"+url.PathEscape(project.ID)+"/version", &versions); err != nil {
+	if err := c.get(ctx, "/v2/project/"+url.PathEscape(project.ID)+"/version?include_changelog=false", &versions); err != nil {
 		return PackVersion{}, err
 	}
 	pick := -1
