@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { TriangleAlert } from 'lucide-vue-next'
-import { addMod, getMods, removeEntry, type ModEntry } from '@/api/mods'
+import { getMods, removeEntry, type ModEntry } from '@/api/mods'
 import { rollbackVersion } from '@/api/versions'
 import type { ServerSummary } from '@/domain/server'
 import { useAction } from '@/composables/action'
@@ -20,14 +20,19 @@ const action = useAction()
 
 const failure = computed(() => props.server.imageFailure ?? null)
 const entries = ref<ModEntry[]>([])
-onMounted(async () => {
-  if (!failure.value) return
-  try {
-    entries.value = (await getMods(props.server.id)).entries
-  } catch {
-    entries.value = []
-  }
-})
+// Loaded for each new failure, also one that arrives while the page is open.
+watch(
+  () => failure.value?.code + '\u0000' + failure.value?.subject,
+  async () => {
+    if (!failure.value) return
+    try {
+      entries.value = (await getMods(props.server.id)).entries
+    } catch {
+      entries.value = []
+    }
+  },
+  { immediate: true },
+)
 
 const loose = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
 const slug = (ref: string) => ref.split('/').pop()!.split(':')[0]!
@@ -53,7 +58,6 @@ const startAfter = (f: () => Promise<unknown>) =>
     await store.start(props.server.id)
   })
 const remove = () => startAfter(() => removeEntry(props.server.id, culprit.value!.id))
-const addNeeded = () => startAfter(() => addMod(props.server.id, failure.value!.needs!))
 // Going back loses what was played since: asked first, as in Configuration.
 // The server starts again by itself (Warden relaunches it after the rollback).
 const { dateTime } = useFormat()
@@ -108,8 +112,13 @@ const rollback = () =>
       <BaseButton v-if="culprit" data-test="image-remove" :loading="action.busy.value" @click="remove">
         {{ $t('image_failure.remove', { name: culprit.label || failure.subject }) }}
       </BaseButton>
-      <BaseButton v-if="failure.needs" data-test="image-add" :loading="action.busy.value" @click="addNeeded">
-        {{ $t('image_failure.add', { name: failure.needs }) }}
+      <!-- The log names the mod id, not always its Modrinth slug: searched, not added blindly. -->
+      <BaseButton
+        v-if="failure.needs"
+        data-test="image-search-needed"
+        @click="$router.push({ path: `/servers/${server.id}/mods`, query: { q: failure.needs } })"
+      >
+        {{ $t('image_failure.search', { name: failure.needs }) }}
       </BaseButton>
       <BaseButton @click="$router.push(`/servers/${server.id}/mods`)">{{ $t('image_failure.open_mods') }}</BaseButton>
       <BaseButton @click="$router.push(`/servers/${server.id}/logs`)">{{ $t('crash_notice.logs') }}</BaseButton>

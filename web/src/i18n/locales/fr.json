@@ -635,11 +635,11 @@
     "missing_dependency": "{subject} a besoin de {needs}, qui manque.",
     "unknown": "Un mod n’a pas pu être installé : les logs disent lequel.",
     "remove": "Retirer {name}",
-    "add": "Ajouter {name}",
     "open_mods": "Ouvrir les mods",
     "setup_failed": "Le conteneur s’est arrêté avant de lancer Minecraft : les logs disent pourquoi.",
     "manual_download_needed": "Les auteurs de ces mods interdisent leur téléchargement automatique. Télécharge chaque fichier depuis sa page, dépose-le dans le dossier {folder} des données de Warden, puis démarre le serveur.",
     "manual_download_needed_mod": "L’auteur de {subject} interdit son téléchargement automatique. Retire-le, ou prends-le sur Modrinth.",
-    "download_page": "Page de téléchargement"
+    "download_page": "Page de téléchargement",
+    "search": "Chercher {name}"
   }
 }

@@ -201,4 +201,11 @@ describe('ModsSection', () => {
     const w = await mountMods()
     expect(w.findAll('[data-test="entry"]')[1]!.text()).toContain('Pinned version')
   })
+
+  it('?q= lance la recherche à l’ouverture (venue de « Chercher » dans l’encart)', async () => {
+    const w = await mountMods({ 'GET /api/servers/test-fabric/mods/search': () => [200, []] }, '/servers/test-fabric/mods?q=enchdesc')
+    await flushPromises()
+    expect((w.get('#mod-search').element as HTMLInputElement).value).toBe('enchdesc')
+    expect(calls.some((c) => c.path.startsWith('/api/servers/test-fabric/mods/search') && c.path.includes('q=enchdesc'))).toBe(true)
+  })
 })

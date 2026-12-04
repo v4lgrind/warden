@@ -635,11 +635,11 @@
     "missing_dependency": "{subject} needs {needs}, which is missing.",
     "unknown": "A mod could not be installed: the logs say which.",
     "remove": "Remove {name}",
-    "add": "Add {name}",
     "open_mods": "Open mods",
     "setup_failed": "The container stopped before launching Minecraft: the logs say why.",
     "manual_download_needed": "The authors of these mods forbid automated downloads. Download each file from its page, put it in the {folder} folder of Warden’s data, then start the server.",
     "manual_download_needed_mod": "The author of {subject} forbids automated downloads. Remove it, or get it from Modrinth.",
-    "download_page": "Download page"
+    "download_page": "Download page",
+    "search": "Search {name}"
   }
 }

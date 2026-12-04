@@ -65,16 +65,15 @@ describe('ImageFailureNotice', () => {
     expect(w.find('[data-test="image-rollback"]').exists()).toBe(false)
   })
 
-  it('missing_dependency : propose d’ajouter la dépendance puis démarre', async () => {
-    const { w, calls } = await notice(
-      { ...base, imageFailure: { code: 'missing_dependency', subject: 'Chunky', needs: 'fabric-api' } },
-      { 'POST /api/servers/test-fabric/mods': () => [201, { id: 9 }] },
-    )
-    expect(w.get('[data-test="image-failure"]').text()).toContain('Chunky a besoin de fabric-api, qui manque.')
-    await w.get('[data-test="image-add"]').trigger('click')
+  it('missing_dependency : propose de chercher la dépendance dans l’onglet Mods', async () => {
+    const { w, calls } = await notice({ ...base, imageFailure: { code: 'missing_dependency', subject: 'Enchancement', needs: 'enchdesc' } })
+    expect(w.get('[data-test="image-failure"]').text()).toContain('Enchancement a besoin de enchdesc, qui manque.')
+    const button = w.get('[data-test="image-search-needed"]')
+    expect(button.text()).toBe('Chercher enchdesc')
+    await button.trigger('click')
     await flushPromises()
-    expect(calls.find((c) => c.method === 'POST' && c.path === '/api/servers/test-fabric/mods')?.body).toEqual({ input: 'fabric-api', label: '' })
-    expect(calls.some((c) => c.path === '/api/servers/test-fabric/start')).toBe(true)
+    expect(w.vm.$router.currentRoute.value.fullPath).toBe('/servers/test-fabric/mods?q=enchdesc')
+    expect(calls.some((c) => c.method === 'POST')).toBe(false)
   })
 
   it('speaks English', async () => {
@@ -130,5 +129,12 @@ describe('ImageFailureNotice', () => {
     await w.get('[data-test="confirm-ok"]').trigger('click')
     await flushPromises()
     expect(calls.map((c) => `${c.method} ${c.path}`)).toContain('POST /api/servers/test-fabric/version/rollback')
+  })
+
+  it('un échec arrivé page ouverte propose aussi « Retirer »', async () => {
+    const { w } = await notice({ ...base })
+    await w.setProps({ server: { ...base, imageFailure: { code: 'no_compatible_version', subject: 'Sodium' } } })
+    await flushPromises()
+    expect(w.get('[data-test="image-remove"]').text()).toBe('Retirer Sodium')
   })
 })

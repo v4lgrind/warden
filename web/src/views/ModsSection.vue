@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Search, Trash2 } from 'lucide-vue-next'
 import {
@@ -46,6 +47,16 @@ async function load() {
   }
 }
 onMounted(() => moddable.value && load())
+
+// "Chercher <mod>" from the image failure notice opens this tab with ?q=.
+const route = useRoute()
+onMounted(() => {
+  const q = route.query.q
+  if (moddable.value && typeof q === 'string' && q.trim()) {
+    query.value = q
+    void search()
+  }
+})
 // The image fetches the mods while the server starts: once it is online,
 // "what runs" has changed.
 watch(
