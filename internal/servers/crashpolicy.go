@@ -1,6 +1,8 @@
 package servers
 
 import (
+	"warden/internal/imagelog"
+
 	"fmt"
 	"time"
 
@@ -18,6 +20,9 @@ const (
 	verdictSlow     = "slow_start"
 	verdictReset    = "reset_attempts"
 	verdictFreeze   = "freeze_kill"
+	// verdictImageFailed: the image could not get what it was asked for
+	// (a mod, a dependency): relaunching would fail the same way.
+	verdictImageFailed = "image_failed"
 )
 
 // relaunchDelays is the wait before automatic restart 1, 2 and 3.
@@ -30,6 +35,8 @@ type observation struct {
 	EverHealthy bool // healthy at least once since St.StartedAt
 	Expected    bool // the stop was asked for (admin or Warden)
 	Attempts    int  // automatic restarts so far
+	// Image is a download or mod-loading failure recognised in the log (nil: none).
+	Image *imagelog.Failure
 }
 
 // verdict is what the supervisor should do.
@@ -37,6 +44,7 @@ type verdict struct {
 	Kind  string // "" (nothing), relaunch, give_up, stopped_ingame, slow_start, reset_attempts, freeze_kill
 	Cause string // oom, exited:<code>, unhealthy
 	Delay time.Duration
+	Image *imagelog.Failure
 }
 
 // watch remembers, for one server, what a single observation cannot tell.
@@ -57,6 +65,8 @@ func (w *watch) decide(o observation) verdict {
 		switch {
 		case o.St.OOMKilled:
 			return w.crashed(o, "oom", verdictRelaunch)
+		case o.St.ExitCode != 0 && o.Image != nil:
+			return verdict{Kind: verdictImageFailed, Cause: "image:" + o.Image.Code, Image: o.Image}
 		case o.St.ExitCode != 0:
 			return w.crashed(o, fmt.Sprintf("exited:%d", o.St.ExitCode), verdictRelaunch)
 		default:

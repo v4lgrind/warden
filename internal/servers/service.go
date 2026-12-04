@@ -20,6 +20,7 @@ import (
 	"warden/internal/audit"
 	"warden/internal/config"
 	"warden/internal/docker"
+	"warden/internal/imagelog"
 	"warden/internal/mcversions"
 	"warden/internal/modrinth"
 	"warden/internal/mojang"
@@ -79,6 +80,8 @@ type View struct {
 	Since          time.Time
 	// LastCrash is the crash the admin has not acknowledged yet (nil: none).
 	LastCrash *CrashNotice
+	// ImageFailure: the image could not get a mod (State is crashed, Crash "image:<code>").
+	ImageFailure *imagelog.Failure
 	// Memory in use, filled by List for running servers (nil: unknown).
 	Memory *MemoryUsage
 }
@@ -296,6 +299,7 @@ func (s *Service) view(ctx context.Context, sv Server) (View, error) {
 		v.Players = s.playersOf(ctx, sv.ID)
 	}
 	v.LastCrash = s.lastCrash(ctx, sv.ID)
+	v.ImageFailure = s.imageFailure(ctx, sv)
 	if st.Running {
 		if changed := s.configChangedAt(ctx, sv.ID); !changed.IsZero() && changed.After(st.StartedAt) {
 			v.NeedsRestart = true

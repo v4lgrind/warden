@@ -1,6 +1,8 @@
 package servers
 
 import (
+	"warden/internal/imagelog"
+
 	"bufio"
 	"context"
 	"database/sql"
@@ -120,6 +122,11 @@ func (s *Service) observe(ctx context.Context, id string) {
 			return // an operation is under way; decide once it is over
 		}
 		s.markExitSeen(ctx, id, st.FinishedAt)
+		if !obs.Expected && !st.OOMKilled && st.ExitCode != 0 {
+			if f, ok := imagelog.Classify(s.logTail(ctx, id)); ok {
+				obs.Image = &f
+			}
+		}
 	} else {
 		if s.transition(id) != "" {
 			return
@@ -158,6 +165,15 @@ func (s *Service) act(ctx context.Context, sv Server, st docker.State, v verdict
 			s.setLastError(bg, id, "")
 			s.provisionAndStart(bg, sv, image, rcon)
 		})
+	case verdictImageFailed:
+		details := map[string]any{"cause": v.Cause, "code": v.Image.Code, "subject": v.Image.Subject, "logTail": s.logTail(ctx, id)}
+		if v.Image.Needs != "" {
+			details["needs"] = v.Image.Needs
+		}
+		s.setLastError(ctx, id, v.Cause)
+		if ev := s.event(ctx, id, EventImageFailed, details); ev != 0 {
+			_, _ = s.DB.ExecContext(ctx, `UPDATE servers SET crash_unseen_event = ? WHERE id = ?`, ev, id)
+		}
 	case verdictGiveUp:
 		s.event(ctx, id, EventGaveUp, map[string]any{"cause": v.Cause, "attempts": MaxCrashAttempts})
 		s.setLastError(ctx, id, v.Cause)

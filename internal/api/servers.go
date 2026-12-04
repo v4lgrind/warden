@@ -1,6 +1,8 @@
 package api
 
 import (
+	"warden/internal/imagelog"
+
 	"errors"
 	"net/http"
 	"time"
@@ -36,6 +38,8 @@ type serverJSON struct {
 	LogAlert bool `json:"logAlert"`
 	// LastCrash: a crash the admin has not marked seen (null: none).
 	LastCrash *lastCrashJSON `json:"lastCrash"`
+	// ImageFailure: the image could not get a mod; the server is not relaunched (null: none).
+	ImageFailure *imagelog.Failure `json:"imageFailure"`
 }
 
 type lastCrashJSON struct {
@@ -58,6 +62,7 @@ func toJSON(v servers.View) serverJSON {
 		PendingChanges: v.PendingChanges,
 		Autostart:      v.Autostart,
 		LogAlert:       v.LogAlert,
+		ImageFailure:   v.ImageFailure,
 	}
 	if v.Crash != "" {
 		j.Crash = &crashJSON{Reason: v.Crash, Attempt: v.CrashAttempts, MaxAttempts: servers.MaxCrashAttempts}

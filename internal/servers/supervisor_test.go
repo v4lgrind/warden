@@ -187,3 +187,44 @@ func TestCrashSeen(t *testing.T) {
 }
 
 func dockerSpec(name string) docker.ContainerSpec { return docker.ContainerSpec{Name: name} }
+
+func TestImageFailureIsNotRelaunched(t *testing.T) {
+	e := newEnv(t)
+	running(t, e)
+	supervised(t, e)
+	e.eng.Emit("warden-survie", "\x1b[1;31m[mc-image-helper] 10:05:23.345 ERROR : Invalid parameter provided for 'modrinth' command: "+
+		"No files are available for the project 'Phosphor' for loader fabric and Minecraft version 26.3")
+	e.eng.Exit("warden-survie", 2)
+	waitFor(t, "image failure", func() bool { return e.state(t, "survie").State == servers.StateCrashed })
+	time.Sleep(50 * time.Millisecond) // several sweeps: still no relaunch
+	v := e.state(t, "survie")
+	if e.running("warden-survie") || e.attempts(t) != 0 {
+		t.Fatalf("relaunched: attempts=%d", e.attempts(t))
+	}
+	if v.Crash != "image:no_compatible_version" || v.ImageFailure == nil || v.ImageFailure.Subject != "Phosphor" {
+		t.Fatalf("crash=%q image=%+v", v.Crash, v.ImageFailure)
+	}
+	if v.LastCrash == nil || v.LastCrash.Cause != "image:no_compatible_version" {
+		t.Fatalf("lastCrash = %+v", v.LastCrash)
+	}
+	var n int
+	_ = e.svc.DB.QueryRow(`SELECT COUNT(*) FROM events WHERE kind = 'image_failed'`).Scan(&n)
+	var crashes int
+	_ = e.svc.DB.QueryRow(`SELECT COUNT(*) FROM events WHERE kind = 'crash'`).Scan(&crashes)
+	if n != 1 || crashes != 0 {
+		t.Fatalf("image_failed=%d crash=%d", n, crashes)
+	}
+	var desired string
+	_ = e.svc.DB.QueryRow(`SELECT desired_state FROM servers WHERE id = 'survie'`).Scan(&desired)
+	if desired != "running" {
+		t.Fatalf("desired = %q", desired)
+	}
+	// A new start clears it.
+	if err := e.svc.Start(ctx(), "survie"); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	if v := e.state(t, "survie"); v.ImageFailure != nil || v.Crash != "" {
+		t.Fatalf("after start: crash=%q image=%+v", v.Crash, v.ImageFailure)
+	}
+}
