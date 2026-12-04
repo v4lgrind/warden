@@ -247,12 +247,6 @@
     "submit": "Create and start",
     "after": "The first start downloads Minecraft: allow a minute or two.",
     "type": "Server type",
-    "types": {
-      "vanilla": "The official game, unmodified.",
-      "paper": "Server-side plugins, better performance.",
-      "fabric": "Light, up-to-date mods. Players install the same mods.",
-      "neoforge": "Big mods and modpacks. Players install the same mods."
-    },
     "memory_hints": {
       "vanilla": "2 GB is enough for a few players on Vanilla.",
       "paper": "2 GB is enough for a few players, plugins included.",
