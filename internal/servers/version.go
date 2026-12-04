@@ -316,6 +316,10 @@ func (s *Service) LastVersionChange(ctx context.Context, id string) (*VersionCha
 	if err != nil {
 		return nil, err
 	}
+	// Undoing restores the "upgrade" backup: without it, there is nothing to go back to.
+	if b, err := s.backupByID(ctx, c.BackupID); err != nil || b.ServerID != id || b.Kind == BackupDeleted {
+		return nil, nil
+	}
 	c.At, _ = time.Parse(time.RFC3339Nano, at)
 	return &c, nil
 }

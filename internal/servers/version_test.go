@@ -294,3 +294,29 @@ func TestChangeVersionPullFailureLeavesServerAsBefore(t *testing.T) {
 		t.Fatalf("version_failed = %q", details)
 	}
 }
+
+// Once its "upgrade" backup is deleted, a version change cannot be undone:
+// "Revenir à" is no longer offered (and the preview does not suggest it).
+func TestNoRollbackOnceItsBackupIsDeleted(t *testing.T) {
+	e := versionsEnv(t)
+	if err := e.svc.ChangeVersion(ctx(), "survie", target("26.3")); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	v := e.state(t, "survie")
+	if v.VersionChange == nil {
+		t.Fatal("no version change")
+	}
+	if err := e.svc.DeleteBackup(ctx(), "survie", v.VersionChange.BackupID); err != nil {
+		t.Fatal(err)
+	}
+	if v := e.state(t, "survie"); v.VersionChange != nil {
+		t.Fatalf("still offered: %+v", v.VersionChange)
+	}
+	if p, _ := e.svc.PreviewVersion(ctx(), "survie", target("26.2")); p.RollbackTo != "" {
+		t.Fatalf("preview suggests %q", p.RollbackTo)
+	}
+	if err := e.svc.Rollback(ctx(), "survie"); !errors.Is(err, servers.ErrNoVersionChange) {
+		t.Fatalf("rollback: %v", err)
+	}
+}
