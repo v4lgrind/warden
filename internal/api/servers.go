@@ -44,6 +44,8 @@ type serverJSON struct {
 	Pack *packInfoJSON `json:"pack"`
 	// VersionChange: the last version change, while "Revenir à" can undo it (null otherwise).
 	VersionChange *versionChangeJSON `json:"versionChange"`
+	// Mods: loader, active mod count at the last start and modpack (null for vanilla).
+	Mods *servers.ModsSummary `json:"mods"`
 }
 
 type lastCrashJSON struct {
@@ -69,6 +71,7 @@ func toJSON(v servers.View) serverJSON {
 		ImageFailure:   v.ImageFailure,
 		Pack:           packJSON(v.Pack),
 		VersionChange:  versionChangeOf(v.VersionChange),
+		Mods:           v.Mods,
 	}
 	if v.Crash != "" {
 		j.Crash = &crashJSON{Reason: v.Crash, Attempt: v.CrashAttempts, MaxAttempts: servers.MaxCrashAttempts}

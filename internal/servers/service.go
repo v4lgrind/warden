@@ -87,6 +87,8 @@ type View struct {
 	ImageFailure *imagelog.Failure
 	// VersionChange: the last version change, while it can be undone (nil otherwise).
 	VersionChange *VersionChange
+	// Mods: loader and mod count for the cards (nil for vanilla).
+	Mods *ModsSummary
 	// Memory in use, filled by List for running servers (nil: unknown).
 	Memory *MemoryUsage
 }
@@ -314,6 +316,7 @@ func (s *Service) view(ctx context.Context, sv Server) (View, error) {
 	v.LastCrash = s.lastCrash(ctx, sv.ID)
 	v.ImageFailure = s.imageFailure(ctx, sv)
 	v.VersionChange, _ = s.LastVersionChange(ctx, sv.ID)
+	v.Mods = s.modsSummary(ctx, sv)
 	if st.Running {
 		if changed := s.configChangedAt(ctx, sv.ID); !changed.IsZero() && changed.After(st.StartedAt) {
 			v.NeedsRestart = true

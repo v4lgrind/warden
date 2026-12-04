@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"warden/internal/modrinth"
 	"warden/internal/mods"
 )
 
@@ -212,4 +213,90 @@ func modEnv(entries []ModEntry, everUsed []string) map[string]string {
 		env["MODRINTH_DOWNLOAD_DEPENDENCIES"] = "required"
 	}
 	return env
+}
+
+// SearchHit is a Modrinth search result, marked when already asked for.
+type SearchHit struct {
+	modrinth.Hit
+	Added bool `json:"added"`
+}
+
+// SearchMods searches Modrinth for mods (or plugins) that fit the server's
+// loader and Minecraft version.
+func (s *Service) SearchMods(ctx context.Context, id, query string, limit int) ([]SearchHit, error) {
+	sv, err := s.load(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	loader := modLoader(sv)
+	if loader == "" {
+		return nil, ErrNotModdable
+	}
+	projectType := "mod"
+	if loader == "paper" {
+		projectType = "plugin"
+	}
+	if limit <= 0 || limit > 50 {
+		limit = 20
+	}
+	hits, err := s.modrinthClient().Search(ctx, query, loader, sv.MCVersion, projectType, limit)
+	if err != nil {
+		return nil, err
+	}
+	entries, err := s.modEntries(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]SearchHit, len(hits))
+	for i, h := range hits {
+		out[i] = SearchHit{Hit: h}
+		for _, m := range entries {
+			if m.Source == mods.Modrinth && (entrySlug(m) == looseName(h.Slug) || strings.HasPrefix(m.Ref, h.ProjectID)) {
+				out[i].Added = true
+			}
+		}
+	}
+	return out, nil
+}
+
+// modLoader is the loader mods are searched for ("" for vanilla).
+func modLoader(sv Server) string {
+	switch {
+	case sv.Pack != nil:
+		return sv.Pack.Loader
+	case sv.Type == "vanilla":
+		return ""
+	}
+	return sv.Type
+}
+
+// ModsSummary is what a server card says about its mods.
+type ModsSummary struct {
+	Loader string `json:"loader"`
+	Count  *int   `json:"count"` // active jars at the last start (nil: never counted)
+	Pack   *struct {
+		Name    string `json:"name"`
+		Version string `json:"version"`
+	} `json:"pack"`
+}
+
+func (s *Service) modsSummary(ctx context.Context, sv Server) *ModsSummary {
+	loader := modLoader(sv)
+	if loader == "" && sv.Pack == nil {
+		return nil
+	}
+	m := &ModsSummary{Loader: loader}
+	var n sql.NullInt64
+	_ = s.DB.QueryRowContext(ctx, `SELECT mod_count FROM servers WHERE id = ?`, sv.ID).Scan(&n)
+	if n.Valid {
+		c := int(n.Int64)
+		m.Count = &c
+	}
+	if sv.Pack != nil {
+		m.Pack = &struct {
+			Name    string `json:"name"`
+			Version string `json:"version"`
+		}{sv.Pack.Name, sv.Pack.VersionLabel}
+	}
+	return m
 }
