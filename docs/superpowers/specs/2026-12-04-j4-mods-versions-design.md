@@ -18,6 +18,7 @@ L'admin héberge des serveurs moddés pour ses amis. En J4, il ajoute des mods e
 5. Désactiver, réactiver et retirer un mod.
 6. Changer de version de Minecraft (ou de version du modpack) avec sauvegarde automatique, et « Revenir à … » en un clic.
 7. Les erreurs de l'image (téléchargement raté, mod sans version compatible, dépendance manquante) dites en phrases claires.
+8. Un `compose.yaml` par serveur, copie lisible de ce que Warden donne à Docker, sur le disque et dans l'interface.
 
 ### Non-objectifs (J4)
 - Téléchargement par Warden lui-même, recherche CurseForge, badges « MAJ dispo », rapport de compatibilité avant changement de version, versions figées par Warden, reconnaissance des `.jar` par empreinte sur les sources : version ultérieure « mods dans Warden ».
@@ -111,19 +112,30 @@ L'admin héberge des serveurs moddés pour ses amis. En J4, il ajoute des mods e
 - Ces échecs ne déclenchent pas les 3 relances de J3 : relancer ne changerait rien *(appel du builder)*.
 - Les textes exacts sont relevés sur de vraies exécutions et figés en fixtures.
 
-### 3.9 Interface (à valider au point de design)
+### 3.9 `compose.yaml` par serveur (copie lisible)
+- **Rôle** (choix de l'utilisateur) : une copie lisible de la description du conteneur. Elle sert à lire la configuration réelle et à relancer le serveur sans Warden si besoin (`docker compose up`). **La base de Warden reste la source de vérité** : le fichier n'est jamais relu, et ses modifications sont écrasées.
+- **Où** : `servers/<id>/compose.yaml`, à côté de `data/` (hors du dossier monté dans le conteneur, donc hors d'atteinte des mods), en `0600` car il contient le mot de passe RCON. Il est réécrit à chaque création ou recréation du conteneur, de façon atomique.
+- **Contenu** : généré à partir de la même description que celle envoyée à Docker (`ContainerSpec`), jamais écrit à la main, pour que les deux ne puissent pas diverger : image, `container_name`, variables d'environnement (mods et modpack compris), port, dossier monté sur `/data` (chemin absolu sur la machine), limite mémoire, healthcheck, labels `warden.*`, pas de politique de redémarrage (c'est Warden qui relance).
+- **En-tête** : « Généré par Warden le … — ne pas modifier : Warden réécrit ce fichier. Pour lancer ce serveur sans Warden, arrête-le d'abord dans Warden, puis `docker compose up -d` dans ce dossier. »
+- **Interface** : Configuration › Warden, « Voir le compose » : le fichier en lecture seule (coloration YAML), « Copier » et « Télécharger ». À l'écran, le mot de passe RCON est masqué (`••••`) ; le téléchargement donne le fichier complet *(appel du builder)*.
+- Un serveur créé avant J4 reçoit son fichier à la prochaine recréation de son conteneur, ou dès l'ouverture de « Voir le compose » *(appel du builder)*.
+
+### 3.10 Interface (à valider au point de design)
 - **Onglet Mods** : la recherche et le champ « Coller un lien » ; la liste demandée (avec « en attente du prochain démarrage ») ; ce qui tourne, groupé (ajoutés par toi, dépendances, modpack, ajoutés à la main), chaque ligne avec icône, nom, version, auteurs, description repliable, dépendances, interrupteur et retirer (confirmation dans la ligne).
 - **Carte et en-tête** : « Fabric · 42 mods », ou le nom du pack.
 - **Création** : type « Modpack » à côté de Vanilla, Paper, Fabric, NeoForge.
 - **Changement de version** : panneau en étapes dans Configuration › Warden, jamais une fenêtre surgissante.
+- **Compose** : « Voir le compose » dans Configuration › Warden.
 - Design final avec l'utilisateur sur captures réelles (impeccable), comme en J3.
 
-### 3.10 Tests
+### 3.11 Tests
 - **D'abord, sur vrai Docker** (avant de construire dessus) : un `.jar` ajouté à la main survit au nettoyage de l'image ; comportement et texte du log quand un projet obligatoire n'a pas de version compatible ; texte d'un téléchargement raté et d'une dépendance CurseForge manquante.
-- Unitaires (TDD) : reconnaissance des liens et identifiants, construction des variables d'environnement, lecture des métadonnées (Fabric, NeoForge, Paper, jars malformés ou piégés : zip bombe, chemins `..`, liens), rattachement fichier ↔ entrée, reconnaissance des erreurs de l'image, changement de version et retour.
+- Unitaires (TDD) : génération du `compose.yaml` à partir de la `ContainerSpec` (même image, variables, port, montage, limite, healthcheck, labels), en-tête, droits `0600`, masquage du mot de passe à l'écran, reconnaissance des liens et identifiants, construction des variables d'environnement, lecture des métadonnées (Fabric, NeoForge, Paper, jars malformés ou piégés : zip bombe, chemins `..`, liens), rattachement fichier ↔ entrée, reconnaissance des erreurs de l'image, changement de version et retour.
 - Client Modrinth sur réponses enregistrées.
 - **Intégration sur vrai Docker et vrai Modrinth** : serveur Fabric, ajout d'un mod qui dépend de Fabric API, démarrage, les deux chargés et décrits ; changement vers la version suivante : sauvegarde `upgrade`, mods retéléchargés, serveur en ligne ; « Revenir à … » : ancienne version et anciens fichiers. Un modpack Modrinth léger créé et en ligne.
 - CurseForge réel via la clé de l'image : un mod par lien, un petit modpack.
+- **Compose sur vrai Docker** : Warden arrête un serveur, `docker compose up -d` avec le fichier généré démarre le même serveur, en ligne, sur le même monde.
+
 - E2E Playwright : ajouter un mod depuis la recherche sur téléphone, voir « au prochain démarrage » ; changer de version depuis le bureau.
 
 ## 4. Laissé au builder
@@ -136,6 +148,7 @@ L'admin héberge des serveurs moddés pour ses amis. En J4, il ajoute des mods e
 - §3.8 : téléchargement confié à l'image au lieu de Warden ; pas de recherche CurseForge, pas de badges de mise à jour ni de mise à jour par mod (l'image prend la plus récente compatible au démarrage) ; clé CurseForge non demandée ; métadonnées lues dans les `.jar`. Le reste du §3.8 passe à la version « mods dans Warden ».
 - §3.9 : pas de rapport de compatibilité avant changement ; sauvegarde `upgrade`, « Revenir à … » et erreurs de l'image en clair ajoutés.
 - Modpacks (prévus en v2) : création depuis un modpack avancée en J4, via l'image.
+- Ajout hors spec : un `compose.yaml` lisible par serveur (demandé par l'utilisateur pendant le cadrage).
 
 ## 6. Approches considérées
 - **A. Warden télécharge et suit lui-même les fichiers.** Contrôle complet (recherche des deux sources, badges, rapport, versions figées), mais clients Modrinth et CurseForge, téléchargement vérifié et clé CurseForge à obtenir. Choisie d'abord, puis reportée à une version ultérieure.
