@@ -42,6 +42,8 @@ type serverJSON struct {
 	ImageFailure *imagelog.Failure `json:"imageFailure"`
 	// Pack: the modpack of a "modpack" server (null otherwise).
 	Pack *packInfoJSON `json:"pack"`
+	// VersionChange: the last version change, while "Revenir à" can undo it (null otherwise).
+	VersionChange *versionChangeJSON `json:"versionChange"`
 }
 
 type lastCrashJSON struct {
@@ -66,6 +68,7 @@ func toJSON(v servers.View) serverJSON {
 		LogAlert:       v.LogAlert,
 		ImageFailure:   v.ImageFailure,
 		Pack:           packJSON(v.Pack),
+		VersionChange:  versionChangeOf(v.VersionChange),
 	}
 	if v.Crash != "" {
 		j.Crash = &crashJSON{Reason: v.Crash, Attempt: v.CrashAttempts, MaxAttempts: servers.MaxCrashAttempts}
@@ -110,6 +113,12 @@ func writeServiceError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusRequestEntityTooLarge, "log_too_large")
 	case errors.Is(err, servers.ErrLogUnreadable):
 		writeError(w, http.StatusUnprocessableEntity, "log_unreadable")
+	case errors.Is(err, servers.ErrNoVersionChange):
+		writeError(w, http.StatusConflict, "no_version_change")
+	case errors.Is(err, servers.ErrNotModdable):
+		writeError(w, http.StatusConflict, "not_moddable")
+	case errors.Is(err, servers.ErrNotManual):
+		writeError(w, http.StatusConflict, "mod_managed")
 	case errors.Is(err, servers.ErrBackupRunning):
 		writeError(w, http.StatusConflict, "backup_running")
 	case errors.Is(err, servers.ErrDiskFull):

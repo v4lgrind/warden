@@ -143,7 +143,7 @@ func TestMigration00007UpDown(t *testing.T) {
 	}
 	for _, q := range []string{
 		`SELECT id, server_id, source, ref, label, page_url, fixed, enabled, added_at FROM mod_entries`,
-		`SELECT id, server_id, at, from_version, to_version, from_image, from_pack, mods_before, backup_id, rolled_back_at FROM version_changes`,
+		`SELECT id, server_id, at, from_version, to_version, from_label, to_label, from_image, from_pack, mods_before, backup_id, rolled_back_at FROM version_changes`,
 		`SELECT pack, last_start_at, mod_sources, mod_count FROM servers`,
 	} {
 		if _, err := db.Exec(q); err != nil {

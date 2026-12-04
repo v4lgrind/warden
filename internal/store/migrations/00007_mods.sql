@@ -21,6 +21,8 @@ CREATE TABLE version_changes (
     at             TEXT NOT NULL,
     from_version   TEXT NOT NULL,
     to_version     TEXT NOT NULL,
+    from_label     TEXT NOT NULL DEFAULT '', -- what the admin saw: the version, or the pack version
+    to_label       TEXT NOT NULL DEFAULT '',
     from_image     TEXT NOT NULL,
     from_pack      TEXT,          -- JSON of the pack before (NULL: not a modpack)
     mods_before    TEXT NOT NULL, -- JSON of the mod_entries rows before
