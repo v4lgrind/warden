@@ -54,6 +54,7 @@ func NewRouter(d Deps) http.Handler {
 	protected("POST /api/servers/{id}/version/preview", d.handleVersionPreview)
 	protected("POST /api/servers/{id}/version", d.handleChangeVersion)
 	protected("POST /api/servers/{id}/version/rollback", d.handleRollback)
+	protected("GET /api/servers/{id}/compose", d.handleCompose)
 	protected("GET /api/servers/{id}", d.handleGetServer)
 	protected("GET /api/servers/{id}/console", d.handleConsole)
 	protected("GET /api/servers/{id}/vitals", d.handleVitals)

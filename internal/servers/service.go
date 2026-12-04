@@ -730,9 +730,13 @@ func (s *Service) provisionAndStart(ctx context.Context, sv Server, image, rcon 
 			s.setLastError(ctx, sv.ID, "create_failed")
 			return
 		}
-		if err := s.Engine.Create(ctx, s.spec(sv, image, rcon, extra)); err != nil {
+		spec := s.spec(sv, image, rcon, extra)
+		if err := s.Engine.Create(ctx, spec); err != nil {
 			s.setLastError(ctx, sv.ID, "create_failed")
 			return
+		}
+		if err := s.writeCompose(sv.ID, spec); err != nil {
+			_, _ = fmt.Fprintf(os.Stderr, "compose.yaml %s: %v\n", sv.ID, err)
 		}
 		_, _ = s.DB.ExecContext(ctx, `UPDATE servers SET recreate_pending = 0 WHERE id = ?`, sv.ID)
 	}
