@@ -20,3 +20,19 @@ export async function stopAndDelete(page: Page, name: string, slug: string) {
   await page.getByTestId('danger-confirm').click()
   await expect(page).toHaveURL(/\/$/)
 }
+
+// createTyped creates a server of a given type (and version) and waits until it is online.
+export async function createTyped(page: Page, o: { name: string; slug: string; type: string; version?: string; memoryGb: string }) {
+  await page.goto('/servers/new')
+  await page.locator(`input[name=type][value=${o.type}]`).check({ force: true })
+  if (o.version) {
+    await expect(page.locator(`select[name=version] option[value="${o.version}"]`)).toBeAttached()
+    await page.locator('select[name=version]').selectOption(o.version)
+  }
+  await page.locator('input[name=name]').fill(o.name)
+  await page.locator('input[name=memory]').fill(o.memoryGb)
+  await page.locator('input[name=eula]').check()
+  await page.getByTestId('create-submit').click()
+  await expect(page).toHaveURL(new RegExp(`/servers/${o.slug}$`))
+  await expect(page.getByTestId('server-header').locator('.pill-online')).toBeVisible({ timeout: 8 * 60_000 })
+}

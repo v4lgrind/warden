@@ -1,7 +1,7 @@
 # Warden — Spécification v1
 
 > Panel web auto-hébergé pour déployer, configurer et exploiter des serveurs Minecraft Java sur une machine, via Docker.
-> Statut : validée le 2026-12-02 (session de cadrage). Les modpacks sont prévus en v2.
+> Statut : validée le 2026-12-02 (session de cadrage). Mise à jour J4 (2026-12-04) : mods et modpacks passent par l'image Docker ; la gestion complète des mods dans Warden est une version ultérieure.
 
 ## 1. Objectifs et périmètre
 
@@ -10,7 +10,7 @@
 **Dans le périmètre (v1)**
 - Un seul administrateur, une seule machine, plusieurs serveurs Minecraft en parallèle
 - Minecraft **Java Edition**, types Vanilla, Paper, Fabric et NeoForge
-- Configuration complète via formulaires, gestion des mods et plugins via Modrinth et CurseForge
+- Configuration complète via formulaires ; mods, plugins et modpacks Modrinth et CurseForge installés par l'image Docker (§ 3.8)
 - Console, monitoring temps réel, logs, sauvegardes, tâches planifiées, notifications Discord
 - Interface FR + EN, responsive
 
@@ -19,7 +19,7 @@
 - Multi-machines (agents distants), multi-utilisateurs et droits, facturation
 - Historique de métriques (graphiques 24 h / 7 j)
 - Forge (ancien loader) et proxy Velocity / routage par nom de domaine (mc-router)
-- Modpacks : prévus en **v2**
+- Gestion des mods par Warden lui-même (téléchargement, recherche CurseForge, badges de mise à jour, rapport de compatibilité) : version ultérieure « mods dans Warden »
 
 ## 2. Architecture
 
@@ -64,6 +64,7 @@
   /srv/warden/
     warden.db
     servers/<server-id>/data/      → monté en /data dans le conteneur MC
+    servers/<server-id>/compose.yaml  copie lisible du conteneur (0600), réécrite à chaque recréation
     backups/<server-id>/*.tar.zst
   ```
 - Warden tourne avec l'UID/GID des conteneurs itzg (1000:1000 par défaut, configurable) pour éviter les problèmes de permissions.
@@ -92,9 +93,9 @@ La configuration de l'instance Warden vit dans un **fichier YAML**, `WARDEN_DATA
   - `data` : UID/GID
   - `ports` : plage de ports MC
   - `defaults` : RAM par type, rétention des sauvegardes
-  - `curseforge` : clé API (Modrinth n'en demande pas : pas de section `modrinth`)
+  - `curseforge` : clé API, réservée à la version « mods dans Warden » : en J4, CurseForge passe par l'image (Modrinth n'en demande pas : pas de section `modrinth`)
   - `oidc`, `discord`
-  - `monitoring` : intervalle de vérification des MAJ de mods
+  - `monitoring` : intervalle de vérification des MAJ de mods (version « mods dans Warden »)
 - **Ce qui reste en base :** l'état géré par l'app (serveurs, mods installés, tâches, audit, comptes, sessions).
 - **Priorité :** valeurs par défaut < `warden.yaml` < variables d'environnement `WARDEN_*`. L'UI affiche une valeur forcée par variable d'environnement comme verrouillée.
 - **L'UI réécrit `warden.yaml`** quand un réglage change. L'écriture passe par l'API `Node` de `gopkg.in/yaml.v3`, ce qui **préserve les commentaires, l'ordre et les clés inconnues**. Elle est atomique (fichier temporaire puis `rename`).
@@ -109,8 +110,8 @@ La configuration de l'instance Warden vit dans un **fichier YAML**, `WARDEN_DATA
 - **SSO OIDC** générique (issuer, client ID, secret), activable dans les réglages. Seul l'identifiant (`sub` ou e-mail) lié à l'admin est accepté.
 
 ### 3.2 Gestion des serveurs
-- **Créer** : nom, type (Vanilla, Paper, Fabric, NeoForge), version MC (liste récupérée en ligne), RAM, port et case **EULA Mojang** obligatoire.
-- **RAM préremplie selon le type et modifiable :** Vanilla/Paper **2 Go**, Fabric **3 Go**, NeoForge **4 Go**. La valeur s'applique à la JVM (`MEMORY`) et à la limite mémoire du conteneur (+ ~25 % de marge).
+- **Créer** : « Serveur vide » (type Vanilla, Paper, Fabric ou NeoForge, version MC récupérée en ligne) ou « Depuis un modpack » (lien, identifiant ou fichier Modrinth / CurseForge : le pack apporte son loader et sa version) ; puis nom, RAM, port et case **EULA Mojang** obligatoire. Un serveur Fabric, NeoForge ou Paper démarre avec le loader seul ; les mods s'ajoutent ensuite (§ 3.8).
+- **RAM préremplie selon le type et modifiable :** Vanilla/Paper **2 Go**, Fabric **3 Go**, NeoForge **4 Go**, modpack **6 Go**. La valeur s'applique à la JVM (`MEMORY`) et à la limite mémoire du conteneur (+ ~25 % de marge).
 - **Démarrer, arrêter, redémarrer, supprimer.** La suppression demande une confirmation ; tout le dossier est archivé (sauvegarde `deleted`, visible dans la page Sauvegardes).
 - **Nom et RAM modifiables après création** (Configuration › Warden). Une nouvelle RAM s'applique au prochain démarrage.
 - **Démarrage auto :** option « Démarrer avec la machine » par serveur, cochée d'office. Chaque serveur a un état voulu (en marche ou arrêté) fixé par les actions de l'admin. Au lancement, Warden réconcilie cet état avec les conteneurs portant `warden.managed=true` ; un conteneur sorti pendant que Warden était arrêté (reboot) n'est pas un crash, sauf manque de mémoire.
@@ -158,20 +159,22 @@ La configuration de l'instance Warden vit dans un **fichier YAML**, `WARDEN_DATA
 - **Disque :** espace libre affiché, avertissement sous 10 %, sauvegarde refusée si l'espace manque (une sauvegarde planifiée refusée crée un événement).
 - **Page globale Sauvegardes :** espace libre, et pour chaque serveur le nombre, la taille, la dernière et la prochaine ; section « Serveurs supprimés » avec leurs archives à télécharger ou effacer.
 
-### 3.8 Mods et plugins (Modrinth + CurseForge)
-- **Recherche unifiée** sur les deux sources, filtrée selon le loader et la version MC du serveur : plugins pour Paper, mods pour Fabric et NeoForge.
-- Warden télécharge lui-même les `.jar` dans `mods/` ou `plugins/` et les suit en base (source, projet, version, hash). Ce suivi est nécessaire pour les dépendances et les mises à jour.
-- **Dépendances requises installées automatiquement.** Les dépendances optionnelles sont proposées.
-- **Mises à jour :** vérification périodique (toutes les 6 h) et à la demande, avec un badge « MAJ dispo » et un bouton de mise à jour par mod ou pour tous.
-- Désinstallation, et activation / désactivation (renommage en `.jar.disabled`).
-- **CurseForge :** une clé API est requise (gratuite, saisie dans les réglages). Les mods qui interdisent la distribution par un tiers (`allowModDistribution=false`) sont signalés avec un lien de téléchargement officiel, puis importés par upload du `.jar`.
-- **Modrinth :** API publique sans clé, avec un User-Agent générique `warden/<version>`.
+### 3.8 Mods, plugins et modpacks (via l'image)
+- **Warden demande, l'image installe.** Chaque serveur a une liste de mods demandés ; Warden la passe à l'image itzg (`MODRINTH_PROJECTS`, `CURSEFORGE_FILES`), qui télécharge à chaque démarrage la version compatible avec Minecraft et le loader, avec les dépendances requises. Warden ne télécharge aucun `.jar` lui-même.
+- **Ajouter :** recherche Modrinth intégrée (sans clé, User-Agent générique `warden/<version>`), ou lien / identifiant Modrinth ou CurseForge collé. Un lien vers une version précise la fige : elle ne suivra pas un changement de version de Minecraft. Plugins pour Paper, mods pour Fabric et NeoForge ; un serveur Vanilla n'en prend pas.
+- **CurseForge :** passe par la clé de l'image ; Warden ne demande pas de clé et ne journalise jamais celle de l'image.
+- **Voir ce qui tourne :** chaque `.jar` du dossier `mods/` ou `plugins/` est décrit à partir de ses propres métadonnées (nom, version, auteurs, description, icône, dépendances), groupé par origine : ajouté dans Warden, dépendance, modpack, ajouté à la main. Les `.jar` ajoutés à la main ne sont jamais supprimés par Warden. Le nombre de mods apparaît sous le nom du serveur partout.
+- **Désactiver, réactiver, retirer** une entrée (prise en compte au prochain démarrage) ; un fichier ajouté à la main se désactive par renommage en `.jar.disabled` ou se supprime. Désactiver un mod dont d'autres dépendent le dit avant.
+- **Modpacks :** création depuis un modpack Modrinth (lien, identifiant ou `.mrpack`) ou CurseForge (lien ou `.zip` serveur, avec la version de Minecraft du pack, qui choisit Java). Ses mods sont listés en lecture seule.
+- **Erreurs de l'image en clair :** téléchargement raté, mod sans version compatible, dépendance manquante. Le serveur s'arrête, Warden ne le relance pas, et la page dit quel mod et propose l'action qui débloque (retirer le mod, ajouter la dépendance, revenir à la version d'avant).
+- **`compose.yaml` par serveur :** copie lisible de ce que Warden donne à Docker, visible (mots de passe masqués) et téléchargeable dans Configuration › Warden. Elle permet de lancer le serveur sans Warden (`docker compose up -d` dans son dossier, Warden arrêté).
 
-### 3.9 Mise à jour de version Minecraft (1 clic)
-1. L'utilisateur choisit la version cible.
-2. Warden vérifie chaque mod et plugin installé pour la version cible et le loader, puis affiche un rapport : compatibles, à mettre à jour, introuvables.
-3. Après confirmation, Warden fait une sauvegarde automatique, met à jour les mods compatibles, change la version et recrée le conteneur.
-4. Un **downgrade** affiche un avertissement fort, car il risque de corrompre le monde.
+### 3.9 Changer de version de Minecraft (ou du modpack)
+1. L'utilisateur choisit la version cible (ou la version du pack).
+2. Warden dit ce qui va se passer : sauvegarde d'abord, mods à version figée qui ne suivront pas, mods ajoutés à la main qu'il ne peut pas vérifier.
+3. Après confirmation, Warden arrête le serveur, fait une sauvegarde `upgrade`, change la version et recrée le conteneur ; l'image retélécharge les mods pour la nouvelle version.
+4. **« Revenir à … »** restaure la sauvegarde `upgrade` et l'ancienne version en un clic, après une confirmation qui dit ce qui sera perdu.
+5. Une **descente** de version affiche un avertissement fort (risque pour le monde) et propose plutôt « Revenir à … » quand la sauvegarde existe.
 
 ### 3.10 Tâches planifiées
 - Expression cron par serveur. Actions possibles : redémarrage, commande, sauvegarde.
@@ -245,14 +248,14 @@ Les estimations supposent un travail à temps partiel, hors apprentissage de Go.
 | **J1** Premier serveur | Premier lancement + login/mdp ; créer, démarrer, arrêter et supprimer un serveur **Vanilla** ; console live (logs + RCON) ; audit enregistré | Je crée un serveur Vanilla depuis l'UI, je m'y connecte en jeu et je tape une commande dans la console | ~1,5 sem. |
 | **J2** Configuration | Formulaire `server.properties` complet + réglages Paper/Spigot ; listes whitelist/ops/bans ; types Paper, Fabric, NeoForge ; RAM préremplie ; ports auto ; EULA ; éditeur de secours | Je change la difficulté et le nombre de joueurs max depuis mon téléphone, sans toucher à un fichier | ~1,5 sem. |
 | **J3** Exploitation | Monitoring temps réel ; logs (historique, recherche, détection d'erreurs) ; écran d'audit ; sauvegardes manuelles et planifiées + restauration ; redémarrage auto sur crash ; démarrage auto et réconciliation | Je provoque un crash, le serveur redémarre seul et je vois l'erreur ; je restaure une sauvegarde | ~1,5 sem. |
-| **J4** Mods & versions | Recherche et installation Modrinth + CurseForge ; dépendances auto ; badges de MAJ ; activer/désactiver ; MAJ de version MC en 1 clic avec rapport de compatibilité | J'installe un mod Fabric avec ses dépendances, puis je passe le serveur à la version suivante avec une sauvegarde auto | ~2 sem. |
+| **J4** Mods & versions | Mods par l'image : recherche Modrinth, lien Modrinth / CurseForge collé, dépendances auto, activer/désactiver, lecture des `.jar` ; création depuis un modpack ; changement de version avec sauvegarde et « Revenir à … » ; erreurs de l'image en clair ; `compose.yaml` par serveur | J'installe un mod Fabric avec ses dépendances, puis je passe le serveur à la version suivante avec une sauvegarde auto | ~2 sem. |
 | **J5** Confort | SSO OIDC ; notifications Discord + alertes sur motif ; tâches planifiées ; actions joueurs rapides | Je me connecte via Pocket ID et je reçois une notification Discord quand le serveur crash | ~1,5 sem. |
-| **v2** Modpacks | Installation de modpacks Modrinth + CurseForge | — | — |
+| **Ultérieur** Mods dans Warden | Téléchargement par Warden, recherche CurseForge, badges de MAJ, rapport de compatibilité avant changement de version | — | — |
 
 **Total v1 : ~9 semaines.**
 
 ## 8. Hypothèses à valider en cours de route
 
-1. L'import manuel d'un `.jar` est limité aux mods CurseForge non redistribuables (§ 3.8). Pas d'upload libre en v1.
+1. Pas d'upload de `.jar` dans l'interface en v1 : un `.jar` copié à la main dans `mods/` est lu et listé (§ 3.8), jamais supprimé par Warden. Un modpack peut être envoyé en fichier (`.mrpack`, `.zip`).
 2. La compression des sauvegardes utilise zstd (`.tar.zst`).
 3. Les sauvegardes sont stockées dans `WARDEN_DATA_DIR/backups`, sur le même disque que les serveurs.
