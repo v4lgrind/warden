@@ -292,7 +292,8 @@
         "modrinth": "A .mrpack file exported from Modrinth.",
         "curseforge": "The modpack's server .zip, downloaded from CurseForge."
       },
-      "file_sent": "{name} sent."
+      "file_sent": "{name} sent.",
+      "file_choose": "Choose a file"
     },
     "start": {
       "label": "Starting point",
