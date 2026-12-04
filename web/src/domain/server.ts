@@ -1,4 +1,4 @@
-export type ServerType = 'vanilla' | 'paper' | 'fabric' | 'neoforge'
+export type ServerType = 'vanilla' | 'paper' | 'fabric' | 'neoforge' | 'modpack'
 /** unresponsive: was ready, no longer answers its health checks (J3). */
 export type ServerState = 'online' | 'starting' | 'stopping' | 'stopped' | 'crashed' | 'unresponsive'
 
@@ -37,6 +37,8 @@ export interface ServerSummary {
   logAlert?: boolean
   /** A crash the admin has not marked seen; cause uses the crash reason codes. */
   lastCrash?: { eventId: number; at: string; cause: string } | null
+  /** Loader, active jars at the last start (null until counted) and modpack; null for vanilla. */
+  mods?: { loader: string; count: number | null; pack: { name: string; version: string } | null } | null
 }
 
 /** An i18n key and its parameters: the UI translates, the domain decides. */

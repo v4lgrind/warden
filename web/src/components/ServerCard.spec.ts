@@ -40,3 +40,27 @@ describe('ServerCard', () => {
     expect(w.get('[data-test="health"]').text()).toBe('Ne répond plus depuis 4 min')
   })
 })
+
+describe('ServerCard — mods', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    i18n.global.locale.value = 'fr'
+  })
+  const card = (server: object) => mount(ServerCard, { props: { server: { ...survie, ...server } }, global: { plugins: [i18n, router] } })
+
+  it('« Fabric · 42 mods », « Paper · 12 plugins », « Modpack Cobblemon · 186 mods »', () => {
+    expect(card({ type: 'fabric', mods: { loader: 'fabric', count: 42, pack: null } }).get('[data-test="mods-summary"]').text()).toBe('Fabric · 42 mods')
+    expect(card({ type: 'paper', mods: { loader: 'paper', count: 12, pack: null } }).get('[data-test="mods-summary"]').text()).toBe('Paper · 12 plugins')
+    expect(
+      card({ type: 'modpack', mods: { loader: 'fabric', count: 186, pack: { name: 'Cobblemon', version: '1.6.1' } } })
+        .get('[data-test="mods-summary"]')
+        .text(),
+    ).toBe('Modpack Cobblemon · 186 mods')
+  })
+
+  it('rien tant que les mods n’ont pas été comptés, ni pour Vanilla', () => {
+    expect(card({ type: 'fabric', mods: { loader: 'fabric', count: null, pack: null } }).find('[data-test="mods-summary"]').exists()).toBe(false)
+    expect(card({ mods: null }).find('[data-test="mods-summary"]').exists()).toBe(false)
+    expect(card({ type: 'modpack', mods: { loader: 'fabric', count: null, pack: { name: 'Cobblemon', version: '' } } }).get('[data-test="mods-summary"]').text()).toBe('Modpack Cobblemon')
+  })
+})

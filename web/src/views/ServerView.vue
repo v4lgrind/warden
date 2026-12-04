@@ -12,6 +12,7 @@ import CrashNotice from '@/components/CrashNotice.vue'
 import VitalsCard from '@/components/VitalsCard.vue'
 import DangerZone from '@/components/DangerZone.vue'
 import StatePill from '@/components/StatePill.vue'
+import ModsSummary from '@/components/ModsSummary.vue'
 import ComingSoonView from './ComingSoonView.vue'
 import ConfigSection from './ConfigSection.vue'
 import LogsSection from './LogsSection.vue'
@@ -66,6 +67,7 @@ const cause = computed(() => (server.value ? phrase(describeCrash(server.value))
         <p class="sub">
           {{ $t('card.subtitle', { type: $t(`type.${server.type}`), version: server.mcVersion, port: server.port }) }}
         </p>
+        <ModsSummary :server="server" />
         <template v-if="server.state === 'crashed'">
           <p class="cause" data-test="crash-cause">{{ cause }} {{ $t('crash.when', { when: relative(server.stateSince) }) }}</p>
           <p class="sub">{{ health }}</p>

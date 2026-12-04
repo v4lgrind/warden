@@ -56,3 +56,23 @@ export async function apiText(method: string, path: string, body?: string): Prom
   err.line = data?.error?.line
   throw err
 }
+
+/** Multipart upload of one file (part "file"): returns the JSON answer. */
+export async function apiUpload<T = unknown>(path: string, file: File): Promise<T> {
+  const form = new FormData()
+  form.append('file', file)
+  let res: Response
+  try {
+    res = await fetch(path, { method: 'POST', credentials: 'same-origin', headers: { 'X-Warden': '1', Accept: 'application/json' }, body: form })
+  } catch {
+    throw new ApiError(0, 'network')
+  }
+  if (res.status === 204) return undefined as T
+  const data = await res.json().catch(() => undefined)
+  if (!res.ok) {
+    if (res.status === 401) apiEvents.dispatchEvent(new Event('unauthenticated'))
+    const err = (data as { error?: { code?: string; field?: string } } | undefined)?.error
+    throw new ApiError(res.status, err?.code ?? 'internal', err?.field)
+  }
+  return data as T
+}

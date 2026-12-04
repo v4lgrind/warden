@@ -189,6 +189,14 @@ describe('ServerView', () => {
     expect(w.find('[data-test="not-found"]').exists()).toBe(true)
   })
 
+  it('en-tête : résumé des mods', async () => {
+    const servers = fixtureServers.map((sv) =>
+      sv.id === 'test-fabric' ? { ...sv, mods: { loader: 'fabric', count: 42, pack: null } } : sv,
+    )
+    const w = await mountAt('/servers/test-fabric', { 'GET /api/servers': () => [200, servers] })
+    expect(w.get('[data-test="server-header"] [data-test="mods-summary"]').text()).toBe('Fabric · 42 mods')
+  })
+
   it('onglet Mods → la section des mods (plus de « bientôt disponible »)', async () => {
     const w = await mountAt('/servers/survie/mods')
     expect(w.text()).not.toContain('J4')

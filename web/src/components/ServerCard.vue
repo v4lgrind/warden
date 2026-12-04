@@ -7,6 +7,7 @@ import { useServersStore } from '@/stores/servers'
 import { useAction } from '@/composables/action'
 import BaseButton from './BaseButton.vue'
 import StatePill from './StatePill.vue'
+import ModsSummary from './ModsSummary.vue'
 
 const props = defineProps<{ server: ServerSummary }>()
 const phrase = usePhrase()
@@ -34,6 +35,7 @@ const memoryRatio = computed(() =>
       <p class="sub">
         {{ $t('card.subtitle', { type: $t(`type.${server.type}`), version: server.mcVersion, port: server.port }) }}
       </p>
+      <ModsSummary :server="server" />
     </div>
 
     <p v-if="server.state === 'online' && server.players" class="players">

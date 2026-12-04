@@ -54,7 +54,8 @@
     "vanilla": "Vanilla",
     "paper": "Paper",
     "fabric": "Fabric",
-    "neoforge": "NeoForge"
+    "neoforge": "NeoForge",
+    "modpack": "Modpack"
   },
   "card": {
     "subtitle": "{type} {version} · port {port}",
@@ -210,7 +211,14 @@
     "restore_failed": "Une erreur l'a interrompue (le détail est dans les logs de Warden).",
     "mod_ref_invalid": "Ce lien n’est pas reconnu : colle un lien Modrinth ou CurseForge, ou l’identifiant d’un mod.",
     "not_moddable": "Un serveur Vanilla ne prend pas de mods.",
-    "modrinth_unavailable": "Modrinth ne répond pas. Réessaie dans un instant, ou colle un lien."
+    "modrinth_unavailable": "Modrinth ne répond pas. Réessaie dans un instant, ou colle un lien.",
+    "pack_required": "Indique le lien ou l’identifiant du modpack.",
+    "pack_ref_invalid": "Ce lien n’est pas celui d’un modpack Modrinth ou CurseForge.",
+    "pack_not_found": "Modpack introuvable : vérifie le lien.",
+    "pack_file_missing": "Le fichier envoyé a expiré : envoie-le à nouveau.",
+    "pack_file_invalid": "Ce fichier n’est pas un modpack (.mrpack ou .zip).",
+    "pack_source_invalid": "Choisis Modrinth ou CurseForge.",
+    "preview_unavailable": "Aperçu disponible pour Modrinth seulement."
   },
   "danger": {
     "title": "Supprimer ce serveur",
@@ -241,13 +249,15 @@
       "vanilla": "Le jeu officiel, sans modification.",
       "paper": "Plugins côté serveur, meilleures performances.",
       "fabric": "Mods légers et récents. Les joueurs installent les mêmes mods.",
-      "neoforge": "Gros mods et modpacks. Les joueurs installent les mêmes mods."
+      "neoforge": "Gros mods et modpacks. Les joueurs installent les mêmes mods.",
+      "modpack": "Un pack de mods tout prêt, depuis Modrinth ou CurseForge."
     },
     "memory_hints": {
       "vanilla": "2 Go suffisent pour quelques joueurs en Vanilla.",
       "paper": "2 Go suffisent pour quelques joueurs, plugins compris.",
       "fabric": "3 Go conseillés : chaque mod consomme de la mémoire.",
-      "neoforge": "4 Go conseillés, davantage pour un gros modpack."
+      "neoforge": "4 Go conseillés, davantage pour un gros modpack.",
+      "modpack": "6 Go conseillés : un modpack charge beaucoup de mods."
     },
     "backups_summary": "Sauvegardes : {when}, {keep} gardée | Sauvegardes : {when}, {keep} gardée | Sauvegardes : {when}, {keep} gardées",
     "backups_off": "Sauvegardes : désactivées",
@@ -259,7 +269,30 @@
     "world_hardcore": "hardcore",
     "world_no_structures": "sans structures",
     "world_edit": "Options du monde",
-    "world_hint": "Fixées à la création du monde : elles ne pourront plus changer ensuite."
+    "world_hint": "Fixées à la création du monde : elles ne pourront plus changer ensuite.",
+    "pack": {
+      "source": "Où est le modpack",
+      "ref": "Lien ou identifiant du pack",
+      "ref_placeholder": {
+        "modrinth": "https://modrinth.com/modpack/cobblemon",
+        "curseforge": "https://www.curseforge.com/minecraft/modpacks/all-the-mods-9"
+      },
+      "ref_hint": {
+        "modrinth": "Colle le lien de la page du modpack sur Modrinth.",
+        "curseforge": "Colle le lien de la page du modpack sur CurseForge."
+      },
+      "version": "Version du pack (facultative)",
+      "version_hint": "Vide : la dernière version.",
+      "mc_version": "Version de Minecraft du pack",
+      "mc_version_choose": "Choisir…",
+      "mc_version_hint": "Indiquée sur la page du modpack. Elle choisit la version de Java.",
+      "file": "ou envoyer le fichier",
+      "file_hint": {
+        "modrinth": "Un fichier .mrpack exporté depuis Modrinth.",
+        "curseforge": "Le .zip serveur du modpack, téléchargé sur CurseForge."
+      },
+      "file_sent": "{name} envoyé."
+    }
   },
   "config": {
     "tabs": {
@@ -539,6 +572,11 @@
     "none_installed": "Aucun fichier dans le dossier pour l’instant.",
     "disable_question": "Désactiver {name} ?",
     "disable_ok": "Désactiver",
-    "changed": "mod {name}"
+    "changed": "mod {name}",
+    "summary": {
+      "pack": "Modpack {name}",
+      "mods": "aucun mod | {n} mod | {n} mods",
+      "plugins": "aucun plugin | {n} plugin | {n} plugins"
+    }
   }
 }

@@ -54,7 +54,8 @@
     "vanilla": "Vanilla",
     "paper": "Paper",
     "fabric": "Fabric",
-    "neoforge": "NeoForge"
+    "neoforge": "NeoForge",
+    "modpack": "Modpack"
   },
   "card": {
     "subtitle": "{type} {version} · port {port}",
@@ -210,7 +211,14 @@
     "restore_failed": "An error stopped it (details in Warden's logs).",
     "mod_ref_invalid": "This link is not recognised: paste a Modrinth or CurseForge link, or a mod id.",
     "not_moddable": "A Vanilla server takes no mods.",
-    "modrinth_unavailable": "Modrinth is not answering. Try again in a moment, or paste a link."
+    "modrinth_unavailable": "Modrinth is not answering. Try again in a moment, or paste a link.",
+    "pack_required": "Give the link or id of the modpack.",
+    "pack_ref_invalid": "This is not the link of a Modrinth or CurseForge modpack.",
+    "pack_not_found": "Modpack not found: check the link.",
+    "pack_file_missing": "The sent file expired: send it again.",
+    "pack_file_invalid": "This file is not a modpack (.mrpack or .zip).",
+    "pack_source_invalid": "Choose Modrinth or CurseForge.",
+    "preview_unavailable": "Preview available for Modrinth only."
   },
   "danger": {
     "title": "Delete this server",
@@ -241,13 +249,15 @@
       "vanilla": "The official game, unmodified.",
       "paper": "Server-side plugins, better performance.",
       "fabric": "Light, up-to-date mods. Players install the same mods.",
-      "neoforge": "Big mods and modpacks. Players install the same mods."
+      "neoforge": "Big mods and modpacks. Players install the same mods.",
+      "modpack": "A ready-made mod pack, from Modrinth or CurseForge."
     },
     "memory_hints": {
       "vanilla": "2 GB is enough for a few players on Vanilla.",
       "paper": "2 GB is enough for a few players, plugins included.",
       "fabric": "3 GB recommended: every mod uses memory.",
-      "neoforge": "4 GB recommended, more for a big modpack."
+      "neoforge": "4 GB recommended, more for a big modpack.",
+      "modpack": "6 GB advised: a modpack loads many mods."
     },
     "backups_summary": "Backups: {when}, {keep} kept | Backups: {when}, {keep} kept | Backups: {when}, {keep} kept",
     "backups_off": "Backups: off",
@@ -259,7 +269,30 @@
     "world_hardcore": "hardcore",
     "world_no_structures": "no structures",
     "world_edit": "World options",
-    "world_hint": "Set when the world is created: they cannot change afterwards."
+    "world_hint": "Set when the world is created: they cannot change afterwards.",
+    "pack": {
+      "source": "Where the modpack is",
+      "ref": "Link or id of the pack",
+      "ref_placeholder": {
+        "modrinth": "https://modrinth.com/modpack/cobblemon",
+        "curseforge": "https://www.curseforge.com/minecraft/modpacks/all-the-mods-9"
+      },
+      "ref_hint": {
+        "modrinth": "Paste the link of the modpack page on Modrinth.",
+        "curseforge": "Paste the link of the modpack page on CurseForge."
+      },
+      "version": "Pack version (optional)",
+      "version_hint": "Empty: the latest version.",
+      "mc_version": "Minecraft version of the pack",
+      "mc_version_choose": "Choose…",
+      "mc_version_hint": "Shown on the modpack page. It picks the Java version.",
+      "file": "or send the file",
+      "file_hint": {
+        "modrinth": "A .mrpack file exported from Modrinth.",
+        "curseforge": "The modpack's server .zip, downloaded from CurseForge."
+      },
+      "file_sent": "{name} sent."
+    }
   },
   "config": {
     "tabs": {
@@ -539,6 +572,11 @@
     "none_installed": "No files in the folder yet.",
     "disable_question": "Turn off {name}?",
     "disable_ok": "Turn off",
-    "changed": "mod {name}"
+    "changed": "mod {name}",
+    "summary": {
+      "pack": "Modpack {name}",
+      "mods": "no mods | {n} mod | {n} mods",
+      "plugins": "no plugins | {n} plugin | {n} plugins"
+    }
   }
 }

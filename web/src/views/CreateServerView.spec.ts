@@ -19,7 +19,7 @@ const versions = {
   ],
   'GET /api/servers/defaults': (): [number, unknown] => [
     200,
-    { memoryMb: { vanilla: 2048, paper: 2048, fabric: 3072, neoforge: 4096 }, port: 25567, backupSchedule: '0 4 * * *', backupKeep: 7 },
+    { memoryMb: { vanilla: 2048, paper: 2048, fabric: 3072, neoforge: 4096, modpack: 6144 }, port: 25567, backupSchedule: '0 4 * * *', backupKeep: 7 },
   ],
   'GET /api/versions?type=paper': (): [number, unknown] => [200, { latest: '26.3', versions: [{ id: '26.3', type: 'release' }] }],
   'GET /api/versions?type=neoforge': (): [number, unknown] => [200, { latest: '26.1.2', versions: [{ id: '26.1.2', type: 'release' }, { id: '1.21.1', type: 'release' }] }],
@@ -160,5 +160,79 @@ describe('CreateServerView', () => {
     await w.get('form').trigger('submit')
     await flushPromises()
     expect(w.get('[data-field="level-type"]').text()).toContain('Valeur non autorisée.')
+  })
+})
+
+describe('CreateServerView — modpack', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    i18n.global.locale.value = 'fr'
+  })
+  afterEach(() => {
+    mounted?.unmount()
+    vi.unstubAllGlobals()
+  })
+
+  const preview = {
+    projectSlug: 'cobblemon', projectTitle: 'Cobblemon', versionId: 'Xy12', versionNumber: '1.6.1', mcVersion: '1.21.1', loader: 'fabric',
+  }
+
+  it('Modrinth : aperçu du pack, pas de version de Minecraft, 6 Go, corps POST', async () => {
+    const w = await mountCreate({
+      'GET /api/modpacks/preview': () => [200, preview],
+      'POST /api/servers': () => [202, { ...fixtureServers[0], id: 'cobble' }],
+    })
+    await w.get('input[name="type"][value="modpack"]').setValue(true)
+    await flushPromises()
+    expect(w.find('select[name="version"]').exists()).toBe(false)
+    expect((w.get('input[name="memory"]').element as HTMLInputElement).value).toBe('6')
+    await w.get('input[name="pack-ref"]').setValue('https://modrinth.com/modpack/cobblemon')
+    await w.get('input[name="pack-ref"]').trigger('change')
+    await flushPromises()
+    expect(calls.some((c) => c.path.startsWith('/api/modpacks/preview?source=modrinth&ref=https%3A%2F%2Fmodrinth.com'))).toBe(true)
+    expect(w.get('[data-test="pack-preview"]').text()).toBe('Cobblemon 1.6.1 · Minecraft 1.21.1 · Fabric')
+    await fill(w)
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    const post = calls.find((c) => c.method === 'POST' && c.path === '/api/servers')
+    expect(post?.body).toMatchObject({ type: 'modpack', memoryMb: 6144, pack: { source: 'modrinth', ref: 'https://modrinth.com/modpack/cobblemon' } })
+  })
+
+  it('CurseForge : version de Minecraft obligatoire, erreur sous le champ', async () => {
+    const w = await mountCreate({
+      'POST /api/servers': () => [422, { error: { code: 'version_unknown', field: 'pack.mcVersion' } }],
+    })
+    await w.get('input[name="type"][value="modpack"]').setValue(true)
+    await w.get('input[name="pack-source"][value="curseforge"]').setValue(true)
+    await flushPromises()
+    await fill(w)
+    await w.get('input[name="pack-ref"]').setValue('all-the-mods-9')
+    expect(w.get('[data-test="create-submit"]').attributes('disabled')).toBeDefined()
+    await w.get('select[name="pack-mcversion"]').setValue('26.2')
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    const post = calls.find((c) => c.method === 'POST' && c.path === '/api/servers')
+    expect(post?.body).toMatchObject({ type: 'modpack', pack: { source: 'curseforge', ref: 'all-the-mods-9', mcVersion: '26.2' } })
+    expect(w.get('[data-test="error-pack-mcVersion"]').text()).toMatch(/version/i)
+    expect(calls.some((c) => c.path.startsWith('/api/modpacks/preview'))).toBe(false)
+  })
+
+  it('envoie un fichier .mrpack puis le cite dans la création', async () => {
+    const w = await mountCreate({
+      'POST /api/servers/packfile': () => [201, { token: 'a'.repeat(32) + '.mrpack' }],
+      'POST /api/servers': () => [202, { ...fixtureServers[0], id: 'cobble' }],
+    })
+    await w.get('input[name="type"][value="modpack"]').setValue(true)
+    await flushPromises()
+    const input = w.get('input[name="pack-file"]')
+    Object.defineProperty(input.element, 'files', { value: [new File(['PK'], 'pack.mrpack')] })
+    await input.trigger('change')
+    await flushPromises()
+    expect(w.get('[data-test="pack-file-name"]').text()).toContain('pack.mrpack')
+    await fill(w)
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    const post = calls.find((c) => c.method === 'POST' && c.path === '/api/servers')
+    expect(post?.body).toMatchObject({ pack: { source: 'modrinth', upload: 'a'.repeat(32) + '.mrpack' } })
   })
 })
