@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Search, Trash2 } from 'lucide-vue-next'
 import {
@@ -46,6 +46,14 @@ async function load() {
   }
 }
 onMounted(() => moddable.value && load())
+// The image fetches the mods while the server starts: once it is online,
+// "what runs" has changed.
+watch(
+  () => props.server.state,
+  (now, before) => {
+    if (moddable.value && now === 'online' && before !== 'online') void load()
+  },
+)
 
 // ---- search (Modrinth) ----
 const query = ref('')

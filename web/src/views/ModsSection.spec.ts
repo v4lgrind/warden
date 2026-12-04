@@ -8,6 +8,7 @@ import { mockApi, type Handler } from '@/test/mockApi'
 import { FakeWebSocket } from '@/test/fakeWebSocket'
 import { fixtureServers } from '@/test/fixtures/servers'
 import type { InstalledMod, ModsView } from '@/api/mods'
+import { useServersStore } from '@/stores/servers'
 import App from '@/App.vue'
 
 let mounted: VueWrapper | undefined
@@ -159,6 +160,26 @@ describe('ModsSection', () => {
     mounted = mount(App, { global: { plugins: [i18n, router] }, attachTo: document.body })
     await flushPromises()
     expect(mounted.text()).toContain('mod Lithium')
+  })
+
+  it('reloads the list when the server comes back online after a restart', async () => {
+    let state: 'starting' | 'online' = 'starting'
+    let lastStart: string | null = null
+    ;({ calls } = mockApi({
+      'GET /api/servers': () => [200, fixtureServers.map((s) => (s.id === 'test-fabric' ? { ...s, state } : s))],
+      'GET /api/servers/test-fabric/mods': () => [200, lastStart ? view() : { ...view(), installed: [], lastStart: null }],
+    }))
+    vi.stubGlobal('WebSocket', FakeWebSocket)
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    await router.push('/servers/test-fabric/mods')
+    mounted = mount(App, { global: { plugins: [i18n, router] }, attachTo: document.body })
+    await flushPromises()
+    expect(rows(mounted, 'entry')).toHaveLength(0)
+
+    ;[state, lastStart] = ['online', '2026-12-04T10:00:00Z']
+    await useServersStore().refresh()
+    await flushPromises()
+    expect(rows(mounted, 'entry').map((r) => r.text())).toEqual([expect.stringContaining('Chunky')])
   })
 
   it('switches a hand-copied jar off', async () => {
