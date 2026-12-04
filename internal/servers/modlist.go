@@ -1,0 +1,215 @@
+package servers
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"slices"
+	"strings"
+	"time"
+
+	"warden/internal/mods"
+)
+
+// ModEntry is a mod the admin asked for. The image downloads it at the next
+// container (re)creation; Warden only keeps the list.
+type ModEntry struct {
+	ID      int64     `json:"id"`
+	Source  string    `json:"source"`
+	Ref     string    `json:"ref"`
+	Label   string    `json:"label"`
+	PageURL string    `json:"pageUrl"`
+	Fixed   bool      `json:"fixed"`
+	Enabled bool      `json:"enabled"`
+	AddedAt time.Time `json:"addedAt"`
+}
+
+// ErrNotModdable: vanilla servers take no mods (code not_moddable).
+var ErrNotModdable = errors.New("servers: vanilla servers take no mods")
+
+const selectModEntry = `SELECT id, source, ref, label, page_url, fixed, enabled, added_at FROM mod_entries`
+
+func scanModEntry(row interface{ Scan(...any) error }) (ModEntry, error) {
+	var m ModEntry
+	var added string
+	if err := row.Scan(&m.ID, &m.Source, &m.Ref, &m.Label, &m.PageURL, &m.Fixed, &m.Enabled, &added); err != nil {
+		return ModEntry{}, err
+	}
+	m.AddedAt, _ = time.Parse(time.RFC3339Nano, added)
+	return m, nil
+}
+
+// ModEntries returns the requested mods, in the order they were added.
+func (s *Service) ModEntries(ctx context.Context, id string) ([]ModEntry, error) {
+	if _, err := s.load(ctx, id); err != nil {
+		return nil, err
+	}
+	return s.modEntries(ctx, id)
+}
+
+func (s *Service) modEntries(ctx context.Context, id string) ([]ModEntry, error) {
+	rows, err := s.DB.QueryContext(ctx, selectModEntry+` WHERE server_id = ? ORDER BY id`, id)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := []ModEntry{}
+	for rows.Next() {
+		m, err := scanModEntry(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
+// AddMod asks for a mod. Asking again for the same one returns the existing entry.
+func (s *Service) AddMod(ctx context.Context, id string, ref mods.Ref, label string) (ModEntry, error) {
+	sv, err := s.load(ctx, id)
+	if err != nil {
+		return ModEntry{}, err
+	}
+	if sv.Type == "vanilla" {
+		return ModEntry{}, ErrNotModdable
+	}
+	m, err := scanModEntry(s.DB.QueryRowContext(ctx, selectModEntry+` WHERE server_id = ? AND source = ? AND ref = ?`,
+		id, ref.Source, ref.Value))
+	if err == nil {
+		return m, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return ModEntry{}, err
+	}
+	now := s.now().UTC().Format(time.RFC3339Nano)
+	res, err := s.DB.ExecContext(ctx,
+		`INSERT INTO mod_entries(server_id, source, ref, label, page_url, fixed, enabled, added_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?)`,
+		id, ref.Source, ref.Value, label, ref.PageURL, ref.Fixed, now)
+	if err != nil {
+		return ModEntry{}, err
+	}
+	eid, _ := res.LastInsertId()
+	sources := s.modSources(ctx, id)
+	if !slices.Contains(sources, ref.Source) {
+		sources = append(sources, ref.Source)
+		if _, err := s.DB.ExecContext(ctx, `UPDATE servers SET mod_sources = ? WHERE id = ?`, strings.Join(sources, ","), id); err != nil {
+			return ModEntry{}, err
+		}
+	}
+	m, err = scanModEntry(s.DB.QueryRowContext(ctx, selectModEntry+` WHERE id = ?`, eid))
+	if err != nil {
+		return ModEntry{}, err
+	}
+	return m, s.modsChanged(ctx, id, m, "add")
+}
+
+// SetModEnabled turns a requested mod on or off without forgetting it.
+func (s *Service) SetModEnabled(ctx context.Context, id string, entryID int64, enabled bool) error {
+	m, err := s.modEntry(ctx, id, entryID)
+	if err != nil {
+		return err
+	}
+	if m.Enabled == enabled {
+		return nil
+	}
+	if _, err := s.DB.ExecContext(ctx, `UPDATE mod_entries SET enabled = ? WHERE id = ?`, enabled, entryID); err != nil {
+		return err
+	}
+	action := "disable"
+	if enabled {
+		action = "enable"
+	}
+	return s.modsChanged(ctx, id, m, action)
+}
+
+// RemoveMod forgets a requested mod; the image removes its file at the next start.
+func (s *Service) RemoveMod(ctx context.Context, id string, entryID int64) error {
+	m, err := s.modEntry(ctx, id, entryID)
+	if err != nil {
+		return err
+	}
+	if _, err := s.DB.ExecContext(ctx, `DELETE FROM mod_entries WHERE id = ?`, entryID); err != nil {
+		return err
+	}
+	return s.modsChanged(ctx, id, m, "remove")
+}
+
+func (s *Service) modEntry(ctx context.Context, id string, entryID int64) (ModEntry, error) {
+	if _, err := s.load(ctx, id); err != nil {
+		return ModEntry{}, err
+	}
+	m, err := scanModEntry(s.DB.QueryRowContext(ctx, selectModEntry+` WHERE id = ? AND server_id = ?`, entryID, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return ModEntry{}, ErrNotFound
+	}
+	return m, err
+}
+
+// modsChanged: the container must be rebuilt with the new list, and the
+// restart banner names the mod.
+func (s *Service) modsChanged(ctx context.Context, id string, m ModEntry, action string) error {
+	if _, err := s.DB.ExecContext(ctx, `UPDATE servers SET recreate_pending = 1 WHERE id = ?`, id); err != nil {
+		return err
+	}
+	if err := s.markConfigChanged(ctx, id, []string{"mods." + modName(m)}); err != nil {
+		return err
+	}
+	s.record(ctx, "server.mods", id, map[string]any{"action": action, "source": m.Source, "ref": m.Ref})
+	return nil
+}
+
+func modName(m ModEntry) string {
+	if m.Label != "" {
+		return m.Label
+	}
+	if slug, _, ok := strings.Cut(m.Ref, ":"); ok && !strings.Contains(m.Ref, "/") {
+		return slug
+	}
+	if i := strings.LastIndex(m.Ref, "/"); i >= 0 {
+		return m.Ref[i+1:]
+	}
+	return m.Ref
+}
+
+// modSources lists the sources ever passed to the image for this server.
+func (s *Service) modSources(ctx context.Context, id string) []string {
+	var raw string
+	_ = s.DB.QueryRowContext(ctx, `SELECT mod_sources FROM servers WHERE id = ?`, id).Scan(&raw)
+	if raw == "" {
+		return nil
+	}
+	return strings.Split(raw, ",")
+}
+
+// modEnvFor is the image environment for this server's requested mods.
+func (s *Service) modEnvFor(ctx context.Context, id string) (map[string]string, error) {
+	entries, err := s.modEntries(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return modEnv(entries, s.modSources(ctx, id)), nil
+}
+
+// modEnv turns the requested mods into the image's variables. A source that
+// was used before but has no active entry left is passed empty, so the image
+// removes the files it had downloaded.
+func modEnv(entries []ModEntry, everUsed []string) map[string]string {
+	lists := map[string][]string{}
+	for _, m := range entries {
+		if m.Enabled {
+			lists[m.Source] = append(lists[m.Source], m.Ref)
+		}
+	}
+	env := map[string]string{}
+	for source, key := range map[string]string{mods.Modrinth: "MODRINTH_PROJECTS", mods.CurseForge: "CURSEFORGE_FILES"} {
+		if l := lists[source]; len(l) > 0 {
+			env[key] = strings.Join(l, ",")
+		} else if slices.Contains(everUsed, source) {
+			env[key] = ""
+		}
+	}
+	if len(lists[mods.Modrinth]) > 0 {
+		env["MODRINTH_DOWNLOAD_DEPENDENCIES"] = "required"
+	}
+	return env
+}

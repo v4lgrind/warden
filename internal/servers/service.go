@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -581,17 +582,21 @@ func (s *Service) idHasBackups(ctx context.Context, id string) bool {
 	return err == nil
 }
 
-func (s *Service) spec(sv Server, image, rcon string) docker.ContainerSpec {
+// spec is the container Warden asks Docker for; extra adds image variables
+// (the requested mods).
+func (s *Service) spec(sv Server, image, rcon string, extra map[string]string) docker.ContainerSpec {
+	env := map[string]string{
+		"EULA": "TRUE", "TYPE": strings.ToUpper(sv.Type), "VERSION": sv.MCVersion,
+		"MEMORY":      strconv.Itoa(sv.MemoryMB) + "M",
+		"UID":         strconv.Itoa(s.Config.Data.UID),
+		"GID":         strconv.Itoa(s.Config.Data.GID),
+		"ENABLE_RCON": "true", "RCON_PASSWORD": rcon,
+	}
+	maps.Copy(env, extra)
 	return docker.ContainerSpec{
-		Name:  containerName(sv.ID),
-		Image: image,
-		Env: map[string]string{
-			"EULA": "TRUE", "TYPE": strings.ToUpper(sv.Type), "VERSION": sv.MCVersion,
-			"MEMORY":      strconv.Itoa(sv.MemoryMB) + "M",
-			"UID":         strconv.Itoa(s.Config.Data.UID),
-			"GID":         strconv.Itoa(s.Config.Data.GID),
-			"ENABLE_RCON": "true", "RCON_PASSWORD": rcon,
-		},
+		Name:          containerName(sv.ID),
+		Image:         image,
+		Env:           env,
 		Labels:        map[string]string{"warden.managed": "true", "warden.server": sv.ID},
 		HostPort:      sv.Port,
 		ContainerPort: containerPort,
@@ -668,7 +673,12 @@ func (s *Service) provisionAndStart(ctx context.Context, sv Server, image, rcon 
 		if !s.stillWanted(ctx, sv.ID) {
 			return
 		}
-		if err := s.Engine.Create(ctx, s.spec(sv, image, rcon)); err != nil {
+		extra, err := s.modEnvFor(ctx, sv.ID)
+		if err != nil {
+			s.setLastError(ctx, sv.ID, "create_failed")
+			return
+		}
+		if err := s.Engine.Create(ctx, s.spec(sv, image, rcon, extra)); err != nil {
 			s.setLastError(ctx, sv.ID, "create_failed")
 			return
 		}
