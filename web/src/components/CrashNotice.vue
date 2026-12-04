@@ -19,7 +19,15 @@ const action = useAction()
 const dismissed = ref<number | null>(null)
 
 const crash = computed(() => props.server.lastCrash ?? null)
-const visible = computed(() => crash.value && props.server.state !== 'crashed' && dismissed.value !== crash.value.eventId)
+// An image failure is never relaunched by Warden: once the server runs again,
+// the admin fixed it, and "restarted by itself" would be false.
+const visible = computed(
+  () =>
+    crash.value &&
+    !crash.value.cause.startsWith('image:') &&
+    props.server.state !== 'crashed' &&
+    dismissed.value !== crash.value.eventId,
+)
 const recovered = computed(() => props.server.state === 'online' || props.server.state === 'starting')
 
 const time = computed(() => {
