@@ -317,3 +317,21 @@ func TestHotBackupRetriesSaveOnThenWarns(t *testing.T) {
 		t.Fatal("no save_on_failed event")
 	}
 }
+
+func TestRotationKeepsUpgrade(t *testing.T) {
+	e := newEnv(t)
+	running(t, e)
+	world(t, e, "survie")
+	_, _ = e.svc.DB.Exec(`UPDATE servers SET backup_keep = 1 WHERE id = 'survie'`)
+	rcon(e, nil)
+	for _, kind := range []string{servers.BackupUpgrade, "auto", "auto"} {
+		if _, err := e.svc.Backup(ctx(), "survie", kind, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var n int
+	_ = e.svc.DB.QueryRow(`SELECT COUNT(*) FROM backups WHERE kind = 'upgrade'`).Scan(&n)
+	if n != 1 {
+		t.Fatalf("upgrade backups = %d", n)
+	}
+}

@@ -23,8 +23,8 @@ import (
 //go:embed warden.example.yaml
 var ExampleYAML []byte
 
-// ServerTypes lists the Minecraft server types Warden manages.
-var ServerTypes = []string{"vanilla", "paper", "fabric", "neoforge"}
+// ServerTypes lists the server types that take a default memory (a modpack is one).
+var ServerTypes = []string{"vanilla", "paper", "fabric", "neoforge", "modpack"}
 
 // Config mirrors warden.yaml.
 type Config struct {

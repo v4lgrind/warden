@@ -220,3 +220,17 @@ func TestConfigJournalRetentionDefault30(t *testing.T) {
 		t.Fatalf("retention = %d", l.Config.Journal.RetentionDays)
 	}
 }
+
+func TestDefaultModpackMemory(t *testing.T) {
+	l, err := config.Load(writeFile(t, "ports:\n  min: 26000\n  max: 26010\n"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := l.Config.Defaults.MemoryMB["modpack"]; got != 6144 {
+		t.Fatalf("modpack default = %d, want 6144", got)
+	}
+	_, err = config.Load(writeFile(t, "defaults:\n  memory_mb:\n    modpack: 0\n"), nil)
+	if ve := asValidation(t, err); ve.Path != "defaults.memory_mb.modpack" || ve.Code != "defaults.memory_invalid" {
+		t.Fatalf("ve = %+v", ve)
+	}
+}
