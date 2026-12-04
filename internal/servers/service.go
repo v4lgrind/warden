@@ -21,6 +21,7 @@ import (
 	"warden/internal/config"
 	"warden/internal/docker"
 	"warden/internal/mcversions"
+	"warden/internal/modrinth"
 	"warden/internal/mojang"
 )
 
@@ -121,6 +122,8 @@ type Service struct {
 	PullTimeout time.Duration
 	// Mojang resolves player names for list edits on stopped servers (nil: public API).
 	Mojang *mojang.Client
+	// Modrinth searches mods and reads modpack versions (nil: public API).
+	Modrinth *modrinth.Client
 	// Delay waits before an automatic restart (default time.After). Tests make it instant.
 	Delay func(time.Duration) <-chan time.Time
 	// SweepEvery is how often the supervisor checks every server (default 30 s).

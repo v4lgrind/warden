@@ -1,0 +1,158 @@
+package modrinth_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"slices"
+	"strings"
+	"sync/atomic"
+	"testing"
+
+	"warden/internal/modrinth"
+)
+
+func fixture(t *testing.T, name string) []byte {
+	t.Helper()
+	b, err := os.ReadFile("testdata/" + name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+type fakeModrinth struct {
+	srv   *httptest.Server
+	last  atomic.Pointer[http.Request]
+	calls atomic.Int32
+}
+
+func newFake(t *testing.T) (*fakeModrinth, *modrinth.Client) {
+	t.Helper()
+	f := &fakeModrinth{}
+	f.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		f.last.Store(r)
+		f.calls.Add(1)
+		switch r.URL.Path {
+		case "/v2/search":
+			_, _ = w.Write(fixture(t, "search_sodium.json"))
+		case "/v2/project/cobblemon-fabric", "/v2/project/5FFgwNNP":
+			_, _ = w.Write(fixture(t, "project_cobblemon.json"))
+		case "/v2/project/5FFgwNNP/version", "/v2/project/cobblemon-fabric/version":
+			_, _ = w.Write(fixture(t, "versions_cobblemon.json"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(f.srv.Close)
+	return f, &modrinth.Client{BaseURL: f.srv.URL, HTTP: f.srv.Client(), UserAgent: "warden/1.2.3"}
+}
+
+func facets(t *testing.T, r *http.Request) [][]string {
+	t.Helper()
+	var out [][]string
+	if err := json.Unmarshal([]byte(r.URL.Query().Get("facets")), &out); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func TestSearchFacetsAndClientOnlyFiltered(t *testing.T) {
+	f, c := newFake(t)
+	hits, err := c.Search(context.Background(), "sodium", "fabric", "26.3", "mod", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := f.last.Load()
+	if r.URL.Query().Get("query") != "sodium" || r.URL.Query().Get("limit") != "10" {
+		t.Fatalf("query = %v", r.URL.RawQuery)
+	}
+	want := [][]string{{"categories:fabric"}, {"versions:26.3"}, {"project_type:mod"}}
+	if got := facets(t, r); !slices.EqualFunc(got, want, slices.Equal) {
+		t.Fatalf("facets = %v", got)
+	}
+	// sodium, sodium-extra, reeses-sodium-options are client-only on Modrinth.
+	if len(hits) != 1 || hits[0].Slug != "sodium-shadowy-path-blocks" || hits[0].Title == "" || hits[0].ProjectID == "" ||
+		hits[0].Author == "" || hits[0].Downloads == 0 || !strings.HasPrefix(hits[0].IconURL, "https://") {
+		t.Fatalf("hits = %+v", hits)
+	}
+	// Cached: the same search does not hit Modrinth again.
+	n := f.calls.Load()
+	_, _ = c.Search(context.Background(), "sodium", "fabric", "26.3", "mod", 10)
+	if f.calls.Load() != n {
+		t.Fatal("search not cached")
+	}
+}
+
+func TestSearchPaperUsesPluginLoaders(t *testing.T) {
+	f, c := newFake(t)
+	if _, err := c.Search(context.Background(), "", "paper", "26.3", "plugin", 5); err != nil {
+		t.Fatal(err)
+	}
+	got := facets(t, f.last.Load())
+	want := [][]string{{"categories:paper", "categories:spigot", "categories:bukkit", "categories:purpur"}, {"versions:26.3"}, {"project_type:plugin"}}
+	if !slices.EqualFunc(got, want, slices.Equal) {
+		t.Fatalf("facets = %v", got)
+	}
+}
+
+func TestPackVersionLatestAndPinned(t *testing.T) {
+	_, c := newFake(t)
+	pv, err := c.PackVersion(context.Background(), "cobblemon-fabric", "")
+	want := modrinth.PackVersion{ProjectSlug: "cobblemon-fabric", ProjectTitle: "Cobblemon Modpack [Fabric]", VersionID: "YQpPe5Iu",
+		VersionNumber: "1.8.4", MCVersion: "1.21.1", Loader: "fabric"}
+	if err != nil || pv.ProjectSlug != want.ProjectSlug || pv.VersionID != want.VersionID || pv.VersionNumber != want.VersionNumber ||
+		pv.MCVersion != want.MCVersion || pv.Loader != want.Loader || pv.ProjectTitle == "" {
+		t.Fatalf("latest = %+v, %v", pv, err)
+	}
+	for _, v := range []string{"y1Dq3GgQ", "1.8.3"} {
+		pv, err := c.PackVersion(context.Background(), "5FFgwNNP", v)
+		if err != nil || pv.VersionID != "y1Dq3GgQ" || pv.VersionNumber != "1.8.3" {
+			t.Fatalf("pinned %s = %+v, %v", v, pv, err)
+		}
+	}
+	if _, err := c.PackVersion(context.Background(), "cobblemon-fabric", "9.9.9"); !errors.Is(err, modrinth.ErrNotFound) {
+		t.Fatalf("unknown version: %v", err)
+	}
+	if _, err := c.PackVersion(context.Background(), "nope", ""); !errors.Is(err, modrinth.ErrNotFound) {
+		t.Fatalf("unknown pack: %v", err)
+	}
+}
+
+func TestModrinthDownIsAClearError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "boom", http.StatusBadGateway)
+	}))
+	t.Cleanup(srv.Close)
+	c := &modrinth.Client{BaseURL: srv.URL, HTTP: srv.Client(), UserAgent: "warden/1"}
+	if _, err := c.Search(context.Background(), "x", "fabric", "26.3", "mod", 5); !errors.Is(err, modrinth.ErrUnavailable) {
+		t.Fatalf("5xx: %v", err)
+	}
+	srv.Close()
+	if _, err := c.PackVersion(context.Background(), "x", ""); !errors.Is(err, modrinth.ErrUnavailable) {
+		t.Fatalf("down: %v", err)
+	}
+	huge := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"hits":[` + strings.Repeat(" ", 5<<20) + `]}`))
+	}))
+	t.Cleanup(huge.Close)
+	c = &modrinth.Client{BaseURL: huge.URL, HTTP: huge.Client(), UserAgent: "warden/1"}
+	if _, err := c.Search(context.Background(), "x", "fabric", "26.3", "mod", 5); !errors.Is(err, modrinth.ErrUnavailable) {
+		t.Fatalf("oversized: %v", err)
+	}
+}
+
+func TestUserAgentIsGeneric(t *testing.T) {
+	f, c := newFake(t)
+	_, _ = c.Search(context.Background(), "a", "fabric", "26.3", "mod", 5)
+	r := f.last.Load()
+	if ua := r.Header.Get("User-Agent"); ua != "warden/1.2.3" {
+		t.Fatalf("User-Agent = %q", ua)
+	}
+	if r.Header.Get("Cookie") != "" || r.Header.Get("Authorization") != "" {
+		t.Fatalf("headers = %v", r.Header)
+	}
+}

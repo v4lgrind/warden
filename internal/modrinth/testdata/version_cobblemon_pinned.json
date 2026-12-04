@@ -1,0 +1,14 @@
+{
+ "id": "y1Dq3GgQ",
+ "project_id": "5FFgwNNP",
+ "name": "Cobblemon Official Modpack [Fabric] 1.8.3",
+ "version_number": "1.8.3",
+ "game_versions": [
+  "1.21.1"
+ ],
+ "loaders": [
+  "fabric"
+ ],
+ "version_type": "release",
+ "date_published": "2026-10-25T01:12:58.086208Z"
+}
