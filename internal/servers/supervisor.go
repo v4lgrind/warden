@@ -100,6 +100,9 @@ func (s *Service) observe(ctx context.Context, id string) {
 			q = `UPDATE servers SET last_running_at = ?1, healthy_at = ?1 WHERE id = ?2`
 		}
 		_, _ = s.DB.ExecContext(ctx, q, stamp, id)
+		if st.Health == "healthy" {
+			s.noteStart(ctx, sv, st.StartedAt)
+		}
 	}
 	if st.Running {
 		s.ensureLogWatch(ctx, id, st.StartedAt)

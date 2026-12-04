@@ -1,0 +1,379 @@
+package servers
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"warden/internal/modmeta"
+)
+
+// Where a jar comes from.
+const (
+	OriginEntry      = "entry"      // a mod the admin asked for
+	OriginDependency = "dependency" // pulled in by one of those
+	OriginPack       = "pack"       // part of the modpack
+	OriginManual     = "manual"     // copied by hand
+)
+
+// InstalledMod is a jar found in the server's mods (or plugins) folder.
+type InstalledMod struct {
+	File         string   `json:"file"`
+	Enabled      bool     `json:"enabled"` // .jar (true) or .jar.disabled (false)
+	Origin       string   `json:"origin"`
+	EntryID      int64    `json:"entryId,omitempty"`
+	DependencyOf []string `json:"dependencyOf"`
+	Unreadable   bool     `json:"unreadable"`
+	HasIcon      bool     `json:"hasIcon"`
+	modmeta.Meta
+}
+
+// ModsView is the Mods tab: what was asked for and what is on disk.
+type ModsView struct {
+	Entries   []ModEntry     `json:"entries"`
+	Installed []InstalledMod `json:"installed"`
+	Pending   int            `json:"pending"` // requested since the last start: not running yet
+	LastStart *time.Time     `json:"lastStart"`
+	Folder    string         `json:"folder"` // mods | plugins
+}
+
+// ErrNotManual: the image manages this file; change the request instead (code mod_managed).
+var ErrNotManual = errors.New("servers: file managed by the image")
+
+const disabledSuffix = ".disabled"
+
+// metaCache remembers what a jar declares, keyed by server, name, size and mtime.
+type metaCache struct {
+	mu sync.Mutex
+	m  map[string]cachedMeta
+}
+
+type cachedMeta struct {
+	meta modmeta.Meta
+	err  error
+}
+
+var jarMetas = &metaCache{m: map[string]cachedMeta{}}
+
+func modsFolder(sv Server) string {
+	if sv.Type == "paper" {
+		return "plugins"
+	}
+	return "mods"
+}
+
+// jarName reports whether name is a plain jar file name Warden lists.
+func jarName(name string) bool {
+	if name == "" || strings.ContainsAny(name, `/\`) || strings.HasPrefix(name, ".") {
+		return false
+	}
+	return strings.HasSuffix(name, ".jar") || strings.HasSuffix(name, ".jar"+disabledSuffix)
+}
+
+// Mods lists the requested mods and the jars on disk.
+func (s *Service) Mods(ctx context.Context, id string) (ModsView, error) {
+	sv, err := s.load(ctx, id)
+	if err != nil {
+		return ModsView{}, err
+	}
+	entries, err := s.modEntries(ctx, id)
+	if err != nil {
+		return ModsView{}, err
+	}
+	files, err := s.scanJars(sv)
+	if err != nil {
+		return ModsView{}, err
+	}
+	v := ModsView{Entries: entries, Installed: classify(sv, entries, files), Folder: modsFolder(sv)}
+	var last sql.NullString
+	_ = s.DB.QueryRowContext(ctx, `SELECT last_start_at FROM servers WHERE id = ?`, id).Scan(&last)
+	since := time.Time{}
+	if t, err := time.Parse(time.RFC3339Nano, last.String); err == nil {
+		v.LastStart, since = &t, t
+	}
+	for _, m := range entries {
+		if m.Enabled && m.AddedAt.After(since) {
+			v.Pending++
+		}
+	}
+	return v, nil
+}
+
+type jarFile struct {
+	name    string
+	enabled bool
+	meta    modmeta.Meta
+	err     error
+}
+
+// scanJars reads the regular jar files of the mods folder; links and
+// anything else are ignored.
+func (s *Service) scanJars(sv Server) ([]jarFile, error) {
+	root, err := s.dataRoot(sv.ID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = root.Close() }()
+	folder := modsFolder(sv)
+	dir, err := root.Open(folder)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	names, err := dir.Readdirnames(-1)
+	_ = dir.Close()
+	if err != nil {
+		return nil, err
+	}
+	slices.SortFunc(names, func(a, b string) int { return strings.Compare(strings.ToLower(a), strings.ToLower(b)) })
+	var out []jarFile
+	for _, name := range names {
+		if !jarName(name) {
+			continue
+		}
+		info, err := root.Lstat(folder + "/" + name)
+		if err != nil || !info.Mode().IsRegular() {
+			continue
+		}
+		jf := jarFile{name: name, enabled: strings.HasSuffix(name, ".jar")}
+		jf.meta, jf.err = s.jarMeta(root, sv.ID, folder+"/"+name, info)
+		out = append(out, jf)
+	}
+	return out, nil
+}
+
+func (s *Service) jarMeta(root *os.Root, id, rel string, info fs.FileInfo) (modmeta.Meta, error) {
+	key := fmt.Sprintf("%s\x00%s\x00%d\x00%d", id, rel, info.Size(), info.ModTime().UnixNano())
+	jarMetas.mu.Lock()
+	c, ok := jarMetas.m[key]
+	jarMetas.mu.Unlock()
+	if ok {
+		return c.meta, c.err
+	}
+	f, err := root.Open(rel)
+	if err != nil {
+		return modmeta.Meta{}, err
+	}
+	defer func() { _ = f.Close() }()
+	c.meta, c.err = modmeta.Read(f, info.Size(), modmeta.DefaultLimits)
+	jarMetas.mu.Lock()
+	jarMetas.m[key] = c
+	jarMetas.mu.Unlock()
+	return c.meta, c.err
+}
+
+// classify decides where each jar comes from: asked for, a dependency of
+// one of those, the modpack, or copied by hand.
+func classify(sv Server, entries []ModEntry, files []jarFile) []InstalledMod {
+	out := make([]InstalledMod, len(files))
+	for i, f := range files {
+		m := f.meta
+		hasIcon := m.Icon != nil
+		m.Icon = nil
+		out[i] = InstalledMod{File: f.name, Enabled: f.enabled, Unreadable: f.err != nil, HasIcon: hasIcon, Meta: m, DependencyOf: []string{}}
+		for _, e := range entries {
+			if slug := entrySlug(e); slug != "" && (looseName(m.ID) == slug || strings.Contains(looseName(f.name), slug)) {
+				out[i].Origin, out[i].EntryID = OriginEntry, e.ID
+				break
+			}
+		}
+	}
+	// Dependencies of what was asked for, transitively.
+	for changed := true; changed; {
+		changed = false
+		for i := range out {
+			if out[i].Origin != "" || out[i].ID == "" {
+				continue
+			}
+			for _, o := range out {
+				if (o.Origin == OriginEntry || o.Origin == OriginDependency) && slices.Contains(o.Depends, out[i].ID) {
+					out[i].Origin, changed = OriginDependency, true
+					break
+				}
+			}
+		}
+	}
+	for i := range out {
+		if out[i].Origin == "" {
+			out[i].Origin = OriginManual
+			if sv.Type == "modpack" {
+				out[i].Origin = OriginPack
+			}
+		}
+		if out[i].ID == "" {
+			continue
+		}
+		for _, o := range out {
+			if o.Enabled && slices.Contains(o.Depends, out[i].ID) {
+				out[i].DependencyOf = append(out[i].DependencyOf, displayName(o))
+			}
+		}
+	}
+	return out
+}
+
+func displayName(m InstalledMod) string {
+	if m.Name != "" {
+		return m.Name
+	}
+	return strings.TrimSuffix(strings.TrimSuffix(m.File, disabledSuffix), ".jar")
+}
+
+// entrySlug is the project slug an entry refers to, normalised ("" if only an id is known).
+func entrySlug(e ModEntry) string {
+	ref := e.Ref
+	if i := strings.LastIndex(ref, "/"); i >= 0 {
+		ref = ref[i+1:]
+	}
+	ref, _, _ = strings.Cut(ref, ":")
+	if ref == "" || strings.Trim(ref, "0123456789") == "" {
+		return ""
+	}
+	return looseName(ref)
+}
+
+func looseName(s string) string {
+	return strings.Map(func(r rune) rune {
+		switch r {
+		case '-', '_', ' ', '.':
+			return -1
+		}
+		return r
+	}, strings.ToLower(s))
+}
+
+// installedFile finds a listed jar by its exact name.
+func (s *Service) installedFile(ctx context.Context, id, file string) (Server, InstalledMod, error) {
+	sv, err := s.load(ctx, id)
+	if err != nil {
+		return Server{}, InstalledMod{}, err
+	}
+	if !jarName(file) {
+		return Server{}, InstalledMod{}, ErrNotFound
+	}
+	v, err := s.Mods(ctx, id)
+	if err != nil {
+		return Server{}, InstalledMod{}, err
+	}
+	for _, m := range v.Installed {
+		if m.File == file {
+			return sv, m, nil
+		}
+	}
+	return Server{}, InstalledMod{}, ErrNotFound
+}
+
+// ModIcon returns a jar's icon (PNG).
+func (s *Service) ModIcon(ctx context.Context, id, file string) ([]byte, error) {
+	sv, m, err := s.installedFile(ctx, id, file)
+	if err != nil {
+		return nil, err
+	}
+	if !m.HasIcon {
+		return nil, ErrNotFound
+	}
+	root, err := s.dataRoot(id)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = root.Close() }()
+	rel := modsFolder(sv) + "/" + file
+	info, err := root.Lstat(rel)
+	if err != nil {
+		return nil, ErrNotFound
+	}
+	meta, err := s.jarMeta(root, id, rel, info)
+	if err != nil || meta.Icon == nil {
+		return nil, ErrNotFound
+	}
+	return meta.Icon, nil
+}
+
+// SetFileEnabled turns a hand-copied jar on or off (renames it to or from .jar.disabled).
+func (s *Service) SetFileEnabled(ctx context.Context, id, file string, enabled bool) error {
+	sv, m, err := s.installedFile(ctx, id, file)
+	if err != nil {
+		return err
+	}
+	if m.Origin != OriginManual {
+		return ErrNotManual
+	}
+	if m.Enabled == enabled {
+		return nil
+	}
+	target := file + disabledSuffix
+	action := "disable-file"
+	if enabled {
+		target, action = strings.TrimSuffix(file, disabledSuffix), "enable-file"
+	}
+	root, err := s.dataRoot(id)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }()
+	folder := modsFolder(sv)
+	if _, err := root.Lstat(folder + "/" + target); err == nil {
+		return fs.ErrExist
+	}
+	if err := root.Rename(folder+"/"+file, folder+"/"+target); err != nil {
+		return err
+	}
+	return s.fileChanged(ctx, id, m, action)
+}
+
+// DeleteFile removes a hand-copied jar.
+func (s *Service) DeleteFile(ctx context.Context, id, file string) error {
+	sv, m, err := s.installedFile(ctx, id, file)
+	if err != nil {
+		return err
+	}
+	if m.Origin != OriginManual {
+		return ErrNotManual
+	}
+	root, err := s.dataRoot(id)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }()
+	if err := root.Remove(modsFolder(sv) + "/" + file); err != nil {
+		return err
+	}
+	return s.fileChanged(ctx, id, m, "delete-file")
+}
+
+func (s *Service) fileChanged(ctx context.Context, id string, m InstalledMod, action string) error {
+	if err := s.markConfigChanged(ctx, id, []string{"mods." + displayName(m)}); err != nil {
+		return err
+	}
+	s.record(ctx, "server.mods", id, map[string]any{"action": action, "file": m.File})
+	return nil
+}
+
+// noteStart records, once per container start, when it started and how many
+// jars it runs with (for the Mods tab and the server cards).
+func (s *Service) noteStart(ctx context.Context, sv Server, startedAt time.Time) {
+	stamp := startedAt.UTC().Format(time.RFC3339Nano)
+	var last sql.NullString
+	_ = s.DB.QueryRowContext(ctx, `SELECT last_start_at FROM servers WHERE id = ?`, sv.ID).Scan(&last)
+	if last.String == stamp {
+		return
+	}
+	n := 0
+	if files, err := s.scanJars(sv); err == nil {
+		for _, f := range files {
+			if f.enabled {
+				n++
+			}
+		}
+	}
+	_, _ = s.DB.ExecContext(ctx, `UPDATE servers SET last_start_at = ?, mod_count = ? WHERE id = ?`, stamp, n, sv.ID)
+}
