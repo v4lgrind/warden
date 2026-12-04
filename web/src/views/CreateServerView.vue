@@ -265,7 +265,7 @@ async function submit() {
 
       <div v-if="!fromPack" class="field">
         <p id="type-label" class="field-label">{{ $t("create.type") }}</p>
-        <fieldset class="segmented" aria-labelledby="type-label">
+        <fieldset class="segmented type-choice" aria-labelledby="type-label">
           <label v-for="tp in TYPES" :key="tp" :class="{ on: type === tp }">
             <input v-model="type" type="radio" name="type" :value="tp" />
             {{ $t(`type.${tp}`) }}
@@ -627,6 +627,17 @@ select:focus-visible {
   border-radius: calc(var(--r-control) - 3px);
   font-weight: 700;
   cursor: pointer;
+}
+/* Four types do not fit one line on a phone: two by two. */
+@media (max-width: 479px) {
+  .type-choice {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+  .type-choice label {
+    text-align: center;
+  }
 }
 .segmented label.on {
   background: var(--ink);
