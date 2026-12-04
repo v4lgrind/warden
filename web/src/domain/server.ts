@@ -63,6 +63,7 @@ export function describeHealth(s: ServerSummary, now = Date.now()): Phrase {
     case 'unresponsive':
       return { key: 'health.unresponsive', params: { minutes: Math.max(1, Math.floor((now - Date.parse(s.stateSince)) / 60_000)) } }
     case 'crashed':
+      if (s.crash?.reason.startsWith('image:')) return { key: 'health.crashed_image', params: {} }
       return s.crash?.maxAttempts
         ? { key: 'health.crashed', params: { attempt: s.crash.attempt, max: s.crash.maxAttempts } }
         : { key: 'health.crashed_plain', params: {} }

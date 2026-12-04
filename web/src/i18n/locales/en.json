@@ -12,7 +12,8 @@
     "starting_eta": "About a minute left | About {minutes} minutes left",
     "crashed_plain": "The server stopped.",
     "ready": "Ready: players can join on port {port}.",
-    "unresponsive": "Not responding for {minutes} min"
+    "unresponsive": "Not responding for {minutes} min",
+    "crashed_image": "Warden does not relaunch it: fix the mod at fault, then start it."
   },
   "fleet": {
     "players": "No players online. | {n} player online. | {n} players online.",

@@ -87,7 +87,6 @@ const rollback = () =>
   grid-template-columns: auto 1fr;
   gap: var(--s-3) var(--s-4);
   padding: var(--s-5) var(--s-6);
-  border-left: 4px solid var(--bad);
   border-radius: var(--r-card);
   background: var(--bad-tint);
   color: var(--ink);

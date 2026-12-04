@@ -226,10 +226,9 @@ const rollbackQuestion = computed(() => {
 }
 .downgrade {
   padding: var(--s-3) var(--s-4);
-  border-left: 4px solid var(--bad);
   border-radius: var(--r-control);
   background: var(--bad-tint);
-  color: var(--ink);
+  color: var(--bad);
 }
 .hint {
   color: var(--ink-2);

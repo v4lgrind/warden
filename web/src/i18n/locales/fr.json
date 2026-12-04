@@ -12,7 +12,8 @@
     "starting_eta": "Encore environ une minute | Encore environ {minutes} minutes",
     "crashed_plain": "Le serveur s'est arrêté.",
     "ready": "Prêt : les joueurs peuvent se connecter sur le port {port}.",
-    "unresponsive": "Ne répond plus depuis {minutes} min"
+    "unresponsive": "Ne répond plus depuis {minutes} min",
+    "crashed_image": "Warden ne le relance pas : règle le mod en cause, puis démarre-le."
   },
   "fleet": {
     "players": "Aucun joueur connecté. | {n} joueur connecté. | {n} joueurs connectés.",
