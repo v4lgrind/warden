@@ -6,8 +6,10 @@ import { addMod, getMods, removeEntry, type ModEntry } from '@/api/mods'
 import { rollbackVersion } from '@/api/versions'
 import type { ServerSummary } from '@/domain/server'
 import { useAction } from '@/composables/action'
+import { useFormat } from '@/composables/format'
 import { useServersStore } from '@/stores/servers'
 import BaseButton from './BaseButton.vue'
+import InlineConfirm from './InlineConfirm.vue'
 
 // The Docker image could not get a mod: Warden does not relaunch the server.
 // Says which mod and offers the action that unblocks it.
@@ -52,9 +54,18 @@ const startAfter = (f: () => Promise<unknown>) =>
   })
 const remove = () => startAfter(() => removeEntry(props.server.id, culprit.value!.id))
 const addNeeded = () => startAfter(() => addMod(props.server.id, failure.value!.needs!))
+// Going back loses what was played since: asked first, as in Configuration.
+// The server starts again by itself (Warden relaunches it after the rollback).
+const { dateTime } = useFormat()
+const confirmRollback = ref(false)
+const rollbackQuestion = computed(() => {
+  const c = props.server.versionChange
+  return c ? t('version.rollback_question', { when: dateTime(c.at), version: c.from }) : ''
+})
 const rollback = () =>
   action.run(async () => {
     await rollbackVersion(props.server.id)
+    confirmRollback.value = false
     await store.refresh()
   })
 </script>
@@ -73,9 +84,25 @@ const rollback = () =>
         </li>
       </ul>
       <p v-if="action.error.value" class="error">{{ action.error.value }}</p>
+      <InlineConfirm
+        v-if="confirmRollback && server.versionChange"
+        data-test="image-rollback-confirm"
+        :question="rollbackQuestion"
+        :confirm="$t('version.rollback', { version: server.versionChange.from })"
+        :busy="action.busy.value"
+        danger
+        @ok="rollback"
+        @cancel="confirmRollback = false"
+      />
     </div>
     <div class="buttons">
-      <BaseButton v-if="server.versionChange" variant="primary" data-test="image-rollback" :loading="action.busy.value" @click="rollback">
+      <BaseButton
+        v-if="server.versionChange && !confirmRollback"
+        variant="primary"
+        data-test="image-rollback"
+        :disabled="action.busy.value"
+        @click="confirmRollback = true"
+      >
         {{ $t('version.rollback', { version: server.versionChange.from }) }}
       </BaseButton>
       <BaseButton v-if="culprit" data-test="image-remove" :loading="action.busy.value" @click="remove">

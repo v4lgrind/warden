@@ -115,4 +115,20 @@ describe('ImageFailureNotice', () => {
     expect(w.get('[data-test="image-failure"]').text()).toContain('Retire-le, ou prends-le sur Modrinth.')
     expect(w.get('[data-test="image-remove"]').text()).toBe('Retirer Sodium')
   })
+
+  it('« Revenir à » demande confirmation, puis revient', async () => {
+    const server = {
+      ...base,
+      imageFailure: { code: 'no_compatible_version', subject: 'Sodium' },
+      versionChange: { from: '26.3', to: '26.4', at: '2026-12-04T14:02:00Z' },
+    }
+    const { w, calls } = await notice(server, { 'POST /api/servers/test-fabric/version/rollback': () => [202, base] })
+    await w.get('[data-test="image-rollback"]').trigger('click')
+    await flushPromises()
+    expect(calls.some((c) => c.path.endsWith('/version/rollback'))).toBe(false)
+    expect(w.get('[data-test="image-rollback-confirm"]').text()).toContain('Revenir à 26.3 ? Tout ce qui a été joué depuis le')
+    await w.get('[data-test="confirm-ok"]').trigger('click')
+    await flushPromises()
+    expect(calls.map((c) => `${c.method} ${c.path}`)).toContain('POST /api/servers/test-fabric/version/rollback')
+  })
 })

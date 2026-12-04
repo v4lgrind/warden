@@ -102,6 +102,29 @@ describe('VersionPanel', () => {
     expect(w.find('[data-test="version-downgrade"]').exists()).toBe(false)
   })
 
+  it('modpack CurseForge : la version du pack et sa version de Minecraft', async () => {
+    const server = {
+      ...fabric,
+      type: 'modpack' as const,
+      mcVersion: '1.21.10',
+      pack: { source: 'curseforge', ref: 'atm10', name: 'All the Mods 10', versionLabel: '5120', loader: 'neoforge', pageUrl: '' },
+    }
+    const { w, calls } = panel(server, {
+      'GET /api/versions': () => [200, { latest: '26.3', versions: [{ id: '26.3', type: 'release' }, { id: '1.21.10', type: 'release' }] }],
+      'POST /api/servers/test-fabric/version/preview': () => [200, { from: '5120', to: '5200', downgrade: false, fixedMods: [], manualMods: [] }],
+    })
+    await w.get('[data-test="version-change"]').trigger('click')
+    await flushPromises()
+    const mc = w.get('select[name="target-pack-mcversion"]')
+    expect((mc.element as HTMLSelectElement).value).toBe('1.21.10')
+    expect(w.get('[data-test="version-preview"]').attributes('disabled')).toBeDefined()
+    await w.get('input[name="target-pack-version"]').setValue('5200')
+    await mc.setValue('26.3')
+    await w.get('[data-test="version-preview"]').trigger('click')
+    await flushPromises()
+    expect(calls.find((c) => c.path.endsWith('/version/preview'))?.body).toEqual({ packVersion: '5200', mcVersion: '26.3' })
+  })
+
   it('speaks English', async () => {
     i18n.global.locale.value = 'en'
     const { w } = panel(fabric)

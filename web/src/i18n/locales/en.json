@@ -221,7 +221,11 @@
     "pack_file_invalid": "This file is not a modpack (.mrpack or .zip).",
     "pack_source_invalid": "Choose Modrinth or CurseForge.",
     "preview_unavailable": "Preview available for Modrinth only.",
-    "image_pull_failed": "The Docker image for this version could not be downloaded: nothing changed. Check the machine's Internet connection."
+    "image_pull_failed": "The Docker image for this version could not be downloaded: nothing changed. Check the machine's Internet connection.",
+    "bad_request": "The request is malformed: reload the page and try again.",
+    "no_version_change": "There is no version change to undo.",
+    "mod_managed": "This file comes from the Docker image: remove or disable the mod in “Requested mods”.",
+    "version_same": "The server is already on this version."
   },
   "danger": {
     "title": "Delete this server",
@@ -599,7 +603,7 @@
     "change": "Change version",
     "target": "New Minecraft version",
     "pack_target": "New pack version",
-    "pack_target_hint": "Empty: the latest version.",
+    "pack_target_hint": "The version number, as on the pack’s page.",
     "see": "See what changes",
     "from_to": "From {from} to {to}.",
     "backup_first": "Warden stops the server and backs the world up before changing version. You can go back.",
@@ -609,7 +613,10 @@
     "downgrade_rollback": "To get the world back as it was in {version}, use “Go back to {version}” instead.",
     "confirm": "Move to {version}",
     "rollback": "Go back to {version}",
-    "rollback_question": "Go back to {version}? Everything played since {when} will be lost."
+    "rollback_question": "Go back to {version}? Everything played since {when} will be lost.",
+    "pack_target_hint_cf": "The file id: the number at the end of its page address on CurseForge.",
+    "pack_mc": "Minecraft version of this pack version",
+    "pack_mc_hint": "CurseForge does not give it without a key: it is written on the file’s page."
   },
   "compose": {
     "title": "compose.yaml file",

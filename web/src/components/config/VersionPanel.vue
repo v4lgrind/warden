@@ -19,6 +19,9 @@ const { dateTime } = useFormat()
 const store = useServersStore()
 
 const isPack = computed(() => props.server.type === 'modpack')
+// CurseForge does not say a pack's Minecraft version without a key: asked, as at creation.
+const isCurseForgePack = computed(() => isPack.value && props.server.pack?.source === 'curseforge')
+const packMc = ref('')
 const current = computed(() =>
   isPack.value && props.server.pack
     ? t('version.line_pack', { name: props.server.pack.name, version: props.server.pack.versionLabel })
@@ -38,8 +41,14 @@ async function open() {
   step.value = 'choose'
   error.value = ''
   target.value = ''
-  if (isPack.value) return
+  if (isPack.value && !isCurseForgePack.value) return
   try {
+    if (isCurseForgePack.value) {
+      const list = await api<{ versions: { id: string }[] }>('GET', '/api/versions')
+      choices.value = list.versions.map((v) => v.id)
+      packMc.value = props.server.mcVersion
+      return
+    }
     const path = props.server.type === 'vanilla' ? '/api/versions' : `/api/versions?type=${props.server.type}`
     const list = await api<{ versions: { id: string }[] }>('GET', path)
     choices.value = list.versions.map((v) => v.id).filter((id) => id !== props.server.mcVersion)
@@ -49,7 +58,11 @@ async function open() {
   }
 }
 
-const body = (): VersionTarget => (isPack.value ? { packVersion: target.value.trim() } : { mcVersion: target.value })
+const body = (): VersionTarget => {
+  if (isCurseForgePack.value) return { packVersion: target.value.trim(), mcVersion: packMc.value }
+  return isPack.value ? { packVersion: target.value.trim() } : { mcVersion: target.value }
+}
+const ready = computed(() => (isPack.value ? target.value.trim() !== '' && (!isCurseForgePack.value || packMc.value !== '') : target.value !== ''))
 
 async function run(f: () => Promise<void>) {
   busy.value = true
@@ -121,7 +134,7 @@ const rollbackQuestion = computed(() => {
         <template v-if="isPack">
           <label for="f-target-pack-version">{{ $t('version.pack_target') }}</label>
           <input id="f-target-pack-version" v-model="target" name="target-pack-version" autocomplete="off" spellcheck="false" />
-          <p class="hint">{{ $t('version.pack_target_hint') }}</p>
+          <p class="hint">{{ $t(isCurseForgePack ? 'version.pack_target_hint_cf' : 'version.pack_target_hint') }}</p>
         </template>
         <template v-else>
           <label for="f-target-version">{{ $t('version.target') }}</label>
@@ -130,9 +143,16 @@ const rollbackQuestion = computed(() => {
           </select>
         </template>
       </div>
+      <div v-if="isCurseForgePack" class="field">
+        <label for="f-target-pack-mc">{{ $t('version.pack_mc') }}</label>
+        <select id="f-target-pack-mc" v-model="packMc" name="target-pack-mcversion">
+          <option v-for="v in choices" :key="v" :value="v">{{ v }}</option>
+        </select>
+        <p class="hint">{{ $t('version.pack_mc_hint') }}</p>
+      </div>
       <div class="buttons">
         <BaseButton @click="step = 'idle'">{{ $t('confirm.cancel') }}</BaseButton>
-        <BaseButton data-test="version-preview" :loading="busy" :disabled="!isPack && !target" @click="showPreview">
+        <BaseButton data-test="version-preview" :loading="busy" :disabled="!ready" @click="showPreview">
           {{ $t('version.see') }}
         </BaseButton>
       </div>

@@ -221,7 +221,11 @@
     "pack_file_invalid": "Ce fichier n’est pas un modpack (.mrpack ou .zip).",
     "pack_source_invalid": "Choisis Modrinth ou CurseForge.",
     "preview_unavailable": "Aperçu disponible pour Modrinth seulement.",
-    "image_pull_failed": "L'image Docker de cette version n'a pas pu être téléchargée : rien n'a changé. Vérifie la connexion Internet de la machine."
+    "image_pull_failed": "L'image Docker de cette version n'a pas pu être téléchargée : rien n'a changé. Vérifie la connexion Internet de la machine.",
+    "bad_request": "La demande est mal formée : recharge la page et réessaie.",
+    "no_version_change": "Il n’y a pas de changement de version à annuler.",
+    "mod_managed": "Ce fichier vient de l’image Docker : retire ou désactive le mod dans « Mods demandés ».",
+    "version_same": "Le serveur est déjà sur cette version."
   },
   "danger": {
     "title": "Supprimer ce serveur",
@@ -599,7 +603,7 @@
     "change": "Changer de version",
     "target": "Nouvelle version de Minecraft",
     "pack_target": "Nouvelle version du pack",
-    "pack_target_hint": "Vide : la dernière version.",
+    "pack_target_hint": "Le numéro de la version, comme sur la page du pack.",
     "see": "Voir ce qui change",
     "from_to": "De {from} à {to}.",
     "backup_first": "Warden arrête le serveur et sauvegarde le monde avant de changer de version. Tu pourras revenir en arrière.",
@@ -609,7 +613,10 @@
     "downgrade_rollback": "Pour retrouver le monde tel qu’il était en {version}, utilise plutôt « Revenir à {version} ».",
     "confirm": "Passer en {version}",
     "rollback": "Revenir à {version}",
-    "rollback_question": "Revenir à {version} ? Tout ce qui a été joué depuis le {when} sera perdu."
+    "rollback_question": "Revenir à {version} ? Tout ce qui a été joué depuis le {when} sera perdu.",
+    "pack_target_hint_cf": "L’identifiant du fichier : le nombre à la fin de l’adresse de sa page sur CurseForge.",
+    "pack_mc": "Version de Minecraft de cette version du pack",
+    "pack_mc_hint": "CurseForge ne la donne pas sans clé : elle est écrite sur la page du fichier."
   },
   "compose": {
     "title": "Fichier compose.yaml",
