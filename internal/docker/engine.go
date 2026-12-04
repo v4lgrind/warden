@@ -76,6 +76,8 @@ type Engine interface {
 	Exec(ctx context.Context, name string, cmd ...string) (string, error)
 	// Logs returns the container output as plain text (stdout and stderr merged).
 	Logs(ctx context.Context, name string, tail int, follow bool) (io.ReadCloser, error)
+	// LogsSince returns the last tail lines written at or after since (one run's output).
+	LogsSince(ctx context.Context, name string, since time.Time, tail int) (io.ReadCloser, error)
 	// Events streams events of containers labelled warden.managed=true. The
 	// channel closes when ctx ends or the connection drops: callers resubscribe.
 	Events(ctx context.Context) (<-chan Event, error)

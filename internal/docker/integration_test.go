@@ -80,6 +80,20 @@ func TestMobyLifecycle(t *testing.T) {
 	if !strings.Contains(logs, "hello") {
 		t.Fatalf("logs = %q", logs)
 	}
+	read := func(rc io.ReadCloser, err error) string {
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = rc.Close() }()
+		b, _ := io.ReadAll(rc)
+		return string(b)
+	}
+	if got := read(e.LogsSince(ctx, name, st.StartedAt, 10)); !strings.Contains(got, "hello") {
+		t.Fatalf("since start = %q", got)
+	}
+	if got := read(e.LogsSince(ctx, name, time.Now().Add(time.Hour), 10)); got != "" {
+		t.Fatalf("since later = %q", got)
+	}
 
 	out, err := e.Exec(ctx, name, "echo", "hi")
 	if err != nil || out != "hi\n" {

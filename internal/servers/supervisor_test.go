@@ -267,3 +267,39 @@ func TestExitAfterMinecraftStartedIsACrash(t *testing.T) {
 		t.Fatalf("image = %+v", v.ImageFailure)
 	}
 }
+
+// The image message of an earlier run does not make a later crash an image failure.
+func TestOldImageMessageDoesNotClassifyALaterCrash(t *testing.T) {
+	e := newEnv(t)
+	running(t, e)
+	supervised(t, e)
+	e.eng.Emit("warden-survie", "[mc-image-helper] ERROR : No files are available for the project 'Phosphor' for loader fabric and Minecraft version 26.3")
+	e.eng.Exit("warden-survie", 2)
+	waitFor(t, "image failure", func() bool { return e.state(t, "survie").ImageFailure != nil })
+	if err := e.svc.Start(ctx(), "survie"); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	time.Sleep(5 * time.Millisecond)
+	e.eng.Exit("warden-survie", 1)
+	waitFor(t, "relaunch", func() bool { return e.attempts(t) == 1 })
+	if v := e.state(t, "survie"); v.ImageFailure != nil {
+		t.Fatalf("image = %+v", v.ImageFailure)
+	}
+}
+
+// The files to download by hand reach the server view.
+func TestManualDownloadFilesReachTheView(t *testing.T) {
+	e := newEnv(t)
+	running(t, e)
+	supervised(t, e)
+	e.eng.Emit("warden-survie", "[mc-image-helper] WARN  : The authors of the mod 'Display Case' have disallowed project distribution. "+
+		"Manually download the file 'Display Case 1.0.6' from https://www.curseforge.com/minecraft/mc-mods/display-case and supply via downloads repo or separately.")
+	_ = os.Remove(filepath.Join(e.dataDir, "servers", "survie", "data", "logs", "latest.log"))
+	e.eng.Exit("warden-survie", 1)
+	waitFor(t, "image failure", func() bool { return e.state(t, "survie").ImageFailure != nil })
+	f := e.state(t, "survie").ImageFailure
+	if f.Code != "manual_download_needed" || len(f.Files) != 1 || f.Files[0].URL != "https://www.curseforge.com/minecraft/mc-mods/display-case" {
+		t.Fatalf("image = %+v", f)
+	}
+}

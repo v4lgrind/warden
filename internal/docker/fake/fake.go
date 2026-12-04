@@ -28,6 +28,7 @@ type Engine struct {
 	containers map[string]*Container
 	images     map[string]bool
 	logs       map[string][]string
+	logTimes   map[string][]time.Time
 	followers  map[string][]chan string
 	subs       []chan docker.Event
 	stats      map[string]docker.Stats
@@ -210,6 +211,10 @@ func (e *Engine) PublishedPorts(context.Context) (map[int]string, error) {
 func (e *Engine) Emit(name, line string) {
 	e.mu.Lock()
 	e.logs[name] = append(e.logs[name], line)
+	if e.logTimes == nil {
+		e.logTimes = map[string][]time.Time{}
+	}
+	e.logTimes[name] = append(e.logTimes[name], time.Now())
 	fs := append([]chan string(nil), e.followers[name]...)
 	e.mu.Unlock()
 	for _, f := range fs {
@@ -321,6 +326,25 @@ func (e *Engine) Exec(_ context.Context, name string, cmd ...string) (string, er
 		return "", nil
 	}
 	return f(name, cmd)
+}
+
+func (e *Engine) LogsSince(_ context.Context, name string, since time.Time, tail int) (io.ReadCloser, error) {
+	e.mu.Lock()
+	var lines []string
+	for i, l := range e.logs[name] {
+		if i < len(e.logTimes[name]) && !e.logTimes[name][i].Before(since) {
+			lines = append(lines, l)
+		}
+	}
+	e.mu.Unlock()
+	if tail >= 0 && len(lines) > tail {
+		lines = lines[len(lines)-tail:]
+	}
+	text := ""
+	for _, l := range lines {
+		text += l + "\n"
+	}
+	return io.NopCloser(strings.NewReader(text)), nil
 }
 
 func (e *Engine) Logs(ctx context.Context, name string, tail int, follow bool) (io.ReadCloser, error) {
