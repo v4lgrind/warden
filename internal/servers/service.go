@@ -417,6 +417,36 @@ func (s *Service) Defaults(ctx context.Context) (map[string]int, int, error) {
 	return s.Config.Defaults.MemoryMB, port, err
 }
 
+// heldPorts returns the host ports published by containers that are not this
+// Warden's servers, warden.managed ones included: a label says nothing about
+// which database a container belongs to.
+func (s *Service) heldPorts(ctx context.Context) (map[int]bool, error) {
+	published, err := s.Engine.PublishedPorts(ctx)
+	if err != nil {
+		return nil, err
+	}
+	own := map[string]bool{}
+	rows, err := s.DB.QueryContext(ctx, `SELECT id FROM servers`)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var id string
+		_ = rows.Scan(&id)
+		own[containerName(id)] = true
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return nil, err
+	}
+	held := map[int]bool{}
+	for p, name := range published {
+		if !own[name] {
+			held[p] = true
+		}
+	}
+	return held, nil
+}
+
 func (s *Service) freePort(ctx context.Context) (int, error) {
 	used := map[int]bool{}
 	rows, err := s.DB.QueryContext(ctx, `SELECT port FROM servers`)
@@ -431,11 +461,11 @@ func (s *Service) freePort(ctx context.Context) (int, error) {
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 		return 0, err
 	}
-	foreign, err := s.Engine.ForeignPorts(ctx)
+	held, err := s.heldPorts(ctx)
 	if err != nil {
 		return 0, err
 	}
-	for p := range foreign {
+	for p := range held {
 		used[p] = true
 	}
 	for p := s.Config.Ports.Min; p <= s.Config.Ports.Max; p++ {
@@ -507,12 +537,12 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (View, error) {
 	if in.Port < s.Config.Ports.Min || in.Port > s.Config.Ports.Max {
 		return View{}, FieldError{"port", "port_out_of_range"}
 	}
-	// A container Warden does not manage already publishes this port.
-	foreign, err := s.Engine.ForeignPorts(ctx)
+	// Another container (another program, another Warden) holds this port.
+	held, err := s.heldPorts(ctx)
 	if err != nil {
 		return View{}, err
 	}
-	if foreign[in.Port] {
+	if held[in.Port] {
 		return View{}, FieldError{"port", "port_taken"}
 	}
 	if !in.EULA {

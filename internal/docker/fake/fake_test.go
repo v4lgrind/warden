@@ -84,7 +84,7 @@ func TestFakeOOMEmitsOomThenDie(t *testing.T) {
 	}
 }
 
-func TestFakeStatsAndForeignPorts(t *testing.T) {
+func TestFakeStatsAndPublishedPorts(t *testing.T) {
 	e := fake.New()
 	e.SetStats("warden-x", docker.Stats{CPUCores: 1.5, OnlineCPUs: 4, MemUsedMB: 900, MemLimitMB: 2560})
 	st, err := e.Stats(context.Background(), "warden-x")
@@ -96,8 +96,8 @@ func TestFakeStatsAndForeignPorts(t *testing.T) {
 		t.Fatalf("%d %d %v", used, limit, err)
 	}
 	e.SetForeignPorts(map[int]bool{25565: true})
-	ports, _ := e.ForeignPorts(context.Background())
-	if !ports[25565] || len(ports) != 1 {
+	ports, _ := e.PublishedPorts(context.Background())
+	if ports[25565] != "foreign" || len(ports) != 1 {
 		t.Fatalf("ports = %v", ports)
 	}
 }

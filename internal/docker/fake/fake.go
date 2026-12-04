@@ -141,7 +141,7 @@ func (e *Engine) SetStats(name string, s docker.Stats) {
 	e.stats[name] = s
 }
 
-// SetForeignPorts sets the ports published by containers Warden does not manage.
+// SetForeignPorts sets ports published by containers outside this fake ("foreign").
 func (e *Engine) SetForeignPorts(ports map[int]bool) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -189,12 +189,17 @@ func (e *Engine) MemoryUsage(_ context.Context, name string) (int, int, error) {
 	return s.MemUsedMB, s.MemLimitMB, nil
 }
 
-func (e *Engine) ForeignPorts(context.Context) (map[int]bool, error) {
+func (e *Engine) PublishedPorts(context.Context) (map[int]string, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	out := map[int]bool{}
+	out := map[int]string{}
 	for p := range e.foreign {
-		out[p] = true
+		out[p] = "foreign"
+	}
+	for name, c := range e.containers {
+		if c.Spec.HostPort != 0 {
+			out[c.Spec.HostPort] = name
+		}
 	}
 	return out, nil
 }

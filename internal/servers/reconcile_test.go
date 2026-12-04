@@ -159,3 +159,16 @@ func TestReconcileLegacyExitIsNotACrash(t *testing.T) {
 		t.Fatalf("desired = %q", d)
 	}
 }
+
+// A server stopped on an image failure stays stopped across a reboot: the
+// same mod would fail the same way.
+func TestReconcileSkipsImageFailure(t *testing.T) {
+	e := newEnv(t)
+	running(t, e)
+	e.eng.Exit("warden-survie", 2)
+	_, _ = e.svc.DB.Exec(`UPDATE servers SET last_error = 'image:no_compatible_version', exit_seen_at = '9999' WHERE id = 'survie'`)
+	e.reconcile(t)
+	if e.started() || e.events(t, "autostart") != 0 {
+		t.Fatalf("calls = %v", e.eng.Calls)
+	}
+}

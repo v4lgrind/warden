@@ -83,7 +83,8 @@ type Engine interface {
 	Stats(ctx context.Context, name string) (Stats, error)
 	// MemoryUsage reads memory only, without waiting for a second sample.
 	MemoryUsage(ctx context.Context, name string) (usedMB, limitMB int, err error)
-	// ForeignPorts returns the host TCP ports published by running containers
-	// Warden does not manage (no warden.managed label).
-	ForeignPorts(ctx context.Context) (map[int]bool, error)
+	// PublishedPorts returns the host TCP ports every container publishes,
+	// running or stopped (a stopped one takes its port back when started),
+	// with the container's name.
+	PublishedPorts(ctx context.Context) (map[int]string, error)
 }

@@ -3,6 +3,7 @@ package docker
 import (
 	"context"
 	"encoding/json"
+	"github.com/containerd/errdefs"
 	"strconv"
 	"strings"
 	"time"
@@ -112,19 +113,44 @@ func (m *moby) MemoryUsage(ctx context.Context, name string) (int, int, error) {
 	return used, limit, nil
 }
 
-func (m *moby) ForeignPorts(ctx context.Context) (map[int]bool, error) {
-	res, err := m.c.ContainerList(ctx, client.ContainerListOptions{})
+func (m *moby) PublishedPorts(ctx context.Context) (map[int]string, error) {
+	res, err := m.c.ContainerList(ctx, client.ContainerListOptions{All: true})
 	if err != nil {
 		return nil, err
 	}
-	ports := map[int]bool{}
+	ports := map[int]string{}
 	for _, c := range res.Items {
-		if c.Labels[managedLabel] == "true" {
+		name := c.ID
+		if len(c.Names) > 0 {
+			name = strings.TrimPrefix(c.Names[0], "/")
+		}
+		if len(c.Ports) > 0 {
+			for _, p := range c.Ports {
+				if p.PublicPort != 0 && p.Type == "tcp" {
+					ports[int(p.PublicPort)] = name
+				}
+			}
 			continue
 		}
-		for _, p := range c.Ports {
-			if p.PublicPort != 0 && p.Type == "tcp" {
-				ports[int(p.PublicPort)] = true
+		// A stopped container lists no ports: read the bindings it will publish.
+		in, err := m.c.ContainerInspect(ctx, c.ID, client.ContainerInspectOptions{})
+		if err != nil {
+			if errdefs.IsNotFound(err) {
+				continue // removed meanwhile
+			}
+			return nil, err
+		}
+		if in.Container.HostConfig == nil {
+			continue
+		}
+		for port, bindings := range in.Container.HostConfig.PortBindings {
+			if port.Proto() != "tcp" {
+				continue
+			}
+			for _, b := range bindings {
+				if n, err := strconv.Atoi(b.HostPort); err == nil && n > 0 {
+					ports[n] = name
+				}
 			}
 		}
 	}
