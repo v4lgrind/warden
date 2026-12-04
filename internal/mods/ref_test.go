@@ -1,0 +1,53 @@
+package mods_test
+
+import (
+	"errors"
+	"testing"
+
+	"warden/internal/mods"
+)
+
+func TestParseRefTable(t *testing.T) {
+	cf := "https://www.curseforge.com/minecraft/mc-mods/"
+	ok := []struct {
+		in, def string
+		want    mods.Ref
+	}{
+		{"https://modrinth.com/mod/sodium", "modrinth", mods.Ref{Source: "modrinth", Value: "sodium", Slug: "sodium", PageURL: "https://modrinth.com/mod/sodium"}},
+		{"  https://modrinth.com/plugin/luckperms/  ", "modrinth", mods.Ref{Source: "modrinth", Value: "luckperms", Slug: "luckperms", PageURL: "https://modrinth.com/plugin/luckperms"}},
+		{"https://modrinth.com/datapack/terralith?tab=versions#top", "modrinth", mods.Ref{Source: "modrinth", Value: "terralith", Slug: "terralith", PageURL: "https://modrinth.com/datapack/terralith"}},
+		{"modrinth.com/mod/lithium", "modrinth", mods.Ref{Source: "modrinth", Value: "lithium", Slug: "lithium", PageURL: "https://modrinth.com/mod/lithium"}},
+		{"https://www.modrinth.com/shader/complementary", "modrinth", mods.Ref{Source: "modrinth", Value: "complementary", Slug: "complementary", PageURL: "https://modrinth.com/shader/complementary"}},
+		{"https://modrinth.com/resourcepack/fresh", "modrinth", mods.Ref{Source: "modrinth", Value: "fresh", Slug: "fresh", PageURL: "https://modrinth.com/resourcepack/fresh"}},
+		{"HTTPS://Modrinth.com/Mod/Sodium/", "modrinth", mods.Ref{Source: "modrinth", Value: "sodium", Slug: "sodium", PageURL: "https://modrinth.com/mod/sodium"}},
+		{"https://modrinth.com/mod/sodium/version/mc1.21.1-0.6.0+fabric", "modrinth", mods.Ref{Source: "modrinth", Value: "sodium:mc1.21.1-0.6.0+fabric", Slug: "sodium", Fixed: true, PageURL: "https://modrinth.com/mod/sodium"}},
+		{"https://modrinth.com/mod/sodium/version/AbCd1234", "modrinth", mods.Ref{Source: "modrinth", Value: "sodium:AbCd1234", Slug: "sodium", Fixed: true, PageURL: "https://modrinth.com/mod/sodium"}},
+		{"sodium", "modrinth", mods.Ref{Source: "modrinth", Value: "sodium", Slug: "sodium", PageURL: "https://modrinth.com/project/sodium"}},
+		{"AANobbMI", "modrinth", mods.Ref{Source: "modrinth", Value: "AANobbMI", PageURL: "https://modrinth.com/project/AANobbMI"}},
+		{cf + "jei", "modrinth", mods.Ref{Source: "curseforge", Value: cf + "jei", Slug: "jei", PageURL: cf + "jei"}},
+		{"curseforge.com/minecraft/mc-mods/JEI/?x=1", "modrinth", mods.Ref{Source: "curseforge", Value: cf + "jei", Slug: "jei", PageURL: cf + "jei"}},
+		{"https://www.curseforge.com/minecraft/bukkit-plugins/worldedit", "modrinth", mods.Ref{Source: "curseforge", Value: "https://www.curseforge.com/minecraft/bukkit-plugins/worldedit", Slug: "worldedit", PageURL: "https://www.curseforge.com/minecraft/bukkit-plugins/worldedit"}},
+		{cf + "jei/files/4593548", "modrinth", mods.Ref{Source: "curseforge", Value: "jei:4593548", Slug: "jei", Fixed: true, PageURL: cf + "jei"}},
+		{"curseforge:jei", "modrinth", mods.Ref{Source: "curseforge", Value: "jei", Slug: "jei"}},
+		{"curseforge:238222", "modrinth", mods.Ref{Source: "curseforge", Value: "238222"}},
+		{"jei", "curseforge", mods.Ref{Source: "curseforge", Value: "jei", Slug: "jei"}},
+	}
+	for _, c := range ok {
+		got, err := mods.ParseRef(c.in, c.def)
+		if err != nil || got != c.want {
+			t.Errorf("ParseRef(%q) = %+v, %v; want %+v", c.in, got, err, c.want)
+		}
+	}
+	bad := []string{
+		"", "   ", "https://evil.example/mod/x", "https://modrinth.com/user/x", "https://modrinth.com/mod/",
+		"https://modrinth.com/mod/sodium/gallery", "https://modrinth.com/mod/sodium/version/",
+		"so dium", "x", "https://www.curseforge.com/minecraft/modpacks/atm9", cf + "jei/files/abc",
+		"https://modrinth.com.evil.example/mod/sodium", "https://user@modrinth.com/mod/sodium",
+		"curseforge:", "ftp://modrinth.com/mod/sodium", "../../etc/passwd", "sodium,lithium",
+	}
+	for _, in := range bad {
+		if got, err := mods.ParseRef(in, "modrinth"); !errors.Is(err, mods.ErrRefInvalid) {
+			t.Errorf("ParseRef(%q) = %+v, %v; want ErrRefInvalid", in, got, err)
+		}
+	}
+}
