@@ -433,6 +433,33 @@ func (s *Service) fileChanged(ctx context.Context, id string, m InstalledMod, ac
 
 // noteStart records, once per container start, when it started and how many
 // jars it runs with (for the Mods tab and the server cards).
+// countJars counts the active jar files without opening them: it runs in the
+// supervisor sweep, and a modpack can hold hundreds.
+func (s *Service) countJars(sv Server) int {
+	root, err := s.dataRoot(sv.ID)
+	if err != nil {
+		return 0
+	}
+	defer func() { _ = root.Close() }()
+	folder := modsFolder(sv)
+	dir, err := root.Open(folder)
+	if err != nil {
+		return 0
+	}
+	names, _ := dir.Readdirnames(-1)
+	_ = dir.Close()
+	n := 0
+	for _, name := range names {
+		if !jarName(name) || !strings.HasSuffix(name, ".jar") {
+			continue
+		}
+		if info, err := root.Lstat(folder + "/" + name); err == nil && info.Mode().IsRegular() {
+			n++
+		}
+	}
+	return n
+}
+
 func (s *Service) noteStart(ctx context.Context, sv Server, startedAt time.Time) {
 	stamp := startedAt.UTC().Format(time.RFC3339Nano)
 	var last sql.NullString
@@ -440,14 +467,7 @@ func (s *Service) noteStart(ctx context.Context, sv Server, startedAt time.Time)
 	if last.String == stamp {
 		return
 	}
-	n := 0
-	if files, err := s.scanJars(sv); err == nil {
-		for _, f := range files {
-			if f.enabled {
-				n++
-			}
-		}
-	}
+	n := s.countJars(sv)
 	_, _ = s.DB.ExecContext(ctx, `UPDATE servers SET last_start_at = ?, mod_count = ? WHERE id = ?`, stamp, n, sv.ID)
 	if sv.Pack != nil {
 		s.learnPackVersion(ctx, sv)

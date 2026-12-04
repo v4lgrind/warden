@@ -42,3 +42,22 @@ func TestJarMetaCacheForgetsOldFiles(t *testing.T) {
 		t.Fatalf("%d cached entries, want 1", n)
 	}
 }
+
+// Counting the jars at a start opens none of them (a modpack can hold hundreds).
+func TestCountJarsReadsNoMetadata(t *testing.T) {
+	s := &Service{DataDir: t.TempDir()}
+	sv := Server{ID: "count-test", Type: "fabric"}
+	dir := filepath.Join(s.dataPath(sv.ID), "mods")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"a.jar", "b.jar", "c.jar.disabled", "notes.txt"} {
+		_ = os.WriteFile(filepath.Join(dir, name), []byte("x"), 0o644)
+	}
+	if n := s.countJars(sv); n != 2 {
+		t.Fatalf("count = %d", n)
+	}
+	if n := cachedFor(sv.ID); n != 0 {
+		t.Fatalf("%d jars read", n)
+	}
+}
