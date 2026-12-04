@@ -220,7 +220,8 @@
     "pack_file_missing": "The sent file expired: send it again.",
     "pack_file_invalid": "This file is not a modpack (.mrpack or .zip).",
     "pack_source_invalid": "Choose Modrinth or CurseForge.",
-    "preview_unavailable": "Preview available for Modrinth only."
+    "preview_unavailable": "Preview available for Modrinth only.",
+    "image_pull_failed": "The Docker image for this version could not be downloaded: nothing changed. Check the machine's Internet connection."
   },
   "danger": {
     "title": "Delete this server",

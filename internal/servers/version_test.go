@@ -264,3 +264,33 @@ func TestChangeVersionOfStoppedServerStaysStopped(t *testing.T) {
 		t.Fatal("a server the admin stopped was started by a version change")
 	}
 }
+
+func TestChangeVersionPullFailureLeavesServerAsBefore(t *testing.T) {
+	e := versionsEnv(t)
+	c0, _ := e.eng.Container("warden-survie")
+	e.eng.PullErr = errors.New("no network")
+	if err := e.svc.ChangeVersion(ctx(), "survie", target("1.20.4")); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	v := e.state(t, "survie")
+	c, _ := e.eng.Container("warden-survie")
+	if v.MCVersion != "26.2" || c.Spec.Image != c0.Spec.Image || !c.State.Running || v.VersionChange != nil {
+		t.Fatalf("version=%s image=%s running=%v change=%+v", v.MCVersion, c.Spec.Image, c.State.Running, v.VersionChange)
+	}
+	if e.eng.CallCount("stop warden-survie") != 0 {
+		t.Fatal("stopped the server although the new image could not be pulled")
+	}
+	var n int
+	_ = e.svc.DB.QueryRow(`SELECT COUNT(*) FROM events WHERE kind = 'version_failed'`).Scan(&n)
+	var backups int
+	_ = e.svc.DB.QueryRow(`SELECT COUNT(*) FROM backups WHERE kind = 'upgrade'`).Scan(&backups)
+	if n != 1 || backups != 0 {
+		t.Fatalf("version_failed=%d upgrade backups=%d", n, backups)
+	}
+	var details string
+	_ = e.svc.DB.QueryRow(`SELECT details FROM events WHERE kind = 'version_failed'`).Scan(&details)
+	if !strings.Contains(details, `"reason":"image_pull_failed"`) {
+		t.Fatalf("version_failed = %q", details)
+	}
+}

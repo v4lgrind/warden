@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -23,6 +24,9 @@ const (
 
 // ErrNoVersionChange: nothing to go back to (code no_version_change).
 var ErrNoVersionChange = errors.New("servers: no version change to undo")
+
+// ErrImagePull: the image of the new version could not be downloaded.
+var ErrImagePull = errors.New("servers: image pull failed")
 
 // VersionTarget is where a server goes: a Minecraft version, or for a
 // modpack server a pack version (CurseForge also needs its Minecraft version).
@@ -226,6 +230,10 @@ func (s *Service) stopForVersion(ctx context.Context, id string) (bool, error) {
 
 func (s *Service) changeVersion(ctx context.Context, sv Server, plan versionPlan) error {
 	id := sv.ID
+	// Downloaded while the server still runs: a failed pull changes nothing.
+	if err := s.Engine.EnsureImage(ctx, plan.image); err != nil {
+		return fmt.Errorf("%w: %v", ErrImagePull, err)
+	}
 	wasRunning, err := s.stopForVersion(ctx, id)
 	if err != nil {
 		return err
