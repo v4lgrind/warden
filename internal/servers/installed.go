@@ -136,6 +136,8 @@ func (s *Service) scanJars(sv Server) ([]jarFile, error) {
 	}
 	slices.SortFunc(names, func(a, b string) int { return strings.Compare(strings.ToLower(a), strings.ToLower(b)) })
 	var out []jarFile
+	seen := map[string]bool{}
+	defer func() { jarMetas.keep(sv.ID, seen) }()
 	for _, name := range names {
 		if !jarName(name) {
 			continue
@@ -145,14 +147,30 @@ func (s *Service) scanJars(sv Server) ([]jarFile, error) {
 			continue
 		}
 		jf := jarFile{name: name, enabled: strings.HasSuffix(name, ".jar")}
-		jf.meta, jf.err = s.jarMeta(root, sv.ID, folder+"/"+name, info)
+		key := metaKey(sv.ID, folder+"/"+name, info)
+		seen[key] = true
+		jf.meta, jf.err = s.jarMeta(root, key, folder+"/"+name, info)
 		out = append(out, jf)
 	}
 	return out, nil
 }
 
-func (s *Service) jarMeta(root *os.Root, id, rel string, info fs.FileInfo) (modmeta.Meta, error) {
-	key := fmt.Sprintf("%s\x00%s\x00%d\x00%d", id, rel, info.Size(), info.ModTime().UnixNano())
+func metaKey(id, rel string, info fs.FileInfo) string {
+	return fmt.Sprintf("%s\x00%s\x00%d\x00%d", id, rel, info.Size(), info.ModTime().UnixNano())
+}
+
+// keep drops the server's entries that its last scan did not see.
+func (c *metaCache) keep(id string, seen map[string]bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for k := range c.m {
+		if strings.HasPrefix(k, id+"\x00") && !seen[k] {
+			delete(c.m, k)
+		}
+	}
+}
+
+func (s *Service) jarMeta(root *os.Root, key, rel string, info fs.FileInfo) (modmeta.Meta, error) {
 	jarMetas.mu.Lock()
 	c, ok := jarMetas.m[key]
 	jarMetas.mu.Unlock()
@@ -346,7 +364,7 @@ func (s *Service) ModIcon(ctx context.Context, id, file string) ([]byte, error) 
 	if err != nil {
 		return nil, ErrNotFound
 	}
-	meta, err := s.jarMeta(root, id, rel, info)
+	meta, err := s.jarMeta(root, metaKey(id, rel, info), rel, info)
 	if err != nil || meta.Icon == nil {
 		return nil, ErrNotFound
 	}
