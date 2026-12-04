@@ -1,0 +1,11 @@
+[mc-image-helper] 18:02:11.204 INFO  : Downloading modpack files
+[mc-image-helper] 18:02:14.877 WARN  : The authors of the mod 'Toast Manager' have disallowed project distribution. Manually download the file 'ToastManager-1.18.2-1.0.1' from https://www.curseforge.com/minecraft/mc-mods/toast-manager and supply via downloads repo or separately.
+[mc-image-helper] 18:02:15.031 WARN  : The authors of the mod 'Display Case' have disallowed project distribution. Manually download the file 'Display Case 1.0.6' from https://www.curseforge.com/minecraft/mc-mods/display-case and supply via downloads repo or separately.
+Some mod authors disallow automated downloads.
+The following need to be manually downloaded into the repo or excluded:
+Mod            Version Name               Filename                       Download page
+=============  =========================  =============================  =================================================================
+Toast Manager  ToastManager-1.18.2-1.0.1  ToastManager-1.18.2-1.0.1.jar  https://www.curseforge.com/minecraft/mc-mods/toast-manager/download/3743216
+Display Case   Display Case 1.0.6         displaycase-1.0.6.jar          https://www.curseforge.com/minecraft/mc-mods/display-case/download/3709814
+(Also written to ./MODS_NEED_DOWNLOAD.txt)
+[init] 2026-12-04 18:02:15+00:00 ERROR Failed to auto-install CurseForge modpack

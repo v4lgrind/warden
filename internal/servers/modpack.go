@@ -238,47 +238,6 @@ func packEnv(p PackInfo) map[string]string {
 
 func (s *Service) downloadsDir(id string) string { return filepath.Join(s.serverDir(id), "downloads") }
 
-// UploadPackFile stores a file the modpack cannot download itself (not
-// redistributable); the image reads it from /downloads.
-func (s *Service) UploadPackFile(ctx context.Context, id, name string, r io.Reader) error {
-	if _, err := s.load(ctx, id); err != nil {
-		return err
-	}
-	ext := strings.ToLower(filepath.Ext(name))
-	if name == "" || name == ext || strings.ContainsAny(name, `/\`) || strings.HasPrefix(name, ".") || (ext != ".jar" && ext != ".zip") {
-		return FieldError{"file", "file_name_invalid"}
-	}
-	dir := s.downloadsDir(id)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = root.Close() }()
-	tmp := ".upload-" + name
-	f, err := root.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o644)
-	if err != nil {
-		return err
-	}
-	n, err := io.Copy(f, io.LimitReader(r, maxPackUpload+1))
-	if cerr := f.Close(); err == nil {
-		err = cerr
-	}
-	if err == nil && n > maxPackUpload {
-		err = FieldError{"file", "file_too_large"}
-	}
-	if err != nil {
-		_ = root.Remove(tmp)
-		return err
-	}
-	if err := root.Rename(tmp, name); err != nil {
-		return err
-	}
-	s.record(ctx, "server.pack_file", id, map[string]any{"file": name, "sizeBytes": n})
-	return nil
-}
 
 // PreviewPack describes a Modrinth modpack before creating a server from it.
 func (s *Service) PreviewPack(ctx context.Context, ref, version string) (modrinth.PackVersion, error) {

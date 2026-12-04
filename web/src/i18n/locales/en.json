@@ -13,7 +13,7 @@
     "crashed_plain": "The server stopped.",
     "ready": "Ready: players can join on port {port}.",
     "unresponsive": "Not responding for {minutes} min",
-    "crashed_image": "Warden does not relaunch it: fix the mod at fault, then start it."
+    "crashed_image": "Warden does not relaunch it: fix the cause, then start it."
   },
   "fleet": {
     "players": "No players online. | {n} player online. | {n} players online.",
@@ -622,13 +622,17 @@
     "masked": "Passwords are hidden here; the downloaded file has them."
   },
   "image_failure": {
-    "title": "The server did not start: the Docker image could not prepare the mods.",
+    "title": "The Docker image could not prepare the server: it did not start.",
     "project_not_found": "Modrinth does not know “{subject}”.",
     "no_compatible_version": "{subject} does not exist for {version}.",
     "missing_dependency": "{subject} needs {needs}, which is missing.",
     "unknown": "A mod could not be installed: the logs say which.",
     "remove": "Remove {name}",
     "add": "Add {name}",
-    "open_mods": "Open mods"
+    "open_mods": "Open mods",
+    "setup_failed": "The container stopped before launching Minecraft: the logs say why.",
+    "manual_download_needed": "The authors of these mods forbid automated downloads. Download each file from its page, put it in the {folder} folder of Warden’s data, then start the server.",
+    "manual_download_needed_mod": "The author of {subject} forbids automated downloads. Remove it, or get it from Modrinth.",
+    "download_page": "Download page"
   }
 }

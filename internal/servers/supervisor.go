@@ -1,6 +1,7 @@
 package servers
 
 import (
+	"errors"
 	"warden/internal/imagelog"
 
 	"bufio"
@@ -123,8 +124,12 @@ func (s *Service) observe(ctx context.Context, id string) {
 		}
 		s.markExitSeen(ctx, id, st.FinishedAt)
 		if !obs.Expected && !st.OOMKilled && st.ExitCode != 0 {
+			// The log text only names what failed; the exit before Minecraft
+			// opened its log is what tells an image failure from a crash.
 			if f, ok := imagelog.Classify(s.logTail(ctx, id)); ok {
 				obs.Image = &f
+			} else if !s.minecraftStarted(id, st.StartedAt) {
+				obs.Image = &imagelog.Failure{Code: imagelog.SetupFailed}
 			}
 		}
 	} else {
@@ -344,4 +349,24 @@ func (s *Service) hints(ctx context.Context, sv Server, st docker.State) StateHi
 		h.ExitHandled = s.exitSeen(ctx, sv.ID, st.FinishedAt)
 	}
 	return h
+}
+
+// minecraftStarted: Minecraft opened logs/latest.log during this run of the
+// container. The image prepares everything (downloads, mods, modpack) before
+// starting Minecraft, so an exit without it is the image failing. Unknown
+// cases count as started: they stay ordinary crashes.
+func (s *Service) minecraftStarted(id string, startedAt time.Time) bool {
+	if startedAt.IsZero() {
+		return true
+	}
+	root, err := s.dataRoot(id)
+	if err != nil {
+		return true
+	}
+	defer func() { _ = root.Close() }()
+	info, err := root.Stat("logs/latest.log")
+	if errors.Is(err, fs.ErrNotExist) {
+		return false
+	}
+	return err != nil || !info.ModTime().Before(startedAt)
 }

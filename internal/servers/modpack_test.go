@@ -3,7 +3,6 @@ package servers_test
 import (
 	"archive/zip"
 	"bytes"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -184,25 +183,20 @@ func TestPackServerMCVersionLearnedFromLog(t *testing.T) {
 	}
 }
 
-func TestDownloadsDirMountedAndUploadsConfined(t *testing.T) {
+// The image reads files to download by hand from /downloads.
+func TestDownloadsDirMountedForPacks(t *testing.T) {
 	e := newEnv(t)
 	if _, err := e.svc.Create(ctx(), packInput(servers.PackInput{Source: "curseforge", Ref: "atm", MCVersion: "26.3"})); err != nil {
 		t.Fatal(err)
 	}
 	e.svc.Wait()
-	if err := e.svc.UploadPackFile(ctx(), "survie", "OptiFine_1.21.jar", strings.NewReader("jar")); err != nil {
-		t.Fatal(err)
+	dir := filepath.Join(e.dataDir, "servers", "survie", "downloads")
+	if c, _ := e.eng.Container("warden-survie"); c.Spec.DownloadsDir != dir {
+		t.Fatalf("downloads = %q", c.Spec.DownloadsDir)
 	}
-	if b, err := os.ReadFile(filepath.Join(e.dataDir, "servers", "survie", "downloads", "OptiFine_1.21.jar")); err != nil || string(b) != "jar" {
-		t.Fatalf("b=%q err=%v", b, err)
-	}
-	for _, bad := range []string{"../x.jar", "a/b.jar", "x.exe", "", ".jar"} {
-		if err := e.svc.UploadPackFile(ctx(), "survie", bad, strings.NewReader("x")); fieldErr(t, err).Code != "file_name_invalid" {
-			t.Errorf("%q: %v", bad, err)
-		}
-	}
-	if err := e.svc.UploadPackFile(ctx(), "nope", "x.jar", strings.NewReader("x")); !errors.Is(err, servers.ErrNotFound) {
-		t.Fatalf("unknown server: %v", err)
+	// Created by Warden, so it belongs to Warden's user and not to root.
+	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
+		t.Fatalf("downloads dir: %v", err)
 	}
 	// Non-modpack servers get no /downloads mount.
 	e2 := newEnv(t)

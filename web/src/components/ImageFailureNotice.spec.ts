@@ -82,4 +82,37 @@ describe('ImageFailureNotice', () => {
     const { w } = await notice({ ...base, imageFailure: { code: 'no_compatible_version', subject: 'Sodium' } })
     expect(w.get('[data-test="image-failure"]').text()).toContain('Sodium does not exist for 26.4.')
   })
+
+  it('setup_failed : arrêt avant Minecraft, sans mod nommé', async () => {
+    const { w } = await notice({ ...base, imageFailure: { code: 'setup_failed', subject: '' } })
+    const text = w.get('[data-test="image-failure"]').text()
+    expect(text).toContain('L’image Docker n’a pas pu préparer le serveur')
+    expect(text).toContain('Le conteneur s’est arrêté avant de lancer Minecraft : les logs disent pourquoi.')
+    expect(w.find('[data-test="image-remove"]').exists()).toBe(false)
+  })
+
+  it('manual_download_needed : chaque fichier avec son lien, et où le déposer', async () => {
+    const files = [
+      { mod: 'Toast Manager', file: 'ToastManager-1.18.2-1.0.1.jar', url: 'https://www.curseforge.com/minecraft/mc-mods/toast-manager/download/3743216' },
+      { mod: 'Display Case', file: 'displaycase-1.0.6.jar', url: 'https://www.curseforge.com/minecraft/mc-mods/display-case/download/3709814' },
+    ]
+    const pack = { source: 'curseforge', ref: 'all-of-fabric-5', name: 'All of Fabric 5', versionLabel: '', loader: 'fabric', pageUrl: '' }
+    const { w } = await notice({ ...base, pack, imageFailure: { code: 'manual_download_needed', subject: 'Toast Manager', files } })
+    const text = w.get('[data-test="image-failure"]').text()
+    expect(text).toContain('Les auteurs de ces mods interdisent leur téléchargement automatique')
+    expect(text).toContain('servers/test-fabric/downloads')
+    const links = w.findAll('[data-test="manual-file"] a')
+    expect(links.map((a) => a.attributes('href'))).toEqual(files.map((f) => f.url))
+    expect(links[0]!.attributes('target')).toBe('_blank')
+    expect(links[0]!.attributes('rel')).toContain('noopener')
+    expect(w.findAll('[data-test="manual-file"]')[1]!.text()).toContain('Display Case')
+    expect(w.findAll('[data-test="manual-file"]')[1]!.text()).toContain('displaycase-1.0.6.jar')
+  })
+
+  it('manual_download_needed hors modpack : propose de retirer le mod', async () => {
+    const files = [{ mod: 'Sodium', file: 'sodium.jar', url: 'https://www.curseforge.com/minecraft/mc-mods/sodium' }]
+    const { w } = await notice({ ...base, pack: null, imageFailure: { code: 'manual_download_needed', subject: 'Sodium', files } })
+    expect(w.get('[data-test="image-failure"]').text()).toContain('Retire-le, ou prends-le sur Modrinth.')
+    expect(w.get('[data-test="image-remove"]').text()).toBe('Retirer Sodium')
+  })
 })

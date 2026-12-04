@@ -7,8 +7,6 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -79,17 +77,6 @@ func TestCreateModpackAPI(t *testing.T) {
 		t.Fatalf("cf without version %d %s", code, out)
 	}
 
-	ctype, payload = multipartBody(t, "OptiFine.jar", []byte("jar"))
-	if code, out := raw(t, e, "POST", "/api/servers/survie/downloads", ctype, payload); code != 204 {
-		t.Fatalf("downloads %d %s", code, out)
-	}
-	if _, err := os.Stat(filepath.Join(e.svc.DataDir, "servers", "survie", "downloads", "OptiFine.jar")); err != nil {
-		t.Fatal(err)
-	}
-	ctype, payload = multipartBody(t, "notes.txt", []byte("x"))
-	if code, out := raw(t, e, "POST", "/api/servers/survie/downloads", ctype, payload); code != 422 || !strings.Contains(out, "file_name_invalid") {
-		t.Fatalf("bad name %d %s", code, out)
-	}
 	ctype, payload = multipartBody(t, "x.exe", []byte("x"))
 	if code, out := raw(t, e, "POST", "/api/servers/packfile", ctype, payload); code != 422 || !strings.Contains(out, "pack_file_invalid") {
 		t.Fatalf("bad pack file %d %s", code, out)

@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -263,6 +265,15 @@ func (e *Engine) Start(_ context.Context, name string) error {
 	}
 	c.State.Running, c.State.Health, c.State.ExitCode, c.State.OOMKilled = true, "starting", 0, false
 	c.State.StartedAt = time.Now()
+	// The image starts Minecraft, which opens its log (content left alone;
+	// stamped with the start time, as a coarse file clock could predate it).
+	if c.Spec.DataDir != "" && os.MkdirAll(filepath.Join(c.Spec.DataDir, "logs"), 0o755) == nil {
+		log := filepath.Join(c.Spec.DataDir, "logs", "latest.log")
+		if f, err := os.OpenFile(log, os.O_CREATE|os.O_WRONLY, 0o644); err == nil {
+			_ = f.Close()
+		}
+		_ = os.Chtimes(log, c.State.StartedAt, c.State.StartedAt)
+	}
 	e.emitLocked(docker.Event{Name: name, Action: "start", At: c.State.StartedAt})
 	return nil
 }

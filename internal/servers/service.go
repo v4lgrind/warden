@@ -764,6 +764,13 @@ func (s *Service) provisionAndStart(ctx context.Context, sv Server, image, rcon 
 			return
 		}
 		spec := s.spec(sv, image, rcon, extra)
+		// Made here, so Docker does not create it as root.
+		if spec.DownloadsDir != "" {
+			if err := os.MkdirAll(spec.DownloadsDir, 0o755); err != nil {
+				s.setLastError(ctx, sv.ID, "create_failed")
+				return
+			}
+		}
 		if err := s.Engine.Create(ctx, spec); err != nil {
 			s.setLastError(ctx, sv.ID, "create_failed")
 			return

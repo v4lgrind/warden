@@ -166,7 +166,13 @@ La configuration de l'instance Warden vit dans un **fichier YAML**, `WARDEN_DATA
 - **Voir ce qui tourne :** chaque `.jar` du dossier `mods/` ou `plugins/` est décrit à partir de ses propres métadonnées (nom, version, auteurs, description, icône, dépendances), groupé par origine : ajouté dans Warden, dépendance, modpack, ajouté à la main. Les `.jar` ajoutés à la main ne sont jamais supprimés par Warden. Le nombre de mods apparaît sous le nom du serveur partout.
 - **Désactiver, réactiver, retirer** une entrée (prise en compte au prochain démarrage) ; un fichier ajouté à la main se désactive par renommage en `.jar.disabled` ou se supprime. Désactiver un mod dont d'autres dépendent le dit avant.
 - **Modpacks :** création depuis un modpack Modrinth (lien, identifiant ou `.mrpack`) ou CurseForge (lien ou `.zip` serveur, avec la version de Minecraft du pack, qui choisit Java). Ses mods sont listés en lecture seule.
-- **Erreurs de l'image en clair :** téléchargement raté, mod sans version compatible, dépendance manquante. Le serveur s'arrête, Warden ne le relance pas, et la page dit quel mod et propose l'action qui débloque (retirer le mod, ajouter la dépendance, revenir à la version d'avant).
+- **Erreurs de l'image en clair :** si le conteneur s'arrête avant que Minecraft ait ouvert `logs/latest.log`, c'est l'image qui n'a pas pu préparer le serveur. Ce signal ne dépend d'aucun texte. Le serveur reste arrêté : Warden ne le relance pas, ni tout de suite ni au redémarrage de la machine. Une dépendance manquante signalée par Fabric compte aussi. Quand le log contient un message connu, la page nomme le mod et propose l'action qui débloque :
+  - un mod introuvable ou sans version compatible : le retirer ;
+  - une dépendance manquante : l'ajouter ;
+  - après un changement de version : revenir à la version d'avant ;
+  - des fichiers CurseForge que leurs auteurs interdisent de télécharger automatiquement : la liste des fichiers, avec le lien de chaque page de téléchargement. Pour un modpack, on les dépose à la main dans `servers/<id>/downloads`, que l'image lit. Les envoyer depuis Warden viendra plus tard.
+
+  Sans message connu, la page dit que l'image n'a pas pu préparer le serveur et renvoie aux logs.
 - **`compose.yaml` par serveur :** copie lisible de ce que Warden donne à Docker, visible (mots de passe masqués) et téléchargeable dans Configuration › Warden. Elle permet de lancer le serveur sans Warden (`docker compose up -d` dans son dossier, Warden arrêté).
 
 ### 3.9 Changer de version de Minecraft (ou du modpack)

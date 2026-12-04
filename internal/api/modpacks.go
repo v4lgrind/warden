@@ -67,21 +67,6 @@ func (d Deps) handleStagePack(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, map[string]string{"token": token})
 }
 
-// handlePackDownload: POST /api/servers/{id}/downloads (multipart "file": a file the pack cannot download).
-func (d Deps) handlePackDownload(w http.ResponseWriter, r *http.Request) {
-	if !d.serversAvailable(w) {
-		return
-	}
-	p, ok := filePart(w, r)
-	if !ok {
-		return
-	}
-	if err := d.Servers.UploadPackFile(r.Context(), r.PathValue("id"), p.FileName(), p); err != nil {
-		writeServiceError(w, err)
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
-}
 
 func packJSON(p *servers.PackInfo) *packInfoJSON {
 	if p == nil {

@@ -39,8 +39,10 @@ const culprit = computed(() => {
 const sentence = computed(() => {
   const f = failure.value
   if (!f) return ''
-  const key = `image_failure.${f.code}`
-  return te(key) ? t(key, { subject: f.subject, needs: f.needs ?? '', version: props.server.mcVersion }) : t('image_failure.unknown')
+  // Outside a modpack there is no downloads folder: the mod has to go.
+  const key = f.code === 'manual_download_needed' && !props.server.pack ? 'image_failure.manual_download_needed_mod' : `image_failure.${f.code}`
+  const folder = `servers/${props.server.id}/downloads`
+  return te(key) ? t(key, { subject: f.subject, needs: f.needs ?? '', version: props.server.mcVersion, folder }) : t('image_failure.unknown')
 })
 
 const startAfter = (f: () => Promise<unknown>) =>
@@ -63,6 +65,13 @@ const rollback = () =>
     <div class="text">
       <p class="lead">{{ $t('image_failure.title') }}</p>
       <p>{{ sentence }}</p>
+      <ul v-if="failure.files?.length" class="files">
+        <li v-for="f in failure.files" :key="f.url" data-test="manual-file">
+          <span class="mod">{{ f.mod }}</span>
+          <code>{{ f.file }}</code>
+          <a :href="f.url" target="_blank" rel="noopener noreferrer">{{ $t('image_failure.download_page') }}</a>
+        </li>
+      </ul>
       <p v-if="action.error.value" class="error">{{ action.error.value }}</p>
     </div>
     <div class="buttons">
@@ -102,6 +111,27 @@ const rollback = () =>
 }
 .lead {
   font-weight: 800;
+}
+.files {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  margin: var(--s-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.files li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--s-2);
+}
+.files .mod {
+  font-weight: 700;
+}
+.files code {
+  overflow-wrap: anywhere;
+  color: var(--ink-2);
 }
 .buttons {
   display: flex;

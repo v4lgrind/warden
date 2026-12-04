@@ -2,6 +2,8 @@ package servers_test
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -226,5 +228,42 @@ func TestImageFailureIsNotRelaunched(t *testing.T) {
 	e.svc.Wait()
 	if v := e.state(t, "survie"); v.ImageFailure != nil || v.Crash != "" {
 		t.Fatalf("after start: crash=%q image=%+v", v.Crash, v.ImageFailure)
+	}
+}
+
+// An exit before Minecraft opened its log is the image failing to prepare the
+// server, whatever the image printed: not relaunched.
+func TestExitBeforeMinecraftIsAnImageFailure(t *testing.T) {
+	for name, prepare := range map[string]func(log string) error{
+		"no log":    os.Remove,
+		"stale log": func(log string) error { old := time.Now().Add(-time.Hour); return os.Chtimes(log, old, old) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newEnv(t)
+			running(t, e)
+			supervised(t, e)
+			if err := prepare(filepath.Join(e.dataDir, "servers", "survie", "data", "logs", "latest.log")); err != nil {
+				t.Fatal(err)
+			}
+			e.eng.Exit("warden-survie", 1)
+			waitFor(t, "image failure", func() bool { return e.state(t, "survie").State == servers.StateCrashed })
+			time.Sleep(50 * time.Millisecond)
+			v := e.state(t, "survie")
+			if e.running("warden-survie") || e.attempts(t) != 0 || v.Crash != "image:setup_failed" || v.ImageFailure == nil {
+				t.Fatalf("attempts=%d crash=%q image=%+v", e.attempts(t), v.Crash, v.ImageFailure)
+			}
+		})
+	}
+}
+
+// Once Minecraft has written its log, an exit is a crash: relaunched.
+func TestExitAfterMinecraftStartedIsACrash(t *testing.T) {
+	e := newEnv(t)
+	running(t, e)
+	supervised(t, e)
+	e.eng.Exit("warden-survie", 1)
+	waitFor(t, "relaunch", func() bool { return e.attempts(t) == 1 })
+	if v := e.state(t, "survie"); v.ImageFailure != nil {
+		t.Fatalf("image = %+v", v.ImageFailure)
 	}
 }

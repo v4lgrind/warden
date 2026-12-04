@@ -12,3 +12,15 @@ Recorded by `internal/servers/image_integration_test.go` (`-tags integration`,
 - `CURSEFORGE_FILES=<page link>` works without `CF_API_KEY` (key built into the image).
 - `CURSEFORGE_FILES` does not resolve dependencies: Fabric itself refuses to start, exit code 1 (`cf_missing_dependency.log`: "Mod 'Chunky' (chunky) 1.5.66 requires version 0.150.0 or later of fabric-api, which is missing!").
 - Image log lines carry ANSI colour codes: strip them before matching.
+
+Recorded 2026-12-04 by hand (`docker run`, `itzg/minecraft-server:java17`):
+
+- `cf_file_missing_dependency.log`: `CURSEFORGE_FILES` Craftable Smithing Templates on Fabric 1.20.1. The mod downloads; Fabric then stops with "requires any version of fabric-api, which is missing!", exit code 1, after `logs/latest.log` was written.
+- `cf_pack_missing_dependency.log`: `AUTO_CURSEFORGE` All of Fabric 5 (1.18.2). Same Fabric message, "requires version 10.0.2 or later of enchdesc".
+- Both were reported in 2024 as "authors disallowed distribution"; both downloaded fine on this date, so no pack needing manual downloads was found.
+
+`manual_download.log` is **not recorded**. It is rebuilt from mc-image-helper's source
+(`CurseForgeInstaller.handleFileNeedingManualDownload`, `InstallCurseForgeCommand.buildTabularOutput`,
+`TabularOutput`) and from the logs in itzg/docker-minecraft-server issues #2735 and #3150. The mod names come
+from #2735; the file ids are placeholders. In that case `start-deployAutoCF` exits with code 1 before
+Minecraft starts, so Warden reports an image failure even if this text changes.

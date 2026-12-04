@@ -40,7 +40,7 @@ export interface ServerSummary {
   /** Loader, active jars at the last start (null until counted) and modpack; null for vanilla. */
   mods?: { loader: string; count: number | null; pack: { name: string; version: string } | null } | null
   /** The image could not get a mod: the server is not relaunched (null: none). */
-  imageFailure?: { code: string; subject: string; needs?: string } | null
+  imageFailure?: { code: string; subject: string; needs?: string; files?: { mod: string; file: string; url: string }[] } | null
   /** The last version change, while "Revenir à" can undo it. */
   versionChange?: { from: string; to: string; at: string } | null
   /** The modpack of a "modpack" server. */

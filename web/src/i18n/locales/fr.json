@@ -13,7 +13,7 @@
     "crashed_plain": "Le serveur s'est arrêté.",
     "ready": "Prêt : les joueurs peuvent se connecter sur le port {port}.",
     "unresponsive": "Ne répond plus depuis {minutes} min",
-    "crashed_image": "Warden ne le relance pas : règle le mod en cause, puis démarre-le."
+    "crashed_image": "Warden ne le relance pas : corrige la cause, puis démarre-le."
   },
   "fleet": {
     "players": "Aucun joueur connecté. | {n} joueur connecté. | {n} joueurs connectés.",
@@ -622,13 +622,17 @@
     "masked": "Les mots de passe sont masqués ici ; le fichier téléchargé les contient."
   },
   "image_failure": {
-    "title": "Le serveur n’a pas démarré : l’image Docker n’a pas pu préparer les mods.",
+    "title": "L’image Docker n’a pas pu préparer le serveur : il n’a pas démarré.",
     "project_not_found": "Modrinth ne connaît pas « {subject} ».",
     "no_compatible_version": "{subject} n’existe pas pour {version}.",
     "missing_dependency": "{subject} a besoin de {needs}, qui manque.",
     "unknown": "Un mod n’a pas pu être installé : les logs disent lequel.",
     "remove": "Retirer {name}",
     "add": "Ajouter {name}",
-    "open_mods": "Ouvrir les mods"
+    "open_mods": "Ouvrir les mods",
+    "setup_failed": "Le conteneur s’est arrêté avant de lancer Minecraft : les logs disent pourquoi.",
+    "manual_download_needed": "Les auteurs de ces mods interdisent leur téléchargement automatique. Télécharge chaque fichier depuis sa page, dépose-le dans le dossier {folder} des données de Warden, puis démarre le serveur.",
+    "manual_download_needed_mod": "L’auteur de {subject} interdit son téléchargement automatique. Retire-le, ou prends-le sur Modrinth.",
+    "download_page": "Page de téléchargement"
   }
 }

@@ -300,3 +300,33 @@ func TestComposeRunsWithoutWarden(t *testing.T) {
 	}
 	compose("down")
 }
+
+// An image failure whose message Warden does not know is still one: the
+// container stops before Minecraft opens its log, and is not relaunched.
+func TestSetupFailureWithoutKnownMessageOnRealServer(t *testing.T) {
+	svc, id := fabricOnline(t, j4To)
+	supervise(t, svc)
+	ctx := audit.WithActor(context.Background(), "integration")
+	if err := svc.Stop(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	waitState(t, svc, id, servers.StateStopped, 2*time.Minute)
+	ref, err := mods.ParseRef("https://www.curseforge.com/minecraft/mc-mods/warden-does-not-exist-xyz", mods.Modrinth)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.AddMod(ctx, id, ref, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.Start(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	v := waitView(t, svc, id, 6*time.Minute, "image failure", func(v servers.View) bool { return v.ImageFailure != nil })
+	if v.ImageFailure.Code != "setup_failed" || v.State != servers.StateCrashed {
+		t.Fatalf("image failure: %+v in state %s", v.ImageFailure, v.State)
+	}
+	time.Sleep(75 * time.Second)
+	if n := countEvents(t, svc, id, servers.EventCrash); n != 0 {
+		t.Fatalf("%d crash events: relaunched", n)
+	}
+}
