@@ -33,8 +33,12 @@ const store = useServersStore()
 const errorText = useErrorText()
 const configText = useConfigText()
 
-const TYPES = ['vanilla', 'paper', 'fabric', 'neoforge', 'modpack'] as const
+const TYPES = ['vanilla', 'paper', 'fabric', 'neoforge'] as const
 type ServerType = (typeof TYPES)[number]
+// An empty server of a type, or a modpack (which brings its own loader and version).
+const start = ref<'empty' | 'modpack'>('empty')
+const fromPack = computed(() => start.value === 'modpack')
+const effectiveType = computed(() => (fromPack.value ? 'modpack' : type.value))
 const type = ref<ServerType>('vanilla')
 const defaults = ref<Defaults | null>(null)
 const name = ref('')
@@ -98,7 +102,7 @@ async function previewPack() {
   packPreview.value = null
   delete errors.value['pack.ref']
   const ref = packRef.value.trim()
-  if (type.value !== 'modpack' || packSource.value !== 'modrinth' || !ref) return
+  if (!fromPack.value || packSource.value !== 'modrinth' || !ref) return
   try {
     const q = `source=modrinth&ref=${encodeURIComponent(ref)}&version=${encodeURIComponent(packVersion.value.trim())}`
     packPreview.value = await api<PackPreview>('GET', `/api/modpacks/preview?${q}`)
@@ -139,7 +143,7 @@ const canSubmit = computed(
   () =>
     eula.value &&
     name.value.trim() !== '' &&
-    (type.value === 'modpack' ? packReady.value : version.value !== '') &&
+    (fromPack.value ? packReady.value : version.value !== '') &&
     !busy.value &&
     !uploading.value,
 )
@@ -148,11 +152,16 @@ const FIELD: Record<string, string> = { memoryMb: 'memory', file: 'pack.upload' 
 
 async function loadVersions() {
   try {
+    // A CurseForge pack asks for its Minecraft version among the stable releases.
     const path =
-      type.value === 'vanilla' ? (snapshots.value ? '/api/versions?snapshots=1' : '/api/versions') : `/api/versions?type=${type.value}`
+      fromPack.value || type.value === 'vanilla'
+        ? snapshots.value && !fromPack.value
+          ? '/api/versions?snapshots=1'
+          : '/api/versions'
+        : `/api/versions?type=${type.value}`
     const list = await api<VersionList>('GET', path)
     versions.value = list.versions
-    if (type.value !== 'modpack' && !list.versions.some((v) => v.id === version.value)) version.value = list.latest
+    if (!fromPack.value && !list.versions.some((v) => v.id === version.value)) version.value = list.latest
   } catch (e) {
     formError.value = errorText(e)
   }
@@ -173,7 +182,7 @@ onMounted(async () => {
   }
 })
 watch(snapshots, loadVersions)
-watch(type, async (t) => {
+watch(effectiveType, async (t) => {
   snapshots.value = false
   version.value = ''
   if (defaults.value) memoryGb.value = String((defaults.value.memoryMb[t] ?? 2048) / 1024)
@@ -186,7 +195,7 @@ async function submit() {
   formError.value = ''
   busy.value = true
   try {
-    const modpack = type.value === 'modpack'
+    const modpack = fromPack.value
     const pack = modpack
       ? Object.fromEntries(
           Object.entries({
@@ -200,7 +209,7 @@ async function submit() {
       : undefined
     const created = await store.create({
       name: name.value.trim(),
-      type: type.value,
+      type: effectiveType.value,
       version: modpack ? '' : version.value,
       ...(pack ? { pack: pack as { source: PackSource } } : {}),
       memoryMb: Math.round(Number(String(memoryGb.value).replace(',', '.')) * 1024),
@@ -233,7 +242,15 @@ async function submit() {
       <h1>{{ $t('create.title') }}</h1>
       <p class="lead">{{ $t('create.lead') }}</p>
 
-      <fieldset class="types">
+      <fieldset class="segmented start" data-test="start">
+        <legend class="visually-hidden">{{ $t('create.start.label') }}</legend>
+        <label v-for="st in ['empty', 'modpack'] as const" :key="st" :class="{ on: start === st }">
+          <input v-model="start" type="radio" name="start" :value="st" />
+          {{ $t(`create.start.${st}`) }}
+        </label>
+      </fieldset>
+
+      <fieldset v-if="!fromPack" class="types">
         <legend>{{ $t('create.type') }}</legend>
         <label v-for="tp in TYPES" :key="tp" class="type" :class="{ on: type === tp }">
           <input v-model="type" type="radio" name="type" :value="tp" />
@@ -244,7 +261,7 @@ async function submit() {
 
       <TextField v-model="name" name="name" :label="$t('create.name')" :hint="$t('create.name_hint')" :error="errors.name" />
 
-      <template v-if="type === 'modpack'">
+      <template v-if="fromPack">
         <fieldset class="segmented" data-test="pack-source">
           <legend>{{ $t('create.pack.source') }}</legend>
           <label v-for="src in ['modrinth', 'curseforge'] as const" :key="src" :class="{ on: packSource === src }">
@@ -321,7 +338,7 @@ async function submit() {
           name="memory"
           type="number"
           :label="$t('create.memory')"
-          :hint="$t(`create.memory_hints.${type}`)"
+          :hint="$t(`create.memory_hints.${effectiveType}`)"
           :error="errors.memory"
         />
         <TextField v-model="port" name="port" type="number" :label="$t('create.port')" :hint="$t('create.port_hint')" :error="errors.port" />

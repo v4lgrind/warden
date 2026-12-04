@@ -182,9 +182,11 @@ describe('CreateServerView — modpack', () => {
       'GET /api/modpacks/preview': () => [200, preview],
       'POST /api/servers': () => [202, { ...fixtureServers[0], id: 'cobble' }],
     })
-    await w.get('input[name="type"][value="modpack"]').setValue(true)
+    await w.get('input[name="start"][value="modpack"]').setValue(true)
     await flushPromises()
     expect(w.find('select[name="version"]').exists()).toBe(false)
+    // The pack brings its loader: no server type to pick.
+    expect(w.find('input[name="type"]').exists()).toBe(false)
     expect((w.get('input[name="memory"]').element as HTMLInputElement).value).toBe('6')
     await w.get('input[name="pack-ref"]').setValue('https://modrinth.com/modpack/cobblemon')
     await w.get('input[name="pack-ref"]').trigger('change')
@@ -202,7 +204,7 @@ describe('CreateServerView — modpack', () => {
     const w = await mountCreate({
       'POST /api/servers': () => [422, { error: { code: 'version_unknown', field: 'pack.mcVersion' } }],
     })
-    await w.get('input[name="type"][value="modpack"]').setValue(true)
+    await w.get('input[name="start"][value="modpack"]').setValue(true)
     await w.get('input[name="pack-source"][value="curseforge"]').setValue(true)
     await flushPromises()
     await fill(w)
@@ -217,12 +219,23 @@ describe('CreateServerView — modpack', () => {
     expect(calls.some((c) => c.path.startsWith('/api/modpacks/preview'))).toBe(false)
   })
 
+  it('revenir à « Serveur vide » rend les types et la version', async () => {
+    const w = await mountCreate()
+    expect(w.findAll('input[name="type"]').map((i) => (i.element as HTMLInputElement).value)).toEqual(['vanilla', 'paper', 'fabric', 'neoforge'])
+    await w.get('input[name="start"][value="modpack"]').setValue(true)
+    await flushPromises()
+    await w.get('input[name="start"][value="empty"]').setValue(true)
+    await flushPromises()
+    expect(w.find('input[name="pack-ref"]').exists()).toBe(false)
+    expect((w.get('select[name="version"]').element as HTMLSelectElement).value).toBe('26.3')
+  })
+
   it('envoie un fichier .mrpack puis le cite dans la création', async () => {
     const w = await mountCreate({
       'POST /api/servers/packfile': () => [201, { token: 'a'.repeat(32) + '.mrpack' }],
       'POST /api/servers': () => [202, { ...fixtureServers[0], id: 'cobble' }],
     })
-    await w.get('input[name="type"][value="modpack"]').setValue(true)
+    await w.get('input[name="start"][value="modpack"]').setValue(true)
     await flushPromises()
     const input = w.get('input[name="pack-file"]')
     Object.defineProperty(input.element, 'files', { value: [new File(['PK'], 'pack.mrpack')] })

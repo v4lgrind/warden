@@ -206,6 +206,16 @@ describe('ServerView', () => {
     expect(w.find('[data-test="crash-notice"]').exists()).toBe(false)
   })
 
+  it('serveur moddable sans mod : lien « Ajouter des mods » vers l’onglet Mods', async () => {
+    const servers = fixtureServers.map((sv) =>
+      sv.id === 'test-fabric' ? { ...sv, mods: { loader: 'fabric', count: 0, pack: null } } : sv,
+    )
+    const w = await mountAt('/servers/test-fabric', { 'GET /api/servers': () => [200, servers] })
+    expect(w.get('[data-test="add-mods"]').attributes('href')).toBe('/servers/test-fabric/mods')
+    const w2 = await mountAt('/servers/survie')
+    expect(w2.find('[data-test="add-mods"]').exists()).toBe(false)
+  })
+
   it('en-tête : résumé des mods', async () => {
     const servers = fixtureServers.map((sv) =>
       sv.id === 'test-fabric' ? { ...sv, mods: { loader: 'fabric', count: 42, pack: null } } : sv,

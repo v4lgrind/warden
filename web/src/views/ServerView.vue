@@ -46,6 +46,11 @@ const current = computed(() => SECTIONS.find((s) => s.id === (props.section ?? '
 watch(() => current.value?.id, () => (configDirty.value = false))
 const health = computed(() => (server.value ? phrase(describeHealth(server.value)) : ''))
 
+// A moddable server with no mod yet: the way to the Mods tab.
+const noModsYet = computed(() => {
+  const m = server.value?.mods
+  return !!m && !m.pack && !server.value?.imageFailure && (m.count ?? 0) === 0
+})
 const cause = computed(() => (server.value ? phrase(describeCrash(server.value)) : ''))
 
 </script>
@@ -112,6 +117,12 @@ const cause = computed(() => (server.value ? phrase(describeCrash(server.value))
     <ComingSoonView v-else-if="current.id !== 'overview'" embedded class="embedded" :title-key="`section.${current.id}`" :milestone="current.milestone" />
 
     <template v-else>
+      <p v-if="noModsYet" class="no-mods" data-test="no-mods">
+        {{ $t(server.type === 'paper' ? 'mods.none_yet_plugins' : 'mods.none_yet') }}
+        <RouterLink :to="`/servers/${server.id}/mods`" data-test="add-mods">{{
+          $t(server.type === 'paper' ? 'mods.add_plugins' : 'mods.add')
+        }}</RouterLink>
+      </p>
       <ImageFailureNotice v-if="server.imageFailure" :key="`i-${server.id}`" :server="server" />
       <CrashNotice v-else :server="server" />
       <VitalsCard
@@ -127,6 +138,13 @@ const cause = computed(() => (server.value ? phrase(describeCrash(server.value))
 </template>
 
 <style scoped>
+.no-mods {
+  color: var(--ink-2);
+  font-weight: 700;
+}
+.no-mods a {
+  color: var(--ink);
+}
 .page {
   display: flex;
   flex-direction: column;

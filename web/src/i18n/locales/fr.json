@@ -251,8 +251,7 @@
       "vanilla": "Le jeu officiel, sans modification.",
       "paper": "Plugins côté serveur, meilleures performances.",
       "fabric": "Mods légers et récents. Les joueurs installent les mêmes mods.",
-      "neoforge": "Gros mods et modpacks. Les joueurs installent les mêmes mods.",
-      "modpack": "Un pack de mods tout prêt, depuis Modrinth ou CurseForge."
+      "neoforge": "Gros mods et modpacks. Les joueurs installent les mêmes mods."
     },
     "memory_hints": {
       "vanilla": "2 Go suffisent pour quelques joueurs en Vanilla.",
@@ -294,6 +293,11 @@
         "curseforge": "Le .zip serveur du modpack, téléchargé sur CurseForge."
       },
       "file_sent": "{name} envoyé."
+    },
+    "start": {
+      "label": "Point de départ",
+      "empty": "Serveur vide",
+      "modpack": "Depuis un modpack"
     }
   },
   "config": {
@@ -588,7 +592,9 @@
       "pack": "Modpack {name}",
       "mods": "aucun mod | {n} mod | {n} mods",
       "plugins": "aucun plugin | {n} plugin | {n} plugins"
-    }
+    },
+    "none_yet": "Aucun mod pour l’instant.",
+    "none_yet_plugins": "Aucun plugin pour l’instant."
   },
   "version": {
     "title": "Version",
