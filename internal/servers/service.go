@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -64,6 +65,8 @@ type Server struct {
 	BackupKeep     int
 	// LogAlert: errors were flagged in the logs since the admin last opened them.
 	LogAlert bool
+	// Pack: the modpack a "modpack" server runs (nil otherwise).
+	Pack *PackInfo
 }
 
 // View is a server plus its live state.
@@ -110,6 +113,8 @@ type CreateInput struct {
 	// World: options of the world generated at the first start
 	// (keys of WorldOptions → server.properties values).
 	World map[string]string
+	// Pack: the modpack of a "modpack" server (its Minecraft version comes from it).
+	Pack *PackInput
 }
 
 // Service runs Minecraft servers.
@@ -254,14 +259,20 @@ func (s *Service) runJob(id, transition string, f func(ctx context.Context)) {
 
 const selectServer = `SELECT id, name, type, mc_version, port, memory_mb, created_at, COALESCE(last_error, ''),
 	COALESCE(desired_state, ''), autostart, crash_attempts, backup_schedule, backup_keep,
-	logs_alert_at IS NOT NULL FROM servers`
+	logs_alert_at IS NOT NULL, COALESCE(pack, '') FROM servers`
 
 func scanServer(row interface{ Scan(...any) error }) (Server, error) {
 	var sv Server
-	var created string
+	var created, pack string
 	if err := row.Scan(&sv.ID, &sv.Name, &sv.Type, &sv.MCVersion, &sv.Port, &sv.MemoryMB, &created, &sv.LastError,
-		&sv.DesiredState, &sv.Autostart, &sv.CrashAttempts, &sv.BackupSchedule, &sv.BackupKeep, &sv.LogAlert); err != nil {
+		&sv.DesiredState, &sv.Autostart, &sv.CrashAttempts, &sv.BackupSchedule, &sv.BackupKeep, &sv.LogAlert, &pack); err != nil {
 		return Server{}, err
+	}
+	if pack != "" {
+		sv.Pack = &PackInfo{}
+		if err := json.Unmarshal([]byte(pack), sv.Pack); err != nil {
+			sv.Pack = nil
+		}
 	}
 	sv.CreatedAt, _ = time.Parse(time.RFC3339Nano, created)
 	return sv, nil
@@ -445,10 +456,24 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (View, error) {
 	if in.Type == "" {
 		in.Type = "vanilla"
 	}
-	if !slices.Contains(mcversions.ServerTypes, in.Type) {
+	var pack PackInfo
+	var stagedPack string
+	if in.Type == "modpack" {
+		var err error
+		if pack, in.Version, stagedPack, err = s.resolvePack(ctx, in.Pack); err != nil {
+			return View{}, err
+		}
+	} else if !slices.Contains(mcversions.ServerTypes, in.Type) {
 		return View{}, FieldError{"type", "type_invalid"}
 	}
-	if in.Type != "vanilla" {
+	versionField := "version"
+	if in.Type == "modpack" {
+		versionField = "pack.mcVersion"
+	}
+	if in.MemoryMB == 0 {
+		in.MemoryMB = s.Config.Defaults.MemoryMB[in.Type]
+	}
+	if in.Type != "vanilla" && in.Type != "modpack" {
 		// The loader must support this Minecraft version (stable builds only).
 		_, supported, err := s.Catalog.ListFor(ctx, in.Type, false)
 		if err != nil {
@@ -460,7 +485,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (View, error) {
 	}
 	javaMajor, err := s.Catalog.JavaMajor(ctx, in.Version)
 	if errors.Is(err, mcversions.ErrUnknownVersion) {
-		return View{}, FieldError{"version", "version_unknown"}
+		return View{}, FieldError{versionField, "version_unknown"}
 	}
 	if err != nil {
 		return View{}, fmt.Errorf("version catalog: %w", err)
@@ -528,6 +553,16 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (View, error) {
 		if err := s.writeWorldOptions(sv.ID, world); err != nil {
 			return View{}, err
 		}
+	}
+	if in.Type == "modpack" {
+		if err := s.installPack(sv.ID, &pack, stagedPack); err != nil {
+			return View{}, err
+		}
+		b, _ := json.Marshal(pack)
+		if _, err := s.DB.ExecContext(ctx, `UPDATE servers SET pack = ? WHERE id = ?`, string(b), sv.ID); err != nil {
+			return View{}, err
+		}
+		sv.Pack = &pack
 	}
 	s.record(ctx, "server.create", sv.ID, map[string]any{"name": sv.Name, "version": sv.MCVersion, "port": sv.Port, "memoryMb": sv.MemoryMB})
 
@@ -599,8 +634,15 @@ func (s *Service) spec(sv Server, image, rcon string, extra map[string]string) d
 		"GID":         strconv.Itoa(s.Config.Data.GID),
 		"ENABLE_RCON": "true", "RCON_PASSWORD": rcon,
 	}
+	var downloads string
+	if sv.Pack != nil {
+		delete(env, "VERSION") // the pack decides
+		maps.Copy(env, packEnv(*sv.Pack))
+		downloads = s.downloadsDir(sv.ID)
+	}
 	maps.Copy(env, extra)
 	return docker.ContainerSpec{
+		DownloadsDir:  downloads,
 		Name:          containerName(sv.ID),
 		Image:         image,
 		Env:           env,

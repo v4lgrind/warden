@@ -40,6 +40,8 @@ type serverJSON struct {
 	LastCrash *lastCrashJSON `json:"lastCrash"`
 	// ImageFailure: the image could not get a mod; the server is not relaunched (null: none).
 	ImageFailure *imagelog.Failure `json:"imageFailure"`
+	// Pack: the modpack of a "modpack" server (null otherwise).
+	Pack *packInfoJSON `json:"pack"`
 }
 
 type lastCrashJSON struct {
@@ -63,6 +65,7 @@ func toJSON(v servers.View) serverJSON {
 		Autostart:      v.Autostart,
 		LogAlert:       v.LogAlert,
 		ImageFailure:   v.ImageFailure,
+		Pack:           packJSON(v.Pack),
 	}
 	if v.Crash != "" {
 		j.Crash = &crashJSON{Reason: v.Crash, Attempt: v.CrashAttempts, MaxAttempts: servers.MaxCrashAttempts}
@@ -188,14 +191,26 @@ func (d Deps) handleCreateServer(w http.ResponseWriter, r *http.Request) {
 		BackupKeep     int     `json:"backupKeep"`
 		// World: options of the world generated at the first start.
 		World map[string]string `json:"world"`
+		// Pack: the modpack of a "modpack" server.
+		Pack *struct {
+			Source    string `json:"source"`
+			Ref       string `json:"ref"`
+			Version   string `json:"version"`
+			MCVersion string `json:"mcVersion"`
+			Upload    string `json:"upload"`
+		} `json:"pack"`
 	}
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	v, err := d.Servers.Create(r.Context(), servers.CreateInput{
+	ci := servers.CreateInput{
 		Name: in.Name, Type: in.Type, Version: in.Version, MemoryMB: in.MemoryMB, Port: in.Port, EULA: in.EULA,
 		BackupSchedule: in.BackupSchedule, BackupKeep: in.BackupKeep, World: in.World,
-	})
+	}
+	if p := in.Pack; p != nil {
+		ci.Pack = &servers.PackInput{Source: p.Source, Ref: p.Ref, Version: p.Version, MCVersion: p.MCVersion, Upload: p.Upload}
+	}
+	v, err := d.Servers.Create(r.Context(), ci)
 	if err != nil {
 		writeServiceError(w, err)
 		return

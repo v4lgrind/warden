@@ -130,3 +130,71 @@ func curseforgeURL(p []string) (Ref, error) {
 	}
 	return r, nil
 }
+
+// PackRef is a recognised modpack reference.
+type PackRef struct {
+	Source  string // modrinth | curseforge
+	Ref     string // slug (CurseForge needs one), or a Modrinth id
+	Version string // a pinned version (Modrinth id or number, CurseForge file id), "" for none
+	PageURL string
+}
+
+// ParsePackRef recognises a modpack link, slug or id; a bare value belongs to source.
+func ParsePackRef(input, source string) (PackRef, error) {
+	in := strings.TrimSpace(input)
+	if in == "" {
+		return PackRef{}, ErrRefInvalid
+	}
+	if bareRe.MatchString(in) {
+		switch {
+		case source == Modrinth:
+			return PackRef{Source: Modrinth, Ref: in, PageURL: "https://modrinth.com/project/" + in}, nil
+		case source == CurseForge && slugRe.MatchString(in) && !numRe.MatchString(in):
+			return PackRef{Source: CurseForge, Ref: in, PageURL: "https://www.curseforge.com/minecraft/modpacks/" + in}, nil
+		}
+		return PackRef{}, ErrRefInvalid
+	}
+	if !strings.Contains(in, "://") {
+		in = "https://" + in
+	}
+	u, err := url.Parse(in)
+	if err != nil || u.User != nil || u.Port() != "" {
+		return PackRef{}, ErrRefInvalid
+	}
+	if s := strings.ToLower(u.Scheme); s != "https" && s != "http" {
+		return PackRef{}, ErrRefInvalid
+	}
+	p := strings.Split(strings.Trim(u.Path, "/"), "/")
+	switch strings.TrimPrefix(strings.ToLower(u.Hostname()), "www.") {
+	case "modrinth.com":
+		// /modpack/<slug>[/version/<v>]
+		if (len(p) != 2 && len(p) != 4) || strings.ToLower(p[0]) != "modpack" || !slugRe.MatchString(strings.ToLower(p[1])) {
+			return PackRef{}, ErrRefInvalid
+		}
+		slug := strings.ToLower(p[1])
+		r := PackRef{Source: Modrinth, Ref: slug, PageURL: "https://modrinth.com/modpack/" + slug}
+		if len(p) == 4 {
+			if strings.ToLower(p[2]) != "version" || !versionRe.MatchString(p[3]) {
+				return PackRef{}, ErrRefInvalid
+			}
+			r.Version = p[3]
+		}
+		return r, nil
+	case "curseforge.com":
+		// /minecraft/modpacks/<slug>[/files/<id>]
+		if (len(p) != 3 && len(p) != 5) || strings.ToLower(p[0]) != "minecraft" || strings.ToLower(p[1]) != "modpacks" ||
+			!slugRe.MatchString(strings.ToLower(p[2])) {
+			return PackRef{}, ErrRefInvalid
+		}
+		slug := strings.ToLower(p[2])
+		r := PackRef{Source: CurseForge, Ref: slug, PageURL: "https://www.curseforge.com/minecraft/modpacks/" + slug}
+		if len(p) == 5 {
+			if strings.ToLower(p[3]) != "files" || !numRe.MatchString(p[4]) {
+				return PackRef{}, ErrRefInvalid
+			}
+			r.Version = p[4]
+		}
+		return r, nil
+	}
+	return PackRef{}, ErrRefInvalid
+}

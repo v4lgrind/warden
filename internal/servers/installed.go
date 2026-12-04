@@ -376,4 +376,7 @@ func (s *Service) noteStart(ctx context.Context, sv Server, startedAt time.Time)
 		}
 	}
 	_, _ = s.DB.ExecContext(ctx, `UPDATE servers SET last_start_at = ?, mod_count = ? WHERE id = ?`, stamp, n, sv.ID)
+	if sv.Pack != nil {
+		s.learnPackVersion(ctx, sv)
+	}
 }

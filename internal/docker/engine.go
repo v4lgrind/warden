@@ -22,6 +22,7 @@ type ContainerSpec struct {
 	HostPort      int // published on all host interfaces, TCP
 	ContainerPort int
 	DataDir       string // host path bind-mounted at /data
+	DownloadsDir  string // host path bind-mounted at /downloads ("" for none)
 	MemoryLimitMB int
 	Health        *HealthSpec // nil keeps the image's healthcheck
 }

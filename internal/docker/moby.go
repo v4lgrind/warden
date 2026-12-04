@@ -68,7 +68,7 @@ func (m *moby) Create(ctx context.Context, s ContainerSpec) error {
 	}
 	host := &container.HostConfig{
 		PortBindings: network.PortMap{port: {{HostPort: strconv.Itoa(s.HostPort)}}},
-		Binds:        []string{s.DataDir + ":/data"},
+		Binds:        binds(s),
 	}
 	host.Memory = int64(s.MemoryLimitMB) * 1024 * 1024
 	_, err = m.c.ContainerCreate(ctx, client.ContainerCreateOptions{Name: s.Name, Config: cfg, HostConfig: host})
@@ -176,4 +176,12 @@ type pipeCloser struct {
 func (p *pipeCloser) Read(b []byte) (int, error) { return p.pr.Read(b) }
 func (p *pipeCloser) Close() error {
 	return errors.Join(p.src.Close(), p.pr.Close())
+}
+
+func binds(s ContainerSpec) []string {
+	b := []string{s.DataDir + ":/data"}
+	if s.DownloadsDir != "" {
+		b = append(b, s.DownloadsDir+":/downloads")
+	}
+	return b
 }
