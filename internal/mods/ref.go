@@ -27,12 +27,14 @@ const (
 )
 
 var (
-	bareRe    = regexp.MustCompile(`^[A-Za-z0-9_.-]{2,64}$`)
-	slugRe    = regexp.MustCompile(`^[a-z0-9_.-]{2,64}$`)
+	// Starts with a letter or digit: never a path ("..") or an option ("--x").
+	bareRe    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{1,63}$`)
+	slugRe    = regexp.MustCompile(`^[a-z0-9][a-z0-9_.-]{1,63}$`)
 	versionRe = regexp.MustCompile(`^[A-Za-z0-9_.+-]{1,64}$`)
 	numRe     = regexp.MustCompile(`^[0-9]{1,12}$`)
 
-	modrinthKinds   = map[string]bool{"mod": true, "plugin": true, "datapack": true, "resourcepack": true, "shader": true}
+	// Shaders and resource packs are not installed in the mods folder: refused.
+	modrinthKinds   = map[string]bool{"mod": true, "plugin": true, "datapack": true}
 	curseforgeKinds = map[string]bool{"mc-mods": true, "bukkit-plugins": true}
 )
 

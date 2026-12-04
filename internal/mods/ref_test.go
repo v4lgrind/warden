@@ -17,8 +17,7 @@ func TestParseRefTable(t *testing.T) {
 		{"  https://modrinth.com/plugin/luckperms/  ", "modrinth", mods.Ref{Source: "modrinth", Value: "luckperms", Slug: "luckperms", PageURL: "https://modrinth.com/plugin/luckperms"}},
 		{"https://modrinth.com/datapack/terralith?tab=versions#top", "modrinth", mods.Ref{Source: "modrinth", Value: "terralith", Slug: "terralith", PageURL: "https://modrinth.com/datapack/terralith"}},
 		{"modrinth.com/mod/lithium", "modrinth", mods.Ref{Source: "modrinth", Value: "lithium", Slug: "lithium", PageURL: "https://modrinth.com/mod/lithium"}},
-		{"https://www.modrinth.com/shader/complementary", "modrinth", mods.Ref{Source: "modrinth", Value: "complementary", Slug: "complementary", PageURL: "https://modrinth.com/shader/complementary"}},
-		{"https://modrinth.com/resourcepack/fresh", "modrinth", mods.Ref{Source: "modrinth", Value: "fresh", Slug: "fresh", PageURL: "https://modrinth.com/resourcepack/fresh"}},
+		{"https://www.modrinth.com/mod/complementary", "modrinth", mods.Ref{Source: "modrinth", Value: "complementary", Slug: "complementary", PageURL: "https://modrinth.com/mod/complementary"}},
 		{"HTTPS://Modrinth.com/Mod/Sodium/", "modrinth", mods.Ref{Source: "modrinth", Value: "sodium", Slug: "sodium", PageURL: "https://modrinth.com/mod/sodium"}},
 		{"https://modrinth.com/mod/sodium/version/mc1.21.1-0.6.0+fabric", "modrinth", mods.Ref{Source: "modrinth", Value: "sodium:mc1.21.1-0.6.0+fabric", Slug: "sodium", Fixed: true, PageURL: "https://modrinth.com/mod/sodium"}},
 		{"https://modrinth.com/mod/sodium/version/AbCd1234", "modrinth", mods.Ref{Source: "modrinth", Value: "sodium:AbCd1234", Slug: "sodium", Fixed: true, PageURL: "https://modrinth.com/mod/sodium"}},
@@ -39,6 +38,10 @@ func TestParseRefTable(t *testing.T) {
 		}
 	}
 	bad := []string{
+		// Not mods: they do not go in the mods folder.
+		"https://modrinth.com/shader/complementary-reimagined", "https://modrinth.com/resourcepack/fresh-animations",
+		// A bare value must start with a letter or digit: never a path or an option.
+		"..", "../x", "--help", "-x", ".hidden", "curseforge:--x",
 		"", "   ", "https://evil.example/mod/x", "https://modrinth.com/user/x", "https://modrinth.com/mod/",
 		"https://modrinth.com/mod/sodium/gallery", "https://modrinth.com/mod/sodium/version/",
 		"so dium", "x", "https://www.curseforge.com/minecraft/modpacks/atm9", cf + "jei/files/abc",
