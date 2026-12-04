@@ -1,0 +1,7 @@
+[init] Changing gid of minecraft to 988
+[init] Running as uid=1000 gid=988 with /data as 'drwxrwxr-x 3 1000 988 4096 Dec  4 10:05 /data'
+[init] Image info: buildtime=2026-11-30T23:51:05.492Z,version=java25,revision=ca0a8426ceb7e16fb5884ae4b6a23f1f8374d434
+[init] Resolving type given FABRIC
+[39m[mc-image-helper] 10:05:29.500 INFO  : Downloaded ./fabric-server-mc.26.3-loader.0.20.1-launcher.1.1.2.jar
+[1;31m[mc-image-helper] 10:05:32.945 ERROR : Invalid parameter provided for 'modrinth' command: Project(s) could not be located: [warden-does-not-exist-xyz]
+[0;39m[0;39m
