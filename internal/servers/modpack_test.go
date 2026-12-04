@@ -232,3 +232,22 @@ func TestStagedPacksExpire(t *testing.T) {
 		t.Fatalf("recent upload removed: %v", err)
 	}
 }
+
+// A CurseForge file id is a number: anything else never reaches CF_FILE_ID.
+func TestCurseForgeFileIdMustBeANumber(t *testing.T) {
+	e := newEnv(t)
+	for _, bad := range []string{"abc", "12 34", "1;rm", "-5"} {
+		_, err := e.svc.Create(ctx(), packInput(servers.PackInput{Source: "curseforge", Ref: "atm", Version: bad, MCVersion: "26.3"}))
+		if fe := fieldErr(t, err); fe.Field != "pack.version" || fe.Code != "version_unknown" {
+			t.Errorf("create %q: %+v", bad, fe)
+		}
+	}
+	if _, err := e.svc.Create(ctx(), packInput(servers.PackInput{Source: "curseforge", Ref: "atm", MCVersion: "26.3"})); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	err := e.svc.ChangeVersion(ctx(), "survie", servers.VersionTarget{PackVersion: "next", MCVersion: "26.3"})
+	if fe := fieldErr(t, err); fe.Field != "packVersion" || fe.Code != "version_unknown" {
+		t.Fatalf("change: %+v", fe)
+	}
+}

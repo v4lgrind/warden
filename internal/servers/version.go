@@ -85,6 +85,9 @@ func (s *Service) planVersion(ctx context.Context, sv Server, t VersionTarget) (
 			}
 			np.Version, np.VersionLabel, p.to = pv.VersionID, pv.VersionNumber, pv.MCVersion
 		case mods.CurseForge:
+			if !cfFileID(t.PackVersion) {
+				return p, FieldError{"packVersion", "version_unknown"}
+			}
 			if t.MCVersion == "" {
 				return p, FieldError{"mcVersion", "version_unknown"}
 			}

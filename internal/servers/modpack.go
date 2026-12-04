@@ -59,6 +59,11 @@ func (s *Service) modrinthClient() *modrinth.Client {
 	return &modrinth.Client{BaseURL: "https://api.modrinth.com", UserAgent: "warden"}
 }
 
+var cfFileIDRe = regexp.MustCompile(`^[0-9]{1,12}$`)
+
+// cfFileID: a CurseForge file id is a number (it goes in CF_FILE_ID).
+func cfFileID(v string) bool { return cfFileIDRe.MatchString(v) }
+
 func (s *Service) uploadsDir() string { return filepath.Join(s.DataDir, "uploads") }
 
 // stagedPackTTL: a pack sent for a server that was never created is kept this long.
@@ -175,6 +180,9 @@ func (s *Service) resolvePack(ctx context.Context, in *PackInput) (PackInfo, str
 		}
 		version := ref.Version
 		if in.Version != "" {
+			if !cfFileID(in.Version) {
+				return PackInfo{}, "", "", FieldError{"pack.version", "version_unknown"}
+			}
 			version = in.Version
 		}
 		return PackInfo{Source: mods.CurseForge, Ref: ref.Ref, Version: version, Name: ref.Ref, VersionLabel: version,
