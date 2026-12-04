@@ -7,6 +7,8 @@ import { useErrorText } from '@/composables/errors'
 import { useServersStore } from '@/stores/servers'
 import TextField from '../TextField.vue'
 import SaveBar from './SaveBar.vue'
+import VersionPanel from './VersionPanel.vue'
+import ComposeViewer from './ComposeViewer.vue'
 
 // Warden's own settings of a server: its name, its RAM, and whether it
 // starts with the machine. Memory takes effect at the next start.
@@ -91,6 +93,8 @@ async function save() {
       </span>
     </label>
     <SaveBar v-if="count" :count="count" :busy="busy" @cancel="cancel" @save="save" />
+    <VersionPanel :server="server" />
+    <ComposeViewer :server-id="server.id" />
   </section>
 </template>
 

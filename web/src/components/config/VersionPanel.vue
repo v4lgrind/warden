@@ -1,0 +1,242 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { api } from '@/api/client'
+import { changeVersion, previewVersion, rollbackVersion, type VersionPreview, type VersionTarget } from '@/api/versions'
+import type { ServerSummary } from '@/domain/server'
+import { useErrorText } from '@/composables/errors'
+import { useFormat } from '@/composables/format'
+import { useServersStore } from '@/stores/servers'
+import BaseButton from '../BaseButton.vue'
+import InlineConfirm from '../InlineConfirm.vue'
+
+// Changing version in steps: choose, read what will happen, confirm.
+// Warden backs the world up first; "Revenir à" restores that backup.
+const props = defineProps<{ server: ServerSummary }>()
+const { t, locale } = useI18n()
+const errorText = useErrorText()
+const { dateTime } = useFormat()
+const store = useServersStore()
+
+const isPack = computed(() => props.server.type === 'modpack')
+const current = computed(() =>
+  isPack.value && props.server.pack
+    ? t('version.line_pack', { name: props.server.pack.name, version: props.server.pack.versionLabel })
+    : t('version.line', { version: props.server.mcVersion }),
+)
+
+type Step = 'idle' | 'choose' | 'preview'
+const step = ref<Step>('idle')
+const choices = ref<string[]>([])
+const target = ref('')
+const preview = ref<VersionPreview | null>(null)
+const busy = ref(false)
+const error = ref('')
+const confirmRollback = ref(false)
+
+async function open() {
+  step.value = 'choose'
+  error.value = ''
+  target.value = ''
+  if (isPack.value) return
+  try {
+    const path = props.server.type === 'vanilla' ? '/api/versions' : `/api/versions?type=${props.server.type}`
+    const list = await api<{ versions: { id: string }[] }>('GET', path)
+    choices.value = list.versions.map((v) => v.id).filter((id) => id !== props.server.mcVersion)
+    target.value = choices.value[0] ?? ''
+  } catch (e) {
+    error.value = errorText(e)
+  }
+}
+
+const body = (): VersionTarget => (isPack.value ? { packVersion: target.value.trim() } : { mcVersion: target.value })
+
+async function run(f: () => Promise<void>) {
+  busy.value = true
+  error.value = ''
+  try {
+    await f()
+  } catch (e) {
+    error.value = errorText(e)
+  } finally {
+    busy.value = false
+  }
+}
+
+const showPreview = () =>
+  run(async () => {
+    preview.value = await previewVersion(props.server.id, body())
+    step.value = 'preview'
+  })
+
+const confirm = () =>
+  run(async () => {
+    await changeVersion(props.server.id, body())
+    step.value = 'idle'
+    preview.value = null
+    await store.refresh()
+  })
+
+const rollback = () =>
+  run(async () => {
+    await rollbackVersion(props.server.id)
+    confirmRollback.value = false
+    step.value = 'idle'
+    preview.value = null
+    await store.refresh()
+  })
+
+const list = (names: string[]) => new Intl.ListFormat(locale.value, { type: 'conjunction' }).format(names)
+const rollbackQuestion = computed(() => {
+  const c = props.server.versionChange
+  return c ? t('version.rollback_question', { when: dateTime(c.at), version: c.from }) : ''
+})
+</script>
+
+<template>
+  <section class="version" aria-labelledby="version-title" data-test="version-panel">
+    <h3 id="version-title" class="visually-hidden">{{ $t('version.title') }}</h3>
+    <div class="line">
+      <p data-test="version-line"><strong>{{ current }}</strong></p>
+      <div class="buttons">
+        <BaseButton v-if="step === 'idle'" data-test="version-change" @click="open">{{ $t('version.change') }}</BaseButton>
+        <BaseButton v-if="server.versionChange && !confirmRollback" data-test="version-rollback" @click="confirmRollback = true">
+          {{ $t('version.rollback', { version: server.versionChange.from }) }}
+        </BaseButton>
+      </div>
+    </div>
+    <InlineConfirm
+      v-if="confirmRollback && server.versionChange"
+      data-test="version-rollback-confirm"
+      :question="rollbackQuestion"
+      :confirm="$t('version.rollback', { version: server.versionChange.from })"
+      :busy="busy"
+      danger
+      @ok="rollback"
+      @cancel="confirmRollback = false"
+    />
+
+    <div v-if="step === 'choose'" class="step">
+      <div class="field">
+        <template v-if="isPack">
+          <label for="f-target-pack-version">{{ $t('version.pack_target') }}</label>
+          <input id="f-target-pack-version" v-model="target" name="target-pack-version" autocomplete="off" spellcheck="false" />
+          <p class="hint">{{ $t('version.pack_target_hint') }}</p>
+        </template>
+        <template v-else>
+          <label for="f-target-version">{{ $t('version.target') }}</label>
+          <select id="f-target-version" v-model="target" name="target-version">
+            <option v-for="v in choices" :key="v" :value="v">{{ v }}</option>
+          </select>
+        </template>
+      </div>
+      <div class="buttons">
+        <BaseButton @click="step = 'idle'">{{ $t('confirm.cancel') }}</BaseButton>
+        <BaseButton data-test="version-preview" :loading="busy" :disabled="!isPack && !target" @click="showPreview">
+          {{ $t('version.see') }}
+        </BaseButton>
+      </div>
+    </div>
+
+    <div v-if="step === 'preview' && preview" class="step">
+      <div class="summary" data-test="version-summary">
+        <p class="lead">{{ $t('version.from_to', { from: preview.from, to: preview.to }) }}</p>
+        <p>{{ $t('version.backup_first') }}</p>
+        <p v-if="preview.fixedMods.length">{{ $t('version.fixed', { list: list(preview.fixedMods) }, preview.fixedMods.length) }}</p>
+        <p v-if="preview.manualMods.length">{{ $t('version.manual', { list: list(preview.manualMods) }, preview.manualMods.length) }}</p>
+      </div>
+      <div v-if="preview.downgrade" class="downgrade" role="alert" data-test="version-downgrade">
+        <p><strong>{{ $t('version.downgrade') }}</strong></p>
+        <p v-if="preview.rollbackTo">{{ $t('version.downgrade_rollback', { version: preview.rollbackTo }) }}</p>
+      </div>
+      <div class="buttons">
+        <BaseButton @click="step = 'idle'">{{ $t('confirm.cancel') }}</BaseButton>
+        <BaseButton v-if="preview.rollbackTo" data-test="version-rollback-instead" @click="confirmRollback = true">
+          {{ $t('version.rollback', { version: preview.rollbackTo }) }}
+        </BaseButton>
+        <BaseButton variant="primary" data-test="version-confirm" :loading="busy" @click="confirm">
+          {{ $t('version.confirm', { version: preview.to }) }}
+        </BaseButton>
+      </div>
+    </div>
+    <p v-if="error" class="error" role="alert">{{ error }}</p>
+  </section>
+</template>
+
+<style scoped>
+.version {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  padding-top: var(--s-5);
+  border-top: 1px solid var(--line);
+}
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  padding: var(--s-4);
+  border-radius: var(--r-control);
+  background: var(--surface-sunk);
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.field label {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+.field select,
+.field input {
+  min-height: 44px;
+  padding: 0 var(--s-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-control);
+  background: var(--surface);
+  color: var(--ink);
+  font: 600 var(--fs-md) var(--font);
+}
+.field select:focus-visible,
+.field input:focus-visible {
+  border-color: var(--action);
+  outline: 3px solid var(--action-ring);
+  outline-offset: 0;
+}
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+}
+.lead {
+  font-weight: 800;
+}
+.downgrade {
+  padding: var(--s-3) var(--s-4);
+  border-left: 4px solid var(--bad);
+  border-radius: var(--r-control);
+  background: var(--bad-tint);
+  color: var(--ink);
+}
+.hint {
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+}
+.error {
+  color: var(--bad);
+  font-weight: 700;
+}
+</style>

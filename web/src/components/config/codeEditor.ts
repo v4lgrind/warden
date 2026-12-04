@@ -59,7 +59,13 @@ const theme = EditorView.theme({
   '.cm-selectionBackground, &.cm-focused .cm-selectionBackground': { backgroundColor: 'var(--selection)' },
 })
 
-export function createEditor(el: HTMLElement, doc: string, ext: string, onChange: (doc: string) => void): CodeEditor {
+export function createEditor(
+  el: HTMLElement,
+  doc: string,
+  ext: string,
+  onChange: (doc: string) => void,
+  options: { readOnly?: boolean } = {},
+): CodeEditor {
   const view = new EditorView({
     parent: el,
     state: EditorState.create({
@@ -70,6 +76,7 @@ export function createEditor(el: HTMLElement, doc: string, ext: string, onChange
         theme,
         errorField,
         EditorView.lineWrapping,
+        ...(options.readOnly ? [EditorState.readOnly.of(true), EditorView.editable.of(false)] : []),
         EditorView.updateListener.of((u) => {
           if (u.docChanged) onChange(u.state.doc.toString())
         }),

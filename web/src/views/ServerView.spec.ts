@@ -189,6 +189,23 @@ describe('ServerView', () => {
     expect(w.find('[data-test="not-found"]').exists()).toBe(true)
   })
 
+  it('un échec de l’image remplace l’encart de crash', async () => {
+    const servers = fixtureServers.map((sv) =>
+      sv.id === 'test-fabric'
+        ? { ...sv, state: 'crashed', crash: { reason: 'image:no_compatible_version', attempt: 0, maxAttempts: 3 },
+            imageFailure: { code: 'no_compatible_version', subject: 'Sodium' },
+            lastCrash: { eventId: 7, at: '2026-12-04T14:00:00Z', cause: 'image:no_compatible_version' } }
+        : sv,
+    )
+    const w = await mountAt('/servers/test-fabric', {
+      'GET /api/servers': () => [200, servers],
+      'GET /api/servers/test-fabric/mods': () => [200, { entries: [], installed: [], pending: 0, lastStart: null, folder: 'mods' }],
+    })
+    expect(w.get('[data-test="crash-cause"]').text()).toContain('L’image Docker n’a pas pu préparer les mods.')
+    expect(w.get('[data-test="image-failure"]').text()).toContain('Sodium n’existe pas pour 1.21.10.')
+    expect(w.find('[data-test="crash-notice"]').exists()).toBe(false)
+  })
+
   it('en-tête : résumé des mods', async () => {
     const servers = fixtureServers.map((sv) =>
       sv.id === 'test-fabric' ? { ...sv, mods: { loader: 'fabric', count: 42, pack: null } } : sv,

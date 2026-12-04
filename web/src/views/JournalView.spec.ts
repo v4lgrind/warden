@@ -60,6 +60,37 @@ describe('JournalView', () => {
     expect(saveOn?.classes()).toContain('bad')
   })
 
+  it('changements de version et échecs de l’image, FR et EN', async () => {
+    const versionEvents = {
+      items: [
+        { id: 44, at: '2026-12-04T15:02:00Z', kind: 'image_failed', server: 'survie', details: { code: 'no_compatible_version', subject: 'Sodium' } },
+        { id: 43, at: '2026-12-04T15:01:00Z', kind: 'version_failed', server: 'survie', details: { to: '26.4', reason: 'disk_full' } },
+        { id: 42, at: '2026-12-04T15:00:00Z', kind: 'version_rolled_back', server: 'survie', details: { from: '26.4', to: '26.3' } },
+        { id: 41, at: '2026-12-04T14:00:00Z', kind: 'version_changed', server: 'survie', details: { from: '26.3', to: '26.4', backupId: 3 } },
+      ],
+      next: null,
+    }
+    ;({ calls } = mockApi({
+      'GET /api/servers': () => [200, fixtureServers],
+      'GET /api/journal?source=events': () => [200, versionEvents],
+    }))
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    await router.push('/journal')
+    mounted = mount(App, { global: { plugins: [i18n, router] }, attachTo: document.body })
+    await flushPromises()
+    const w = mounted
+    expect(rows(w)[0]).toContain('Survie n’a pas démarré : Sodium n’a pas pu être installé.')
+    expect(rows(w)[1]).toContain('Survie n’a pas pu passer en 26.4')
+    expect(rows(w)[2]).toContain('Survie est revenu de 26.4 à 26.3.')
+    expect(rows(w)[3]).toContain('Survie est passé de 26.3 à 26.4')
+    const r = w.findAll('[data-test="journal-row"]')
+    expect(r[0]?.classes()).toContain('bad')
+    expect(r[1]?.classes()).toContain('bad')
+    i18n.global.locale.value = 'en'
+    await flushPromises()
+    expect(rows(w)[3]).toContain('Survie moved from 26.3 to 26.4')
+  })
+
   it('bascule vers « Tes actions »', async () => {
     const w = await mountJournal()
     await w.get('[data-test="source-actions"]').trigger('click')

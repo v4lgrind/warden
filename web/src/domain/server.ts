@@ -39,6 +39,12 @@ export interface ServerSummary {
   lastCrash?: { eventId: number; at: string; cause: string } | null
   /** Loader, active jars at the last start (null until counted) and modpack; null for vanilla. */
   mods?: { loader: string; count: number | null; pack: { name: string; version: string } | null } | null
+  /** The image could not get a mod: the server is not relaunched (null: none). */
+  imageFailure?: { code: string; subject: string; needs?: string } | null
+  /** The last version change, while "Revenir à" can undo it. */
+  versionChange?: { from: string; to: string; at: string } | null
+  /** The modpack of a "modpack" server. */
+  pack?: { source: string; ref: string; name: string; versionLabel: string; loader: string; pageUrl: string } | null
 }
 
 /** An i18n key and its parameters: the UI translates, the domain decides. */
@@ -85,6 +91,7 @@ const KNOWN_CRASHES = new Set(['image_pull_failed', 'port_in_use', 'oom', 'unhea
 export function describeCrash(s: ServerSummary): Phrase {
   if (s.crash?.mod) return { key: 'crash.mod_failed', params: { mod: s.crash.mod } }
   const reason = s.crash?.reason ?? ''
+  if (reason.startsWith('image:')) return { key: 'crash.image_failed', params: {} }
   if (reason.startsWith('exited:')) return { key: 'crash.exited', params: { code: Number(reason.slice(7)) } }
   return KNOWN_CRASHES.has(reason) ? { key: `crash.${reason}`, params: {} } : { key: 'crash.unknown', params: {} }
 }

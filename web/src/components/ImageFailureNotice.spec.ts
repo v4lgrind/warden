@@ -1,0 +1,85 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import { i18n } from '@/i18n'
+import { routes } from '@/router'
+import { mockApi, type Handler } from '@/test/mockApi'
+import { fixtureServers } from '@/test/fixtures/servers'
+import type { ServerSummary } from '@/domain/server'
+import ImageFailureNotice from './ImageFailureNotice.vue'
+
+const base: ServerSummary = { ...fixtureServers.find((s) => s.id === 'test-fabric')!, state: 'crashed', mcVersion: '26.4' }
+const mods = {
+  entries: [
+    { id: 4, source: 'modrinth', ref: 'sodium', label: 'Sodium', pageUrl: '', fixed: false, enabled: true, addedAt: '2026-12-04T09:00:00Z' },
+    { id: 5, source: 'modrinth', ref: 'phosphr', label: '', pageUrl: '', fixed: false, enabled: true, addedAt: '2026-12-04T09:00:00Z' },
+  ],
+  installed: [], pending: 0, lastStart: null, folder: 'mods',
+}
+
+async function notice(server: ServerSummary, extra: Record<string, Handler> = {}) {
+  const api = mockApi({
+    'GET /api/servers': () => [200, fixtureServers],
+    'GET /api/servers/test-fabric/mods': () => [200, mods],
+    'POST /api/servers/test-fabric/start': () => [202, base],
+    ...extra,
+  })
+  const router = createRouter({ history: createMemoryHistory(), routes })
+  const w = mount(ImageFailureNotice, { props: { server }, global: { plugins: [i18n, router] } })
+  await flushPromises()
+  return { w, calls: api.calls }
+}
+
+describe('ImageFailureNotice', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    i18n.global.locale.value = 'fr'
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('no_compatible_version : la phrase, « Revenir à » et « Retirer »', async () => {
+    const server = {
+      ...base,
+      imageFailure: { code: 'no_compatible_version', subject: 'Sodium' },
+      versionChange: { from: '26.3', to: '26.4', at: '2026-12-04T14:02:00Z' },
+    }
+    const { w, calls } = await notice(server, {
+      'DELETE /api/servers/test-fabric/mods/entries/4': () => [204],
+      'POST /api/servers/test-fabric/version/rollback': () => [202, base],
+    })
+    expect(w.get('[data-test="image-failure"]').text()).toContain('Sodium n’existe pas pour 26.4.')
+    expect(w.get('[data-test="image-rollback"]').text()).toBe('Revenir à 26.3')
+    expect(w.get('[data-test="image-remove"]').text()).toBe('Retirer Sodium')
+    await w.get('[data-test="image-remove"]').trigger('click')
+    await flushPromises()
+    const after = calls.map((c) => `${c.method} ${c.path}`)
+    expect(after).toContain('DELETE /api/servers/test-fabric/mods/entries/4')
+    expect(after.indexOf('POST /api/servers/test-fabric/start')).toBeGreaterThan(after.indexOf('DELETE /api/servers/test-fabric/mods/entries/4'))
+  })
+
+  it('project_not_found : retrouve l’entrée par son identifiant', async () => {
+    const { w } = await notice({ ...base, imageFailure: { code: 'project_not_found', subject: 'phosphr' } })
+    expect(w.get('[data-test="image-failure"]').text()).toContain('Modrinth ne connaît pas « phosphr ».')
+    expect(w.get('[data-test="image-remove"]').text()).toBe('Retirer phosphr')
+    expect(w.find('[data-test="image-rollback"]').exists()).toBe(false)
+  })
+
+  it('missing_dependency : propose d’ajouter la dépendance puis démarre', async () => {
+    const { w, calls } = await notice(
+      { ...base, imageFailure: { code: 'missing_dependency', subject: 'Chunky', needs: 'fabric-api' } },
+      { 'POST /api/servers/test-fabric/mods': () => [201, { id: 9 }] },
+    )
+    expect(w.get('[data-test="image-failure"]').text()).toContain('Chunky a besoin de fabric-api, qui manque.')
+    await w.get('[data-test="image-add"]').trigger('click')
+    await flushPromises()
+    expect(calls.find((c) => c.method === 'POST' && c.path === '/api/servers/test-fabric/mods')?.body).toEqual({ input: 'fabric-api', label: '' })
+    expect(calls.some((c) => c.path === '/api/servers/test-fabric/start')).toBe(true)
+  })
+
+  it('speaks English', async () => {
+    i18n.global.locale.value = 'en'
+    const { w } = await notice({ ...base, imageFailure: { code: 'no_compatible_version', subject: 'Sodium' } })
+    expect(w.get('[data-test="image-failure"]').text()).toContain('Sodium does not exist for 26.4.')
+  })
+})

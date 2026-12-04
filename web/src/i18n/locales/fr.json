@@ -112,7 +112,8 @@
     "unhealthy": "Le serveur ne répond plus aux vérifications.",
     "start_failed": "Docker n'a pas pu démarrer le serveur.",
     "create_failed": "Docker n'a pas pu créer le conteneur du serveur.",
-    "docker_error": "Warden n'a pas pu interroger Docker."
+    "docker_error": "Warden n'a pas pu interroger Docker.",
+    "image_failed": "L’image Docker n’a pas pu préparer les mods."
   },
   "vitals": {
     "cpu": "Processeur : {v} %",
@@ -485,7 +486,11 @@
       "backup_failed": "La sauvegarde de {server} a échoué. {reason}",
       "restore_done": "{server} a été restauré.",
       "restore_failed": "La restauration de {server} a échoué. {reason}",
-      "save_on_failed": "{server} n’enregistre plus le monde : tape save-on dans la console."
+      "save_on_failed": "{server} n’enregistre plus le monde : tape save-on dans la console.",
+      "image_failed": "{server} n’a pas démarré : {subject} n’a pas pu être installé.",
+      "version_changed": "{server} est passé de {from} à {to} (sauvegardé juste avant).",
+      "version_rolled_back": "{server} est revenu de {from} à {to}.",
+      "version_failed": "{server} n’a pas pu passer en {to} : {reason}"
     },
     "action": {
       "auth": {
@@ -510,7 +515,10 @@
         "backup": "Tu as lancé une sauvegarde de {target}.",
         "backup_delete": "Tu as supprimé une sauvegarde de {target}.",
         "backup_schedule": "Tu as changé le planning des sauvegardes de {target}.",
-        "restore": "Tu as restauré {target}."
+        "restore": "Tu as restauré {target}.",
+        "mods": "Tu as modifié les mods de {target}.",
+        "version": "Tu as changé la version de {target}.",
+        "version_rollback": "Tu as ramené {target} à sa version d’avant."
       },
       "backup": {
         "delete_archive": "Tu as effacé l’archive de {target}."
@@ -578,5 +586,44 @@
       "mods": "aucun mod | {n} mod | {n} mods",
       "plugins": "aucun plugin | {n} plugin | {n} plugins"
     }
+  },
+  "version": {
+    "title": "Version",
+    "line": "Version : {version}",
+    "line_pack": "Modpack : {name} {version}",
+    "change": "Changer de version",
+    "target": "Nouvelle version de Minecraft",
+    "pack_target": "Nouvelle version du pack",
+    "pack_target_hint": "Vide : la dernière version.",
+    "see": "Voir ce qui change",
+    "from_to": "De {from} à {to}.",
+    "backup_first": "Warden arrête le serveur et sauvegarde le monde avant de changer de version. Tu pourras revenir en arrière.",
+    "fixed": "{list} a une version fixe : il ne suivra pas, retire-le ou change son lien. | {list} ont une version fixe : ils ne suivront pas, retire-les ou change leurs liens.",
+    "manual": "{list} a été copié à la main : Warden ne peut pas vérifier qu’il marche avec la nouvelle version. | {list} ont été copiés à la main : Warden ne peut pas vérifier qu’ils marchent avec la nouvelle version.",
+    "downgrade": "C’est une version plus ancienne : Minecraft ne sait pas relire un monde ouvert par une version plus récente, il risque d’être abîmé.",
+    "downgrade_rollback": "Pour retrouver le monde tel qu’il était en {version}, utilise plutôt « Revenir à {version} ».",
+    "confirm": "Passer en {version}",
+    "rollback": "Revenir à {version}",
+    "rollback_question": "Revenir à {version} ? Tout ce qui a été joué depuis le {when} sera perdu."
+  },
+  "compose": {
+    "title": "Fichier compose.yaml",
+    "lead": "Le conteneur de ce serveur, décrit pour Docker Compose : pour le lire, ou lancer le serveur sans Warden.",
+    "show": "Voir le compose",
+    "hide": "Masquer",
+    "copy": "Copier",
+    "copied": "Copié",
+    "download": "Télécharger",
+    "masked": "Les mots de passe sont masqués ici ; le fichier téléchargé les contient."
+  },
+  "image_failure": {
+    "title": "Le serveur n’a pas démarré : l’image Docker n’a pas pu préparer les mods.",
+    "project_not_found": "Modrinth ne connaît pas « {subject} ».",
+    "no_compatible_version": "{subject} n’existe pas pour {version}.",
+    "missing_dependency": "{subject} a besoin de {needs}, qui manque.",
+    "unknown": "Un mod n’a pas pu être installé : les logs disent lequel.",
+    "remove": "Retirer {name}",
+    "add": "Ajouter {name}",
+    "open_mods": "Ouvrir les mods"
   }
 }

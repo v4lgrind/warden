@@ -9,6 +9,7 @@ import { useAction } from '@/composables/action'
 import BaseButton from '@/components/BaseButton.vue'
 import ConsolePanel from '@/components/ConsolePanel.vue'
 import CrashNotice from '@/components/CrashNotice.vue'
+import ImageFailureNotice from '@/components/ImageFailureNotice.vue'
 import VitalsCard from '@/components/VitalsCard.vue'
 import DangerZone from '@/components/DangerZone.vue'
 import StatePill from '@/components/StatePill.vue'
@@ -113,7 +114,8 @@ const cause = computed(() => (server.value ? phrase(describeCrash(server.value))
     <ComingSoonView v-else-if="current.id !== 'overview'" embedded class="embedded" :title-key="`section.${current.id}`" :milestone="current.milestone" />
 
     <template v-else>
-      <CrashNotice :server="server" />
+      <ImageFailureNotice v-if="server.imageFailure" :key="`i-${server.id}`" :server="server" />
+      <CrashNotice v-else :server="server" />
       <VitalsCard
         v-if="(server.state === 'online' || server.state === 'unresponsive') && server.players"
         :key="`v-${server.id}`"

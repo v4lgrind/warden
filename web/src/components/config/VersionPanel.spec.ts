@@ -1,0 +1,110 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { i18n } from '@/i18n'
+import { mockApi, type Handler } from '@/test/mockApi'
+import { fixtureServers } from '@/test/fixtures/servers'
+import type { ServerSummary } from '@/domain/server'
+import VersionPanel from './VersionPanel.vue'
+
+const fabric: ServerSummary = { ...fixtureServers.find((s) => s.id === 'test-fabric')! }
+const versions = {
+  'GET /api/versions?type=fabric': (): [number, unknown] => [
+    200,
+    { latest: '26.3', versions: [{ id: '26.3', type: 'release' }, { id: '1.21.10', type: 'release' }, { id: '1.20.4', type: 'release' }] },
+  ],
+  'GET /api/servers': (): [number, unknown] => [200, fixtureServers],
+}
+
+function panel(server: ServerSummary, extra: Record<string, Handler> = {}) {
+  const api = mockApi({ ...versions, ...extra })
+  const w = mount(VersionPanel, { props: { server }, global: { plugins: [i18n] }, attachTo: document.body })
+  return { w, calls: api.calls }
+}
+
+describe('VersionPanel', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    i18n.global.locale.value = 'fr'
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('en étapes : choix, aperçu d’une descente, confirmation → POST', async () => {
+    const { w, calls } = panel(fabric, {
+      'POST /api/servers/test-fabric/version/preview': () => [
+        200,
+        { from: '1.21.10', to: '1.20.4', downgrade: true, fixedMods: ['Lithium'], manualMods: ['handmade.jar'] },
+      ],
+      'POST /api/servers/test-fabric/version': () => [202, fabric],
+    })
+    expect(w.get('[data-test="version-line"]').text()).toBe('Version : 1.21.10')
+    await w.get('[data-test="version-change"]').trigger('click')
+    await flushPromises()
+    expect(w.findAll('select[name="target-version"] option').map((o) => o.text())).toEqual(['26.3', '1.20.4'])
+    await w.get('select[name="target-version"]').setValue('1.20.4')
+    await w.get('[data-test="version-preview"]').trigger('click')
+    await flushPromises()
+    expect(calls.find((c) => c.path.endsWith('/version/preview'))?.body).toEqual({ mcVersion: '1.20.4' })
+    const text = w.get('[data-test="version-summary"]').text()
+    expect(text).toContain('sauvegarde')
+    expect(text).toContain('Lithium')
+    expect(text).toContain('handmade.jar')
+    expect(w.get('[data-test="version-downgrade"]').text()).toContain('plus ancienne')
+    expect(w.find('[data-test="version-rollback-instead"]').exists()).toBe(false)
+    await w.get('[data-test="version-confirm"]').trigger('click')
+    await flushPromises()
+    expect(calls.find((c) => c.method === 'POST' && c.path === '/api/servers/test-fabric/version')?.body).toEqual({ mcVersion: '1.20.4' })
+    expect(w.find('[data-test="version-summary"]').exists()).toBe(false)
+  })
+
+  it('une descente vers la version d’avant propose « Revenir à »', async () => {
+    const { w } = panel(fabric, {
+      'POST /api/servers/test-fabric/version/preview': () => [
+        200,
+        { from: '1.21.10', to: '1.20.4', downgrade: true, fixedMods: [], manualMods: [], rollbackTo: '1.20.4' },
+      ],
+    })
+    await w.get('[data-test="version-change"]').trigger('click')
+    await flushPromises()
+    await w.get('select[name="target-version"]').setValue('1.20.4')
+    await w.get('[data-test="version-preview"]').trigger('click')
+    await flushPromises()
+    expect(w.get('[data-test="version-rollback-instead"]').text()).toBe('Revenir à 1.20.4')
+  })
+
+  it('« Revenir à » avec confirmation dans la ligne → POST rollback', async () => {
+    const server = { ...fabric, versionChange: { from: '1.20.4', to: '1.21.10', at: '2026-12-04T14:02:00Z' } }
+    const { w, calls } = panel(server, { 'POST /api/servers/test-fabric/version/rollback': () => [202, fabric] })
+    await w.get('[data-test="version-rollback"]').trigger('click')
+    const confirm = w.get('[data-test="version-rollback-confirm"]')
+    expect(confirm.text()).toContain('Tout ce qui a été joué depuis le')
+    expect(confirm.text()).toContain('sera perdu')
+    await confirm.get('[data-test="confirm-ok"]').trigger('click')
+    await flushPromises()
+    expect(calls.some((c) => c.method === 'POST' && c.path === '/api/servers/test-fabric/version/rollback')).toBe(true)
+  })
+
+  it('modpack : ligne du pack et version du pack', async () => {
+    const server = {
+      ...fabric,
+      type: 'modpack' as const,
+      pack: { source: 'modrinth', ref: 'cobblemon', name: 'Cobblemon', versionLabel: '1.6.1', loader: 'fabric', pageUrl: '' },
+    }
+    const { w, calls } = panel(server, {
+      'POST /api/servers/test-fabric/version/preview': () => [200, { from: '1.6.1', to: '1.6.2', downgrade: false, fixedMods: [], manualMods: [] }],
+    })
+    expect(w.get('[data-test="version-line"]').text()).toBe('Modpack : Cobblemon 1.6.1')
+    await w.get('[data-test="version-change"]').trigger('click')
+    await w.get('input[name="target-pack-version"]').setValue('1.6.2')
+    await w.get('[data-test="version-preview"]').trigger('click')
+    await flushPromises()
+    expect(calls.find((c) => c.path.endsWith('/version/preview'))?.body).toEqual({ packVersion: '1.6.2' })
+    expect(w.find('[data-test="version-downgrade"]').exists()).toBe(false)
+  })
+
+  it('speaks English', async () => {
+    i18n.global.locale.value = 'en'
+    const { w } = panel(fabric)
+    expect(w.get('[data-test="version-line"]').text()).toBe('Version: 1.21.10')
+  })
+})
