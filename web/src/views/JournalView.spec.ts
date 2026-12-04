@@ -67,6 +67,7 @@ describe('JournalView', () => {
         { id: 43, at: '2026-12-04T15:01:00Z', kind: 'version_failed', server: 'survie', details: { to: '26.4', reason: 'disk_full' } },
         { id: 42, at: '2026-12-04T15:00:00Z', kind: 'version_rolled_back', server: 'survie', details: { from: '26.4', to: '26.3' } },
         { id: 41, at: '2026-12-04T14:00:00Z', kind: 'version_changed', server: 'survie', details: { from: '26.3', to: '26.4', backupId: 3 } },
+        { id: 40, at: '2026-12-04T13:59:00Z', kind: 'backup_done', server: 'survie', details: { kind: 'upgrade', sizeBytes: 7900000 } },
       ],
       next: null,
     }
@@ -83,6 +84,7 @@ describe('JournalView', () => {
     expect(rows(w)[1]).toContain('Survie n’a pas pu passer en 26.4')
     expect(rows(w)[2]).toContain('Survie est revenu de 26.4 à 26.3.')
     expect(rows(w)[3]).toContain('Survie est passé de 26.3 à 26.4')
+    expect(plain(rows(w)[4] ?? '')).toContain('Sauvegarde avant changement de version de Survie terminée (7,9 Mo).')
     const r = w.findAll('[data-test="journal-row"]')
     expect(r[0]?.classes()).toContain('bad')
     expect(r[1]?.classes()).toContain('bad')

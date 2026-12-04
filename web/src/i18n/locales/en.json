@@ -443,7 +443,8 @@
       "auto": "Auto",
       "manual": "Manual",
       "safety": "Safety",
-      "deleted": "Archive"
+      "deleted": "Archive",
+      "upgrade": "Before version"
     },
     "download": "Download",
     "restore": "Restore",
@@ -529,7 +530,8 @@
       "auto": "Auto backup",
       "manual": "Manual backup",
       "safety": "Safety backup",
-      "other": "Backup"
+      "other": "Backup",
+      "upgrade": "Backup before a version change"
     }
   },
   "mods": {
