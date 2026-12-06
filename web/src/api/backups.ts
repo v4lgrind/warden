@@ -1,6 +1,6 @@
 import { api } from './client'
 
-export type BackupKind = 'auto' | 'manual' | 'safety' | 'deleted'
+export type BackupKind = 'auto' | 'manual' | 'safety' | 'upgrade' | 'deleted'
 
 export interface Backup {
   id: number

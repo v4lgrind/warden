@@ -7,6 +7,8 @@ import { useErrorText } from '@/composables/errors'
 import { useServersStore } from '@/stores/servers'
 import TextField from '../TextField.vue'
 import SaveBar from './SaveBar.vue'
+import VersionPanel from './VersionPanel.vue'
+import ComposeViewer from './ComposeViewer.vue'
 
 // Warden's own settings of a server: its name, its RAM, and whether it
 // starts with the machine. Memory takes effect at the next start.
@@ -57,7 +59,11 @@ async function save() {
   formError.value = ''
   try {
     await patchSettings(props.server.id, changes.value)
-    base.value = { name: String(name.value).trim(), memoryGb: String(memoryGb.value), autostart: autostart.value }
+    base.value = {
+      name: String(name.value).trim(),
+      memoryGb: String(memoryGb.value),
+      autostart: autostart.value,
+    }
     saved.value = true
     await store.refresh()
   } catch (e) {
@@ -74,15 +80,17 @@ async function save() {
   <section class="warden" data-test="warden-settings">
     <p v-if="saved && !count" class="note ok" role="status">{{ $t('config.saved') }}</p>
     <p v-if="formError" class="error" role="alert">{{ formError }}</p>
-    <TextField v-model="name" name="name" :label="$t('create.name')" :hint="$t('create.name_hint')" :error="errors.name" />
-    <TextField
-      v-model="memoryGb"
-      name="memory"
-      type="number"
-      :label="$t('create.memory')"
-      :hint="$t('config.warden.memory_hint')"
-      :error="errors.memory"
-    />
+    <div class="pair">
+      <TextField v-model="name" name="name" :label="$t('create.name')" :hint="$t('create.name_hint')" :error="errors.name" />
+      <TextField
+        v-model="memoryGb"
+        name="memory"
+        type="number"
+        :label="$t('create.memory')"
+        :hint="$t('config.warden.memory_hint')"
+        :error="errors.memory"
+      />
+    </div>
     <label class="check">
       <input v-model="autostart" type="checkbox" data-test="autostart" />
       <span>
@@ -91,6 +99,8 @@ async function save() {
       </span>
     </label>
     <SaveBar v-if="count" :count="count" :busy="busy" @cancel="cancel" @save="save" />
+    <VersionPanel :server="server" />
+    <ComposeViewer :server-id="server.id" />
   </section>
 </template>
 
@@ -99,7 +109,16 @@ async function save() {
   display: flex;
   flex-direction: column;
   gap: var(--s-5);
-  max-width: 560px;
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-4);
+}
+@media (max-width: 719px) {
+  .pair {
+    grid-template-columns: 1fr;
+  }
 }
 .check {
   display: flex;

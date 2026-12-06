@@ -80,6 +80,20 @@ func TestMobyLifecycle(t *testing.T) {
 	if !strings.Contains(logs, "hello") {
 		t.Fatalf("logs = %q", logs)
 	}
+	read := func(rc io.ReadCloser, err error) string {
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = rc.Close() }()
+		b, _ := io.ReadAll(rc)
+		return string(b)
+	}
+	if got := read(e.LogsSince(ctx, name, st.StartedAt, 10)); !strings.Contains(got, "hello") {
+		t.Fatalf("since start = %q", got)
+	}
+	if got := read(e.LogsSince(ctx, name, time.Now().Add(time.Hour), 10)); got != "" {
+		t.Fatalf("since later = %q", got)
+	}
 
 	out, err := e.Exec(ctx, name, "echo", "hi")
 	if err != nil || out != "hi\n" {
@@ -193,19 +207,19 @@ func TestMobyEventsAndStats(t *testing.T) {
 	}
 }
 
-func TestMobyForeignPorts(t *testing.T) {
+func TestMobyPublishedPorts(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 	e := engine(t)
-	foreign, managed := "warden-test-foreign", "warden-test-managed"
-	fp, mp := freePort(t), freePort(t)
-	for _, n := range []string{foreign, managed} {
+	running, managed, stopped := "warden-test-foreign", "warden-test-managed", "warden-test-stopped"
+	rp, mp, sp := freePort(t), freePort(t), freePort(t)
+	for _, n := range []string{running, managed, stopped} {
 		_ = e.Remove(ctx, n)
 		n := n
 		t.Cleanup(func() { _ = e.Remove(context.Background(), n) })
 	}
 	_ = e.EnsureImage(ctx, "busybox:1.36")
-	spec := busybox(foreign, fp, t.TempDir())
+	spec := busybox(running, rp, t.TempDir())
 	spec.Labels = map[string]string{"warden.test": "true"}
 	if err := e.Create(ctx, spec); err != nil {
 		t.Fatal(err)
@@ -213,16 +227,19 @@ func TestMobyForeignPorts(t *testing.T) {
 	if err := e.Create(ctx, busybox(managed, mp, t.TempDir())); err != nil {
 		t.Fatal(err)
 	}
-	for _, n := range []string{foreign, managed} {
+	if err := e.Create(ctx, busybox(stopped, sp, t.TempDir())); err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []string{running, managed} {
 		if err := e.Start(ctx, n); err != nil {
 			t.Fatal(err)
 		}
 	}
-	ports, err := e.ForeignPorts(ctx)
+	ports, err := e.PublishedPorts(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !ports[fp] || ports[mp] {
-		t.Fatalf("ports = %v (foreign %d, managed %d)", ports, fp, mp)
+	if ports[rp] != running || ports[mp] != managed || ports[sp] != stopped {
+		t.Fatalf("ports = %v (running %d, managed %d, stopped %d)", ports, rp, mp, sp)
 	}
 }

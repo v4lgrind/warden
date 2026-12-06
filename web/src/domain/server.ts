@@ -1,4 +1,4 @@
-export type ServerType = 'vanilla' | 'paper' | 'fabric' | 'neoforge'
+export type ServerType = 'vanilla' | 'paper' | 'fabric' | 'neoforge' | 'modpack'
 /** unresponsive: was ready, no longer answers its health checks (J3). */
 export type ServerState = 'online' | 'starting' | 'stopping' | 'stopped' | 'crashed' | 'unresponsive'
 
@@ -37,6 +37,14 @@ export interface ServerSummary {
   logAlert?: boolean
   /** A crash the admin has not marked seen; cause uses the crash reason codes. */
   lastCrash?: { eventId: number; at: string; cause: string } | null
+  /** Loader, active jars at the last start (null until counted) and modpack; null for vanilla. */
+  mods?: { loader: string; count: number | null; pack: { name: string; version: string } | null } | null
+  /** The image could not get a mod: the server is not relaunched (null: none). */
+  imageFailure?: { code: string; subject: string; needs?: string; files?: { mod: string; file: string; url: string }[] } | null
+  /** The last version change, while "Revenir à" can undo it. */
+  versionChange?: { from: string; to: string; at: string } | null
+  /** The modpack of a "modpack" server. */
+  pack?: { source: string; ref: string; name: string; versionLabel: string; loader: string; pageUrl: string } | null
 }
 
 /** An i18n key and its parameters: the UI translates, the domain decides. */
@@ -55,6 +63,7 @@ export function describeHealth(s: ServerSummary, now = Date.now()): Phrase {
     case 'unresponsive':
       return { key: 'health.unresponsive', params: { minutes: Math.max(1, Math.floor((now - Date.parse(s.stateSince)) / 60_000)) } }
     case 'crashed':
+      if (s.crash?.reason.startsWith('image:')) return { key: 'health.crashed_image', params: {} }
       return s.crash?.maxAttempts
         ? { key: 'health.crashed', params: { attempt: s.crash.attempt, max: s.crash.maxAttempts } }
         : { key: 'health.crashed_plain', params: {} }
@@ -83,6 +92,7 @@ const KNOWN_CRASHES = new Set(['image_pull_failed', 'port_in_use', 'oom', 'unhea
 export function describeCrash(s: ServerSummary): Phrase {
   if (s.crash?.mod) return { key: 'crash.mod_failed', params: { mod: s.crash.mod } }
   const reason = s.crash?.reason ?? ''
+  if (reason.startsWith('image:')) return { key: 'crash.image_failed', params: {} }
   if (reason.startsWith('exited:')) return { key: 'crash.exited', params: { code: Number(reason.slice(7)) } }
   return KNOWN_CRASHES.has(reason) ? { key: `crash.${reason}`, params: {} } : { key: 'crash.unknown', params: {} }
 }

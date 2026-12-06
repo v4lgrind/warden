@@ -5,8 +5,10 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -19,7 +21,9 @@ import (
 	"warden/internal/audit"
 	"warden/internal/config"
 	"warden/internal/docker"
+	"warden/internal/imagelog"
 	"warden/internal/mcversions"
+	"warden/internal/modrinth"
 	"warden/internal/mojang"
 )
 
@@ -61,6 +65,8 @@ type Server struct {
 	BackupKeep     int
 	// LogAlert: errors were flagged in the logs since the admin last opened them.
 	LogAlert bool
+	// Pack: the modpack a "modpack" server runs (nil otherwise).
+	Pack *PackInfo
 }
 
 // View is a server plus its live state.
@@ -77,6 +83,12 @@ type View struct {
 	Since          time.Time
 	// LastCrash is the crash the admin has not acknowledged yet (nil: none).
 	LastCrash *CrashNotice
+	// ImageFailure: the image could not get a mod (State is crashed, Crash "image:<code>").
+	ImageFailure *imagelog.Failure
+	// VersionChange: the last version change, while it can be undone (nil otherwise).
+	VersionChange *VersionChange
+	// Mods: loader and mod count for the cards (nil for vanilla).
+	Mods *ModsSummary
 	// Memory in use, filled by List for running servers (nil: unknown).
 	Memory *MemoryUsage
 }
@@ -105,6 +117,8 @@ type CreateInput struct {
 	// World: options of the world generated at the first start
 	// (keys of WorldOptions → server.properties values).
 	World map[string]string
+	// Pack: the modpack of a "modpack" server (its Minecraft version comes from it).
+	Pack *PackInput
 }
 
 // Service runs Minecraft servers.
@@ -120,6 +134,8 @@ type Service struct {
 	PullTimeout time.Duration
 	// Mojang resolves player names for list edits on stopped servers (nil: public API).
 	Mojang *mojang.Client
+	// Modrinth searches mods and reads modpack versions (nil: public API).
+	Modrinth *modrinth.Client
 	// Delay waits before an automatic restart (default time.After). Tests make it instant.
 	Delay func(time.Duration) <-chan time.Time
 	// SweepEvery is how often the supervisor checks every server (default 30 s).
@@ -247,14 +263,20 @@ func (s *Service) runJob(id, transition string, f func(ctx context.Context)) {
 
 const selectServer = `SELECT id, name, type, mc_version, port, memory_mb, created_at, COALESCE(last_error, ''),
 	COALESCE(desired_state, ''), autostart, crash_attempts, backup_schedule, backup_keep,
-	logs_alert_at IS NOT NULL FROM servers`
+	logs_alert_at IS NOT NULL, COALESCE(pack, '') FROM servers`
 
 func scanServer(row interface{ Scan(...any) error }) (Server, error) {
 	var sv Server
-	var created string
+	var created, pack string
 	if err := row.Scan(&sv.ID, &sv.Name, &sv.Type, &sv.MCVersion, &sv.Port, &sv.MemoryMB, &created, &sv.LastError,
-		&sv.DesiredState, &sv.Autostart, &sv.CrashAttempts, &sv.BackupSchedule, &sv.BackupKeep, &sv.LogAlert); err != nil {
+		&sv.DesiredState, &sv.Autostart, &sv.CrashAttempts, &sv.BackupSchedule, &sv.BackupKeep, &sv.LogAlert, &pack); err != nil {
 		return Server{}, err
+	}
+	if pack != "" {
+		sv.Pack = &PackInfo{}
+		if err := json.Unmarshal([]byte(pack), sv.Pack); err != nil {
+			sv.Pack = nil
+		}
 	}
 	sv.CreatedAt, _ = time.Parse(time.RFC3339Nano, created)
 	return sv, nil
@@ -292,6 +314,9 @@ func (s *Service) view(ctx context.Context, sv Server) (View, error) {
 		v.Players = s.playersOf(ctx, sv.ID)
 	}
 	v.LastCrash = s.lastCrash(ctx, sv.ID)
+	v.ImageFailure = s.imageFailure(ctx, sv)
+	v.VersionChange, _ = s.LastVersionChange(ctx, sv.ID)
+	v.Mods = s.modsSummary(ctx, sv)
 	if st.Running {
 		if changed := s.configChangedAt(ctx, sv.ID); !changed.IsZero() && changed.After(st.StartedAt) {
 			v.NeedsRestart = true
@@ -392,6 +417,36 @@ func (s *Service) Defaults(ctx context.Context) (map[string]int, int, error) {
 	return s.Config.Defaults.MemoryMB, port, err
 }
 
+// heldPorts returns the host ports published by containers that are not this
+// Warden's servers, warden.managed ones included: a label says nothing about
+// which database a container belongs to.
+func (s *Service) heldPorts(ctx context.Context) (map[int]bool, error) {
+	published, err := s.Engine.PublishedPorts(ctx)
+	if err != nil {
+		return nil, err
+	}
+	own := map[string]bool{}
+	rows, err := s.DB.QueryContext(ctx, `SELECT id FROM servers`)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var id string
+		_ = rows.Scan(&id)
+		own[containerName(id)] = true
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return nil, err
+	}
+	held := map[int]bool{}
+	for p, name := range published {
+		if !own[name] {
+			held[p] = true
+		}
+	}
+	return held, nil
+}
+
 func (s *Service) freePort(ctx context.Context) (int, error) {
 	used := map[int]bool{}
 	rows, err := s.DB.QueryContext(ctx, `SELECT port FROM servers`)
@@ -406,11 +461,11 @@ func (s *Service) freePort(ctx context.Context) (int, error) {
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 		return 0, err
 	}
-	foreign, err := s.Engine.ForeignPorts(ctx)
+	held, err := s.heldPorts(ctx)
 	if err != nil {
 		return 0, err
 	}
-	for p := range foreign {
+	for p := range held {
 		used[p] = true
 	}
 	for p := s.Config.Ports.Min; p <= s.Config.Ports.Max; p++ {
@@ -437,10 +492,24 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (View, error) {
 	if in.Type == "" {
 		in.Type = "vanilla"
 	}
-	if !slices.Contains(mcversions.ServerTypes, in.Type) {
+	var pack PackInfo
+	var stagedPack string
+	if in.Type == "modpack" {
+		var err error
+		if pack, in.Version, stagedPack, err = s.resolvePack(ctx, in.Pack); err != nil {
+			return View{}, err
+		}
+	} else if !slices.Contains(mcversions.ServerTypes, in.Type) {
 		return View{}, FieldError{"type", "type_invalid"}
 	}
-	if in.Type != "vanilla" {
+	versionField := "version"
+	if in.Type == "modpack" {
+		versionField = "pack.mcVersion"
+	}
+	if in.MemoryMB == 0 {
+		in.MemoryMB = s.Config.Defaults.MemoryMB[in.Type]
+	}
+	if in.Type != "vanilla" && in.Type != "modpack" {
 		// The loader must support this Minecraft version (stable builds only).
 		_, supported, err := s.Catalog.ListFor(ctx, in.Type, false)
 		if err != nil {
@@ -452,7 +521,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (View, error) {
 	}
 	javaMajor, err := s.Catalog.JavaMajor(ctx, in.Version)
 	if errors.Is(err, mcversions.ErrUnknownVersion) {
-		return View{}, FieldError{"version", "version_unknown"}
+		return View{}, FieldError{versionField, "version_unknown"}
 	}
 	if err != nil {
 		return View{}, fmt.Errorf("version catalog: %w", err)
@@ -468,12 +537,12 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (View, error) {
 	if in.Port < s.Config.Ports.Min || in.Port > s.Config.Ports.Max {
 		return View{}, FieldError{"port", "port_out_of_range"}
 	}
-	// A container Warden does not manage already publishes this port.
-	foreign, err := s.Engine.ForeignPorts(ctx)
+	// Another container (another program, another Warden) holds this port.
+	held, err := s.heldPorts(ctx)
 	if err != nil {
 		return View{}, err
 	}
-	if foreign[in.Port] {
+	if held[in.Port] {
 		return View{}, FieldError{"port", "port_taken"}
 	}
 	if !in.EULA {
@@ -520,6 +589,16 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (View, error) {
 		if err := s.writeWorldOptions(sv.ID, world); err != nil {
 			return View{}, err
 		}
+	}
+	if in.Type == "modpack" {
+		if err := s.installPack(sv.ID, &pack, stagedPack); err != nil {
+			return View{}, err
+		}
+		b, _ := json.Marshal(pack)
+		if _, err := s.DB.ExecContext(ctx, `UPDATE servers SET pack = ? WHERE id = ?`, string(b), sv.ID); err != nil {
+			return View{}, err
+		}
+		sv.Pack = &pack
 	}
 	s.record(ctx, "server.create", sv.ID, map[string]any{"name": sv.Name, "version": sv.MCVersion, "port": sv.Port, "memoryMb": sv.MemoryMB})
 
@@ -581,17 +660,28 @@ func (s *Service) idHasBackups(ctx context.Context, id string) bool {
 	return err == nil
 }
 
-func (s *Service) spec(sv Server, image, rcon string) docker.ContainerSpec {
+// spec is the container Warden asks Docker for; extra adds image variables
+// (the requested mods).
+func (s *Service) spec(sv Server, image, rcon string, extra map[string]string) docker.ContainerSpec {
+	env := map[string]string{
+		"EULA": "TRUE", "TYPE": strings.ToUpper(sv.Type), "VERSION": sv.MCVersion,
+		"MEMORY":      strconv.Itoa(sv.MemoryMB) + "M",
+		"UID":         strconv.Itoa(s.Config.Data.UID),
+		"GID":         strconv.Itoa(s.Config.Data.GID),
+		"ENABLE_RCON": "true", "RCON_PASSWORD": rcon,
+	}
+	var downloads string
+	if sv.Pack != nil {
+		delete(env, "VERSION") // the pack decides
+		maps.Copy(env, packEnv(*sv.Pack))
+		downloads = s.downloadsDir(sv.ID)
+	}
+	maps.Copy(env, extra)
 	return docker.ContainerSpec{
-		Name:  containerName(sv.ID),
-		Image: image,
-		Env: map[string]string{
-			"EULA": "TRUE", "TYPE": strings.ToUpper(sv.Type), "VERSION": sv.MCVersion,
-			"MEMORY":      strconv.Itoa(sv.MemoryMB) + "M",
-			"UID":         strconv.Itoa(s.Config.Data.UID),
-			"GID":         strconv.Itoa(s.Config.Data.GID),
-			"ENABLE_RCON": "true", "RCON_PASSWORD": rcon,
-		},
+		DownloadsDir:  downloads,
+		Name:          containerName(sv.ID),
+		Image:         image,
+		Env:           env,
 		Labels:        map[string]string{"warden.managed": "true", "warden.server": sv.ID},
 		HostPort:      sv.Port,
 		ContainerPort: containerPort,
@@ -668,9 +758,25 @@ func (s *Service) provisionAndStart(ctx context.Context, sv Server, image, rcon 
 		if !s.stillWanted(ctx, sv.ID) {
 			return
 		}
-		if err := s.Engine.Create(ctx, s.spec(sv, image, rcon)); err != nil {
+		extra, err := s.modEnvFor(ctx, sv.ID)
+		if err != nil {
 			s.setLastError(ctx, sv.ID, "create_failed")
 			return
+		}
+		spec := s.spec(sv, image, rcon, extra)
+		// Made here, so Docker does not create it as root.
+		if spec.DownloadsDir != "" {
+			if err := os.MkdirAll(spec.DownloadsDir, 0o755); err != nil {
+				s.setLastError(ctx, sv.ID, "create_failed")
+				return
+			}
+		}
+		if err := s.Engine.Create(ctx, spec); err != nil {
+			s.setLastError(ctx, sv.ID, "create_failed")
+			return
+		}
+		if err := s.writeCompose(sv.ID, spec); err != nil {
+			_, _ = fmt.Fprintf(os.Stderr, "compose.yaml %s: %v\n", sv.ID, err)
 		}
 		_, _ = s.DB.ExecContext(ctx, `UPDATE servers SET recreate_pending = 0 WHERE id = ?`, sv.ID)
 	}
@@ -802,7 +908,19 @@ func (s *Service) Delete(ctx context.Context, id, confirmName string) error {
 	if err := os.RemoveAll(s.serverDir(id)); err != nil {
 		return err
 	}
-	if _, err := s.DB.ExecContext(ctx, `DELETE FROM servers WHERE id = ?`, id); err != nil {
+	// Its mods and version history go with it: a new server with the same
+	// name gets the same id and must start clean.
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	for _, q := range []string{`DELETE FROM mod_entries WHERE server_id = ?`, `DELETE FROM version_changes WHERE server_id = ?`, `DELETE FROM servers WHERE id = ?`} {
+		if _, err := tx.ExecContext(ctx, q, id); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
 		return err
 	}
 	s.record(ctx, "server.delete", id, map[string]any{"archive": archive})

@@ -26,6 +26,26 @@ describe('locales', () => {
   })
 })
 
+// Every error code the Go server sends has a sentence (otherwise: "internal error").
+describe('codes d’erreur du serveur', () => {
+  it('chaque code a sa phrase en fr et en en', async () => {
+    const { readFileSync, readdirSync } = await import('node:fs')
+    const { join } = await import('node:path')
+    const root = join(process.cwd(), '..', 'internal')
+    const codes = new Set<string>()
+    for (const file of readdirSync(root, { recursive: true }) as string[]) {
+      if (!file.endsWith('.go') || file.endsWith('_test.go')) continue
+      const src = readFileSync(join(root, file), 'utf8')
+      for (const m of src.matchAll(/writeError\(w, http\.\w+, "([a-z_]+)"\)|FieldError\{"[^"]*", "([a-z_]+)"\}/g)) codes.add((m[1] ?? m[2])!)
+    }
+    expect(codes.size).toBeGreaterThan(40)
+    for (const [lang, messages] of [['fr', fr], ['en', en]] as const) {
+      const errors: Record<string, unknown> = messages.errors
+      expect([...codes].filter((c) => !(c in errors)).map((c) => `${lang}:${c}`)).toEqual([])
+    }
+  })
+})
+
 describe('detectLocale', () => {
   it.each([
     [null, ['fr-CA'], 'fr'],

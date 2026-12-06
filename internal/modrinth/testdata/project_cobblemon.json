@@ -1,0 +1,22 @@
+{
+ "id": "5FFgwNNP",
+ "slug": "cobblemon-fabric",
+ "title": "Cobblemon Official Modpack [Fabric]",
+ "description": "The official modpack of the Cobblemon mod, for Fabric!",
+ "project_type": "modpack",
+ "server_side": "required",
+ "client_side": "required",
+ "icon_url": "https://cdn.modrinth.com/data/5FFgwNNP/e7f9ee2e9d361623847853fe2ddce42f519ee64f.png",
+ "loaders": [
+  "fabric"
+ ],
+ "game_versions": [
+  "1.20.1",
+  "1.21.1"
+ ],
+ "versions": [
+  "BpTjgzL8",
+  "y1Dq3GgQ",
+  "YQpPe5Iu"
+ ]
+}

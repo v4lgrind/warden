@@ -22,6 +22,7 @@ type ContainerSpec struct {
 	HostPort      int // published on all host interfaces, TCP
 	ContainerPort int
 	DataDir       string // host path bind-mounted at /data
+	DownloadsDir  string // host path bind-mounted at /downloads ("" for none)
 	MemoryLimitMB int
 	Health        *HealthSpec // nil keeps the image's healthcheck
 }
@@ -75,6 +76,8 @@ type Engine interface {
 	Exec(ctx context.Context, name string, cmd ...string) (string, error)
 	// Logs returns the container output as plain text (stdout and stderr merged).
 	Logs(ctx context.Context, name string, tail int, follow bool) (io.ReadCloser, error)
+	// LogsSince returns the last tail lines written at or after since (one run's output).
+	LogsSince(ctx context.Context, name string, since time.Time, tail int) (io.ReadCloser, error)
 	// Events streams events of containers labelled warden.managed=true. The
 	// channel closes when ctx ends or the connection drops: callers resubscribe.
 	Events(ctx context.Context) (<-chan Event, error)
@@ -82,7 +85,8 @@ type Engine interface {
 	Stats(ctx context.Context, name string) (Stats, error)
 	// MemoryUsage reads memory only, without waiting for a second sample.
 	MemoryUsage(ctx context.Context, name string) (usedMB, limitMB int, err error)
-	// ForeignPorts returns the host TCP ports published by running containers
-	// Warden does not manage (no warden.managed label).
-	ForeignPorts(ctx context.Context) (map[int]bool, error)
+	// PublishedPorts returns the host TCP ports every container publishes,
+	// running or stopped (a stopped one takes its port back when started),
+	// with the container's name.
+	PublishedPorts(ctx context.Context) (map[int]string, error)
 }

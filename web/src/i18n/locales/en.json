@@ -12,7 +12,8 @@
     "starting_eta": "About a minute left | About {minutes} minutes left",
     "crashed_plain": "The server stopped.",
     "ready": "Ready: players can join on port {port}.",
-    "unresponsive": "Not responding for {minutes} min"
+    "unresponsive": "Not responding for {minutes} min",
+    "crashed_image": "Warden does not relaunch it: fix the cause, then start it."
   },
   "fleet": {
     "players": "No players online. | {n} player online. | {n} players online.",
@@ -54,16 +55,17 @@
     "vanilla": "Vanilla",
     "paper": "Paper",
     "fabric": "Fabric",
-    "neoforge": "NeoForge"
+    "neoforge": "NeoForge",
+    "modpack": "Modpack"
   },
   "card": {
-    "subtitle": "{type} {version} · port {port}",
     "players": "of {max} players | of {max} players | of {max} players",
     "memory": "Memory: {used} of {limit} GB",
     "memory_label": "Memory used",
     "world_ready": "of the world ready",
     "badge_crash": "Crashed",
-    "badge_logs": "Errors in the logs"
+    "badge_logs": "Errors in the logs",
+    "port": "port {port}"
   },
   "alert": {
     "title": "“{name}” crashed {when}"
@@ -111,7 +113,8 @@
     "unhealthy": "The server stopped answering health checks.",
     "start_failed": "Docker could not start the server.",
     "create_failed": "Docker could not create the server's container.",
-    "docker_error": "Warden could not query Docker."
+    "docker_error": "Warden could not query Docker.",
+    "image_failed": "The Docker image could not prepare the mods."
   },
   "vitals": {
     "cpu": "CPU: {v}%",
@@ -207,7 +210,22 @@
     "log_unreadable": "This log file cannot be read.",
     "query_invalid": "Invalid search.",
     "source_invalid": "Unknown journal source.",
-    "restore_failed": "An error stopped it (details in Warden's logs)."
+    "restore_failed": "An error stopped it (details in Warden's logs).",
+    "mod_ref_invalid": "This link is not recognised: paste a Modrinth or CurseForge link, or a mod id.",
+    "not_moddable": "A Vanilla server takes no mods.",
+    "modrinth_unavailable": "Modrinth is not answering. Try again in a moment, or paste a link.",
+    "pack_required": "Give the link or id of the modpack.",
+    "pack_ref_invalid": "This is not the link of a Modrinth or CurseForge modpack.",
+    "pack_not_found": "Modpack not found: check the link.",
+    "pack_file_missing": "The sent file expired: send it again.",
+    "pack_file_invalid": "This file is not a modpack (.mrpack or .zip).",
+    "pack_source_invalid": "Choose Modrinth or CurseForge.",
+    "preview_unavailable": "Preview available for Modrinth only.",
+    "image_pull_failed": "The Docker image for this version could not be downloaded: nothing changed. Check the machine's Internet connection.",
+    "bad_request": "The request is malformed: reload the page and try again.",
+    "no_version_change": "There is no version change to undo.",
+    "mod_managed": "This file comes from the Docker image: remove or disable the mod in “Requested mods”.",
+    "version_same": "The server is already on this version."
   },
   "danger": {
     "title": "Delete this server",
@@ -234,17 +252,12 @@
     "submit": "Create and start",
     "after": "The first start downloads Minecraft: allow a minute or two.",
     "type": "Server type",
-    "types": {
-      "vanilla": "The official game, unmodified.",
-      "paper": "Server-side plugins, better performance.",
-      "fabric": "Light, up-to-date mods. Players install the same mods.",
-      "neoforge": "Big mods and modpacks. Players install the same mods."
-    },
     "memory_hints": {
       "vanilla": "2 GB is enough for a few players on Vanilla.",
       "paper": "2 GB is enough for a few players, plugins included.",
       "fabric": "3 GB recommended: every mod uses memory.",
-      "neoforge": "4 GB recommended, more for a big modpack."
+      "neoforge": "4 GB recommended, more for a big modpack.",
+      "modpack": "6 GB advised: a modpack loads many mods."
     },
     "backups_summary": "Backups: {when}, {keep} kept | Backups: {when}, {keep} kept | Backups: {when}, {keep} kept",
     "backups_off": "Backups: off",
@@ -256,7 +269,36 @@
     "world_hardcore": "hardcore",
     "world_no_structures": "no structures",
     "world_edit": "World options",
-    "world_hint": "Set when the world is created: they cannot change afterwards."
+    "world_hint": "Set when the world is created: they cannot change afterwards.",
+    "pack": {
+      "source": "Where the modpack is",
+      "ref": "Link or id of the pack",
+      "ref_placeholder": {
+        "modrinth": "https://modrinth.com/modpack/cobblemon",
+        "curseforge": "https://www.curseforge.com/minecraft/modpacks/all-the-mods-9"
+      },
+      "ref_hint": {
+        "modrinth": "Paste the link of the modpack page on Modrinth.",
+        "curseforge": "Paste the link of the modpack page on CurseForge."
+      },
+      "version": "Pack version (optional)",
+      "version_hint": "Empty: the latest version.",
+      "mc_version": "Minecraft version of the pack",
+      "mc_version_choose": "Choose…",
+      "mc_version_hint": "Shown on the modpack page. It picks the Java version.",
+      "file": "or send the file",
+      "file_hint": {
+        "modrinth": "A .mrpack file exported from Modrinth.",
+        "curseforge": "The modpack's server .zip, downloaded from CurseForge."
+      },
+      "file_sent": "{name} sent.",
+      "file_choose": "Choose a file"
+    },
+    "start": {
+      "label": "Starting point",
+      "empty": "Empty server",
+      "modpack": "From a modpack"
+    }
   },
   "config": {
     "tabs": {
@@ -405,7 +447,8 @@
       "auto": "Auto",
       "manual": "Manual",
       "safety": "Safety",
-      "deleted": "Archive"
+      "deleted": "Archive",
+      "upgrade": "Before version"
     },
     "download": "Download",
     "restore": "Restore",
@@ -449,7 +492,11 @@
       "backup_failed": "The backup of {server} failed. {reason}",
       "restore_done": "{server} was restored.",
       "restore_failed": "Restoring {server} failed. {reason}",
-      "save_on_failed": "{server} no longer saves the world: type save-on in the console."
+      "save_on_failed": "{server} no longer saves the world: type save-on in the console.",
+      "image_failed": "{server} did not start: {subject} could not be installed.",
+      "version_changed": "{server} moved from {from} to {to} (backed up just before).",
+      "version_rolled_back": "{server} went back from {from} to {to}.",
+      "version_failed": "{server} could not move to {to}: {reason}"
     },
     "action": {
       "auth": {
@@ -474,7 +521,10 @@
         "backup": "You started a backup of {target}.",
         "backup_delete": "You deleted a backup of {target}.",
         "backup_schedule": "You changed {target}'s backup schedule.",
-        "restore": "You restored {target}."
+        "restore": "You restored {target}.",
+        "mods": "You changed the mods of {target}.",
+        "version": "You changed the version of {target}.",
+        "version_rollback": "You took {target} back to its previous version."
       },
       "backup": {
         "delete_archive": "You erased the archive of {target}."
@@ -484,7 +534,112 @@
       "auto": "Auto backup",
       "manual": "Manual backup",
       "safety": "Safety backup",
-      "other": "Backup"
+      "other": "Backup",
+      "upgrade": "Backup before a version change"
     }
+  },
+  "mods": {
+    "vanilla": "A Vanilla server takes no mods. To add some, create a Fabric, NeoForge or Paper server.",
+    "add": "Add mods",
+    "add_plugins": "Add plugins",
+    "search_label": "Search Modrinth",
+    "search_placeholder": "Search Modrinth (e.g. Lithium, Chunky)",
+    "downloads": "{n} downloads",
+    "added": "Added",
+    "add_one": "Add",
+    "no_hits": "No results that fit this server.",
+    "paste_label": "Link or id of a mod",
+    "paste_placeholder": "Paste a Modrinth or CurseForge link",
+    "cf_deps": "Modrinth installs dependencies by itself. For CurseForge, add each dependency too (e.g. Fabric API).",
+    "requested": "Requested mods",
+    "requested_lead": "The Docker image downloads them at every start, in the version that fits Minecraft.",
+    "source": {
+      "modrinth": "Modrinth",
+      "curseforge": "CurseForge"
+    },
+    "fixed": "Pinned version",
+    "fixed_help": "This link points to one exact version: it does not follow Minecraft version changes.",
+    "next_start": "at the next start",
+    "toggle": "Turn on {name}",
+    "remove": "Remove {name}",
+    "remove_question": "Remove {name}?",
+    "needed_by": "{list} depends on it. | {list} depend on it.",
+    "remove_ok": "Remove",
+    "none_requested": "No mods requested yet.",
+    "pending": "{n} mod will arrive at the next start. | {n} mods will arrive at the next start.",
+    "running": "What runs",
+    "last_start": "List from the last start, on {when}.",
+    "never_started": "The server has not started with mods yet.",
+    "origin": {
+      "entry": "Added by you ({n})",
+      "dependency": "Dependencies ({n})",
+      "pack": "Modpack ({n})",
+      "manual": "Added by hand ({n})"
+    },
+    "off": "off",
+    "unreadable": "Unreadable file ({file}): it may not be a mod.",
+    "by": "by {authors}",
+    "dependency_of": "Dependency of {list}",
+    "description": "Description",
+    "delete": "Delete {name}",
+    "delete_question": "Delete the file of {name}? It cannot be recovered.",
+    "delete_ok": "Delete",
+    "none_installed": "No files in the folder yet.",
+    "disable_question": "Turn off {name}?",
+    "disable_ok": "Turn off",
+    "changed": "mod {name}",
+    "summary": {
+      "pack": "Modpack {name}",
+      "mods": "no mods | {n} mod | {n} mods",
+      "plugins": "no plugins | {n} plugin | {n} plugins"
+    },
+    "none_yet": "No mods yet.",
+    "none_yet_plugins": "No plugins yet."
+  },
+  "version": {
+    "title": "Version",
+    "line": "Version: {version}",
+    "line_pack": "Modpack: {name} {version}",
+    "change": "Change version",
+    "target": "New Minecraft version",
+    "pack_target": "New pack version",
+    "pack_target_hint": "The version number, as on the pack’s page.",
+    "see": "See what changes",
+    "from_to": "From {from} to {to}.",
+    "backup_first": "Warden stops the server and backs the world up before changing version. You can go back.",
+    "fixed": "{list} is pinned to one version: it will not follow, remove it or change its link. | {list} are pinned to one version: they will not follow, remove them or change their links.",
+    "manual": "{list} was copied by hand: Warden cannot check it works with the new version. | {list} were copied by hand: Warden cannot check they work with the new version.",
+    "downgrade": "This is an older version: Minecraft cannot read a world opened by a newer version, it may be damaged.",
+    "downgrade_rollback": "To get the world back as it was in {version}, use “Go back to {version}” instead.",
+    "confirm": "Move to {version}",
+    "rollback": "Go back to {version}",
+    "rollback_question": "Go back to {version}? Everything played since {when} will be lost.",
+    "pack_target_hint_cf": "The file id: the number at the end of its page address on CurseForge.",
+    "pack_mc": "Minecraft version of this pack version",
+    "pack_mc_hint": "CurseForge does not give it without a key: it is written on the file’s page."
+  },
+  "compose": {
+    "title": "compose.yaml file",
+    "lead": "This server's container, written for Docker Compose: to read it, or run the server without Warden.",
+    "show": "Show the compose",
+    "hide": "Hide",
+    "copy": "Copy",
+    "copied": "Copied",
+    "download": "Download",
+    "masked": "Passwords are hidden here; the downloaded file has them."
+  },
+  "image_failure": {
+    "title": "The Docker image could not prepare the server: it did not start.",
+    "project_not_found": "Modrinth does not know “{subject}”.",
+    "no_compatible_version": "{subject} does not exist for {version}.",
+    "missing_dependency": "{subject} needs {needs}, which is missing.",
+    "unknown": "A mod could not be installed: the logs say which.",
+    "remove": "Remove {name}",
+    "open_mods": "Open mods",
+    "setup_failed": "The container stopped before launching Minecraft: the logs say why.",
+    "manual_download_needed": "The authors of these mods forbid automated downloads. Download each file from its page, put it in the {folder} folder of Warden’s data, then start the server.",
+    "manual_download_needed_mod": "The author of {subject} forbids automated downloads. Remove it, or get it from Modrinth.",
+    "download_page": "Download page",
+    "search": "Search {name}"
   }
 }

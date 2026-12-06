@@ -3,6 +3,7 @@ package servers_test
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -108,5 +109,31 @@ func TestDeleteSurvivesCancelledRequest(t *testing.T) {
 	}
 	if _, err := e.svc.Get(ctx(), "survie"); !errors.Is(err, servers.ErrNotFound) {
 		t.Fatalf("row still present: %v", err)
+	}
+}
+
+// Two clicks on "Ajouter" at once: one entry, no error.
+func TestAddSameModTwiceAtOnce(t *testing.T) {
+	e := newEnv(t)
+	fabric(t, e)
+	var wg sync.WaitGroup
+	errs := make(chan error, 8)
+	for range 8 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, err := e.svc.AddMod(ctx(), "survie", ref(t, "lithium"), "")
+			errs <- err
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if list, _ := e.svc.ModEntries(ctx(), "survie"); len(list) != 1 {
+		t.Fatalf("entries = %+v", list)
 	}
 }

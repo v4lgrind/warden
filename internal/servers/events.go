@@ -1,6 +1,9 @@
 package servers
 
 import (
+	"strings"
+	"warden/internal/imagelog"
+
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -13,6 +16,7 @@ import (
 const (
 	EventCrash           = "crash"
 	EventGaveUp          = "gave_up"
+	EventImageFailed     = "image_failed" // the image could not get a mod: not relaunched
 	EventSlowStart       = "slow_start"
 	EventStoppedInGame   = "stopped_ingame"
 	EventAutostart       = "autostart"
@@ -67,4 +71,22 @@ func (s *Service) lastCrash(ctx context.Context, id string) *CrashNotice {
 	_ = json.Unmarshal([]byte(details.String), &d)
 	n.Cause = d.Cause
 	return &n
+}
+
+// imageFailure returns the download failure the server stopped on, while
+// it is still its last error.
+func (s *Service) imageFailure(ctx context.Context, sv Server) *imagelog.Failure {
+	if !strings.HasPrefix(sv.LastError, "image:") {
+		return nil
+	}
+	var details string
+	if err := s.DB.QueryRowContext(ctx, `SELECT details FROM events WHERE server_id = ? AND kind = ? ORDER BY id DESC LIMIT 1`,
+		sv.ID, EventImageFailed).Scan(&details); err != nil {
+		return nil
+	}
+	var f imagelog.Failure
+	if json.Unmarshal([]byte(details), &f) != nil || f.Code == "" {
+		return nil
+	}
+	return &f
 }

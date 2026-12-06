@@ -16,3 +16,6 @@ func SetMaxLogBytes(n int64) (restore func()) {
 
 // SchedulerTick runs one pass of the backup scheduler.
 func (s *Service) SchedulerTick(ctx context.Context) { s.schedulerTick(ctx) }
+
+// Observe runs one supervisor pass on a server.
+func (s *Service) Observe(ctx context.Context, id string) { s.observe(ctx, id) }

@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -26,6 +28,7 @@ type Engine struct {
 	containers map[string]*Container
 	images     map[string]bool
 	logs       map[string][]string
+	logTimes   map[string][]time.Time
 	followers  map[string][]chan string
 	subs       []chan docker.Event
 	stats      map[string]docker.Stats
@@ -141,7 +144,7 @@ func (e *Engine) SetStats(name string, s docker.Stats) {
 	e.stats[name] = s
 }
 
-// SetForeignPorts sets the ports published by containers Warden does not manage.
+// SetForeignPorts sets ports published by containers outside this fake ("foreign").
 func (e *Engine) SetForeignPorts(ports map[int]bool) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -189,12 +192,17 @@ func (e *Engine) MemoryUsage(_ context.Context, name string) (int, int, error) {
 	return s.MemUsedMB, s.MemLimitMB, nil
 }
 
-func (e *Engine) ForeignPorts(context.Context) (map[int]bool, error) {
+func (e *Engine) PublishedPorts(context.Context) (map[int]string, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	out := map[int]bool{}
+	out := map[int]string{}
 	for p := range e.foreign {
-		out[p] = true
+		out[p] = "foreign"
+	}
+	for name, c := range e.containers {
+		if c.Spec.HostPort != 0 {
+			out[c.Spec.HostPort] = name
+		}
 	}
 	return out, nil
 }
@@ -203,6 +211,10 @@ func (e *Engine) ForeignPorts(context.Context) (map[int]bool, error) {
 func (e *Engine) Emit(name, line string) {
 	e.mu.Lock()
 	e.logs[name] = append(e.logs[name], line)
+	if e.logTimes == nil {
+		e.logTimes = map[string][]time.Time{}
+	}
+	e.logTimes[name] = append(e.logTimes[name], time.Now())
 	fs := append([]chan string(nil), e.followers[name]...)
 	e.mu.Unlock()
 	for _, f := range fs {
@@ -258,6 +270,15 @@ func (e *Engine) Start(_ context.Context, name string) error {
 	}
 	c.State.Running, c.State.Health, c.State.ExitCode, c.State.OOMKilled = true, "starting", 0, false
 	c.State.StartedAt = time.Now()
+	// The image starts Minecraft, which opens its log (content left alone;
+	// stamped with the start time, as a coarse file clock could predate it).
+	if c.Spec.DataDir != "" && os.MkdirAll(filepath.Join(c.Spec.DataDir, "logs"), 0o755) == nil {
+		log := filepath.Join(c.Spec.DataDir, "logs", "latest.log")
+		if f, err := os.OpenFile(log, os.O_CREATE|os.O_WRONLY, 0o644); err == nil {
+			_ = f.Close()
+		}
+		_ = os.Chtimes(log, c.State.StartedAt, c.State.StartedAt)
+	}
 	e.emitLocked(docker.Event{Name: name, Action: "start", At: c.State.StartedAt})
 	return nil
 }
@@ -305,6 +326,25 @@ func (e *Engine) Exec(_ context.Context, name string, cmd ...string) (string, er
 		return "", nil
 	}
 	return f(name, cmd)
+}
+
+func (e *Engine) LogsSince(_ context.Context, name string, since time.Time, tail int) (io.ReadCloser, error) {
+	e.mu.Lock()
+	var lines []string
+	for i, l := range e.logs[name] {
+		if i < len(e.logTimes[name]) && !e.logTimes[name][i].Before(since) {
+			lines = append(lines, l)
+		}
+	}
+	e.mu.Unlock()
+	if tail >= 0 && len(lines) > tail {
+		lines = lines[len(lines)-tail:]
+	}
+	text := ""
+	for _, l := range lines {
+		text += l + "\n"
+	}
+	return io.NopCloser(strings.NewReader(text)), nil
 }
 
 func (e *Engine) Logs(ctx context.Context, name string, tail int, follow bool) (io.ReadCloser, error) {

@@ -24,6 +24,7 @@ import (
 	"warden/internal/config"
 	"warden/internal/docker"
 	"warden/internal/mcversions"
+	"warden/internal/modrinth"
 	"warden/internal/mojang"
 	"warden/internal/servers"
 	"warden/internal/store"
@@ -134,7 +135,8 @@ func newServers(ctx context.Context, stderr io.Writer, db *sql.DB, catalog *mcve
 		_, _ = fmt.Fprintf(stderr, "docker unavailable, server management disabled: %v\n", err)
 		return nil
 	}
-	return &servers.Service{DB: db, Engine: eng, Catalog: catalog, Config: cfg, DataDir: dataDir, Audit: rec, Mojang: &mojang.Client{}}
+	return &servers.Service{DB: db, Engine: eng, Catalog: catalog, Config: cfg, DataDir: dataDir, Audit: rec, Mojang: &mojang.Client{},
+		Modrinth: &modrinth.Client{BaseURL: "https://api.modrinth.com", UserAgent: "warden/" + version}}
 }
 
 // purgeJournal drops journal entries past retention now, then once a day.

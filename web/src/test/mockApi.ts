@@ -10,7 +10,7 @@ export function mockApi(routes: Record<string, Handler>) {
     const path = input
     const headers = (init.headers ?? {}) as Record<string, string>
     const isText = headers['Content-Type']?.startsWith('text/plain')
-    const body = init.body ? (isText ? String(init.body) : JSON.parse(String(init.body))) : undefined
+    const body = init.body instanceof FormData ? init.body : init.body ? (isText ? String(init.body) : JSON.parse(String(init.body))) : undefined
     calls.push({ method, path, body, headers })
     const handler = routes[`${method} ${path}`] ?? routes[`${method} ${path.split('?')[0]}`]
     const [status, json] = handler ? handler(body) : [404, { error: { code: 'not_found' } }]

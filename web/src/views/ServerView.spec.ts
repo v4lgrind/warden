@@ -189,9 +189,45 @@ describe('ServerView', () => {
     expect(w.find('[data-test="not-found"]').exists()).toBe(true)
   })
 
-  it('onglet Mods → bientôt disponible, au jalon J4', async () => {
+  it('un échec de l’image remplace l’encart de crash', async () => {
+    const servers = fixtureServers.map((sv) =>
+      sv.id === 'test-fabric'
+        ? { ...sv, state: 'crashed', crash: { reason: 'image:no_compatible_version', attempt: 0, maxAttempts: 3 },
+            imageFailure: { code: 'no_compatible_version', subject: 'Sodium' },
+            lastCrash: { eventId: 7, at: '2026-12-04T14:00:00Z', cause: 'image:no_compatible_version' } }
+        : sv,
+    )
+    const w = await mountAt('/servers/test-fabric', {
+      'GET /api/servers': () => [200, servers],
+      'GET /api/servers/test-fabric/mods': () => [200, { entries: [], installed: [], pending: 0, lastStart: null, folder: 'mods' }],
+    })
+    expect(w.get('[data-test="crash-cause"]').text()).toContain('L’image Docker n’a pas pu préparer les mods.')
+    expect(w.get('[data-test="image-failure"]').text()).toContain('Sodium n’existe pas pour 1.21.10.')
+    expect(w.find('[data-test="crash-notice"]').exists()).toBe(false)
+  })
+
+  it('serveur moddable sans mod : lien « Ajouter des mods » vers l’onglet Mods', async () => {
+    const servers = fixtureServers.map((sv) =>
+      sv.id === 'test-fabric' ? { ...sv, mods: { loader: 'fabric', count: 0, pack: null } } : sv,
+    )
+    const w = await mountAt('/servers/test-fabric', { 'GET /api/servers': () => [200, servers] })
+    expect(w.get('[data-test="add-mods"]').attributes('href')).toBe('/servers/test-fabric/mods')
+    const w2 = await mountAt('/servers/survie')
+    expect(w2.find('[data-test="add-mods"]').exists()).toBe(false)
+  })
+
+  it('en-tête : résumé des mods', async () => {
+    const servers = fixtureServers.map((sv) =>
+      sv.id === 'test-fabric' ? { ...sv, mods: { loader: 'fabric', count: 42, pack: null } } : sv,
+    )
+    const w = await mountAt('/servers/test-fabric', { 'GET /api/servers': () => [200, servers] })
+    expect(w.get('[data-test="server-header"] [data-test="server-sub"]').text()).toBe('Fabric 1.21.10 · 42 mods · port 25568')
+  })
+
+  it('onglet Mods → la section des mods (plus de « bientôt disponible »)', async () => {
     const w = await mountAt('/servers/survie/mods')
-    expect(w.text()).toContain('J4')
+    expect(w.text()).not.toContain('J4')
+    expect(w.find('.mods-section').exists()).toBe(true)
     expect(w.get('[aria-current="page"][data-test="section-tab"]').text()).toBe('Mods')
   })
 })

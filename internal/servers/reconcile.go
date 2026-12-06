@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 	"time"
 )
 
@@ -65,7 +66,9 @@ func (s *Service) reconcileOne(ctx context.Context, sv Server) error {
 			return err
 		}
 	}
-	if sv.DesiredState == "running" && sv.Autostart && !st.Running && sv.CrashAttempts < MaxCrashAttempts {
+	// An image failure is not relaunched by a reboot either: nothing changed.
+	if sv.DesiredState == "running" && sv.Autostart && !st.Running && sv.CrashAttempts < MaxCrashAttempts &&
+		!strings.HasPrefix(sv.LastError, "image:") {
 		if err := s.launch(ctx, sv.ID); err != nil {
 			return err
 		}

@@ -28,15 +28,15 @@ export default defineConfig({
       name: 'desktop',
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, storageState: AUTH_STATE },
       dependencies: ['setup'],
-      testIgnore: /config-phone|exploitation-phone/,
+      testIgnore: /config-phone|exploitation-phone|mods-phone/,
     },
     {
       name: 'mobile',
       use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 }, storageState: AUTH_STATE },
       dependencies: ['setup'],
       // Docker journeys run once: the J1 lifecycle, J2 files/players and the J3 crash on desktop;
-      // J2 configuration and J3 backups on the phone.
-      testIgnore: /server-lifecycle|config-desktop|exploitation-desktop/,
+      // J2 configuration, J3 backups and J4 mods on the phone; the J4 version change on desktop.
+      testIgnore: /server-lifecycle|config-desktop|exploitation-desktop|version-desktop/,
     },
   ],
   webServer: {

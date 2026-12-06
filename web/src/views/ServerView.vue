@@ -9,14 +9,17 @@ import { useAction } from '@/composables/action'
 import BaseButton from '@/components/BaseButton.vue'
 import ConsolePanel from '@/components/ConsolePanel.vue'
 import CrashNotice from '@/components/CrashNotice.vue'
+import ImageFailureNotice from '@/components/ImageFailureNotice.vue'
 import VitalsCard from '@/components/VitalsCard.vue'
 import DangerZone from '@/components/DangerZone.vue'
 import StatePill from '@/components/StatePill.vue'
+import { useServerSubtitle } from '@/composables/subtitle'
 import ComingSoonView from './ComingSoonView.vue'
 import ConfigSection from './ConfigSection.vue'
 import LogsSection from './LogsSection.vue'
 import BackupsSection from './BackupsSection.vue'
 import PlayersSection from './PlayersSection.vue'
+import ModsSection from './ModsSection.vue'
 import NotFoundView from './NotFoundView.vue'
 
 const props = defineProps<{ id: string; section?: string }>()
@@ -24,13 +27,14 @@ const store = useServersStore()
 const phrase = usePhrase()
 const { relative } = useFormat()
 const action = useAction()
+const subtitle = useServerSubtitle()
 // While configuration changes are unsaved, the save bar takes the phone's thumb rail.
 const configDirty = ref(false)
 
 const SECTIONS = [
   { id: 'overview', milestone: '' },
   { id: 'config', milestone: '' },
-  { id: 'mods', milestone: 'J4' },
+  { id: 'mods', milestone: '' },
   { id: 'backups', milestone: '' },
   { id: 'logs', milestone: '' },
   { id: 'tasks', milestone: 'J5' },
@@ -42,6 +46,11 @@ const current = computed(() => SECTIONS.find((s) => s.id === (props.section ?? '
 watch(() => current.value?.id, () => (configDirty.value = false))
 const health = computed(() => (server.value ? phrase(describeHealth(server.value)) : ''))
 
+// A moddable server with no mod yet: the way to the Mods tab.
+const noModsYet = computed(() => {
+  const m = server.value?.mods
+  return !!m && !m.pack && !server.value?.imageFailure && (m.count ?? 0) === 0
+})
 const cause = computed(() => (server.value ? phrase(describeCrash(server.value)) : ''))
 
 </script>
@@ -62,9 +71,7 @@ const cause = computed(() => (server.value ? phrase(describeCrash(server.value))
       <div class="who">
         <StatePill :state="server.state" />
         <h1>{{ server.name }}</h1>
-        <p class="sub">
-          {{ $t('card.subtitle', { type: $t(`type.${server.type}`), version: server.mcVersion, port: server.port }) }}
-        </p>
+        <p class="sub" data-test="server-sub">{{ subtitle(server) }}</p>
         <template v-if="server.state === 'crashed'">
           <p class="cause" data-test="crash-cause">{{ cause }} {{ $t('crash.when', { when: relative(server.stateSince) }) }}</p>
           <p class="sub">{{ health }}</p>
@@ -103,13 +110,21 @@ const cause = computed(() => (server.value ? phrase(describeCrash(server.value))
     </nav>
 
     <ConfigSection v-if="current.id === 'config'" :key="server.id" :server="server" @dirty="configDirty = $event" />
+    <ModsSection v-else-if="current.id === 'mods'" :key="`m-${server.id}`" :server="server" />
     <PlayersSection v-else-if="current.id === 'players'" :key="`p-${server.id}`" :server="server" />
     <LogsSection v-else-if="current.id === 'logs'" :key="`l-${server.id}`" :server="server" />
     <BackupsSection v-else-if="current.id === 'backups'" :key="`b-${server.id}`" :server="server" />
     <ComingSoonView v-else-if="current.id !== 'overview'" embedded class="embedded" :title-key="`section.${current.id}`" :milestone="current.milestone" />
 
     <template v-else>
-      <CrashNotice :server="server" />
+      <p v-if="noModsYet" class="no-mods" data-test="no-mods">
+        {{ $t(server.type === 'paper' ? 'mods.none_yet_plugins' : 'mods.none_yet') }}
+        <RouterLink :to="`/servers/${server.id}/mods`" data-test="add-mods">{{
+          $t(server.type === 'paper' ? 'mods.add_plugins' : 'mods.add')
+        }}</RouterLink>
+      </p>
+      <ImageFailureNotice v-if="server.imageFailure" :key="`i-${server.id}`" :server="server" />
+      <CrashNotice v-else :server="server" />
       <VitalsCard
         v-if="(server.state === 'online' || server.state === 'unresponsive') && server.players"
         :key="`v-${server.id}`"
@@ -123,6 +138,13 @@ const cause = computed(() => (server.value ? phrase(describeCrash(server.value))
 </template>
 
 <style scoped>
+.no-mods {
+  color: var(--ink-2);
+  font-weight: 700;
+}
+.no-mods a {
+  color: var(--ink);
+}
 .page {
   display: flex;
   flex-direction: column;

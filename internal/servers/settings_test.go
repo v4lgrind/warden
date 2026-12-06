@@ -3,6 +3,7 @@ package servers_test
 import (
 	"slices"
 	"testing"
+	"warden/internal/docker"
 
 	"warden/internal/servers"
 )
@@ -43,6 +44,36 @@ func TestCreateAvoidsForeignPorts(t *testing.T) {
 	}
 	if fe := fieldErr(t, func() error { _, err := e.svc.Create(ctx(), valid()); return err }()); fe.Field != "port" || fe.Code != "port_taken" {
 		t.Fatalf("%+v", fe)
+	}
+}
+
+// A container labelled warden.managed but unknown to this database (another
+// Warden, a leftover) holds its port, stopped or running.
+func TestCreateAvoidsPortsOfOtherWardens(t *testing.T) {
+	e := newEnv(t)
+	for name, port := range map[string]int{"warden-ghost": 25565, "warden-ghost-stopped": 25566} {
+		spec := docker.ContainerSpec{Name: name, Image: "x", HostPort: port, ContainerPort: 25565,
+			Labels: map[string]string{"warden.managed": "true"}}
+		if err := e.eng.Create(ctx(), spec); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := e.eng.Start(ctx(), "warden-ghost"); err != nil {
+		t.Fatal(err)
+	}
+	_, port, err := e.svc.Defaults(ctx())
+	if err != nil || port != 25567 {
+		t.Fatalf("port=%d err=%v", port, err)
+	}
+	if fe := fieldErr(t, func() error { _, err := e.svc.Create(ctx(), valid()); return err }()); fe.Field != "port" || fe.Code != "port_taken" {
+		t.Fatalf("%+v", fe)
+	}
+	// The next server takes the next free port.
+	in := valid()
+	in.Port = 0
+	v, err := e.svc.Create(ctx(), in)
+	if err != nil || v.Port != 25567 {
+		t.Fatalf("v=%+v err=%v", v, err)
 	}
 }
 

@@ -68,7 +68,7 @@ func (m *moby) Create(ctx context.Context, s ContainerSpec) error {
 	}
 	host := &container.HostConfig{
 		PortBindings: network.PortMap{port: {{HostPort: strconv.Itoa(s.HostPort)}}},
-		Binds:        []string{s.DataDir + ":/data"},
+		Binds:        binds(s),
 	}
 	host.Memory = int64(s.MemoryLimitMB) * 1024 * 1024
 	_, err = m.c.ContainerCreate(ctx, client.ContainerCreateOptions{Name: s.Name, Config: cfg, HostConfig: host})
@@ -152,9 +152,18 @@ func (m *moby) Exec(ctx context.Context, name string, cmd ...string) (string, er
 }
 
 func (m *moby) Logs(ctx context.Context, name string, tail int, follow bool) (io.ReadCloser, error) {
-	rc, err := m.c.ContainerLogs(ctx, name, client.ContainerLogsOptions{
-		ShowStdout: true, ShowStderr: true, Follow: follow, Tail: strconv.Itoa(tail),
+	return m.logs(ctx, name, client.ContainerLogsOptions{ShowStdout: true, ShowStderr: true, Follow: follow, Tail: strconv.Itoa(tail)})
+}
+
+func (m *moby) LogsSince(ctx context.Context, name string, since time.Time, tail int) (io.ReadCloser, error) {
+	return m.logs(ctx, name, client.ContainerLogsOptions{
+		ShowStdout: true, ShowStderr: true, Tail: strconv.Itoa(tail),
+		Since: fmt.Sprintf("%d.%09d", since.Unix(), since.Nanosecond()),
 	})
+}
+
+func (m *moby) logs(ctx context.Context, name string, opts client.ContainerLogsOptions) (io.ReadCloser, error) {
+	rc, err := m.c.ContainerLogs(ctx, name, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -176,4 +185,12 @@ type pipeCloser struct {
 func (p *pipeCloser) Read(b []byte) (int, error) { return p.pr.Read(b) }
 func (p *pipeCloser) Close() error {
 	return errors.Join(p.src.Close(), p.pr.Close())
+}
+
+func binds(s ContainerSpec) []string {
+	b := []string{s.DataDir + ":/data"}
+	if s.DownloadsDir != "" {
+		b = append(b, s.DownloadsDir+":/downloads")
+	}
+	return b
 }

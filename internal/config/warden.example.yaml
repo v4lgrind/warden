@@ -29,6 +29,7 @@ defaults:
     paper: 2048
     fabric: 3072
     neoforge: 4096
+    modpack: 6144
   backup_retention: 7
 
 # FR : Clé API CurseForge (gratuite, console.curseforge.com). / EN : CurseForge API key (free, console.curseforge.com).

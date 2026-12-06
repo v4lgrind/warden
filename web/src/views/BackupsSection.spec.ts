@@ -61,6 +61,11 @@ describe('BackupsSection', () => {
     expect(row(w, 6).text()).toContain('Auto')
   })
 
+  it('une sauvegarde avant changement de version porte son étiquette', async () => {
+    const w = await mountBackups({}, page({ items: [{ id: 9, kind: 'upgrade', note: '', sizeBytes: 7_900_000, createdAt: '2026-12-04T11:10:00Z' }] }))
+    expect(row(w, 9).text()).toContain('Avant version')
+  })
+
   it('restaurer se confirme dans la ligne', async () => {
     const w = await mountBackups({ 'POST /api/servers/survie/backups/7/restore': () => [202] })
     await row(w, 7).get('[data-test="restore"]').trigger('click')

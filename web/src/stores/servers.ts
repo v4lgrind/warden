@@ -5,7 +5,7 @@ import type { ServerSummary } from '@/domain/server'
 
 export interface CreateServerInput {
   name: string
-  type: 'vanilla' | 'paper' | 'fabric' | 'neoforge'
+  type: 'vanilla' | 'paper' | 'fabric' | 'neoforge' | 'modpack'
   version: string
   memoryMb: number
   port: number
@@ -15,6 +15,8 @@ export interface CreateServerInput {
   backupKeep?: number
   /** Options of the generated world (server.properties keys), only those changed. */
   world?: Record<string, string>
+  /** The modpack of a "modpack" server (its Minecraft version comes from it). */
+  pack?: { source: 'modrinth' | 'curseforge'; ref?: string; version?: string; mcVersion?: string; upload?: string }
 }
 
 const POLL_MS = 5000

@@ -253,6 +253,8 @@ func restoreReason(err error) string {
 		return "disk_full"
 	case errors.Is(err, ErrBusy):
 		return "server_busy"
+	case errors.Is(err, ErrImagePull):
+		return "image_pull_failed"
 	default:
 		_, _ = fmt.Fprintf(os.Stderr, "restore: %v\n", err)
 		return "restore_failed"

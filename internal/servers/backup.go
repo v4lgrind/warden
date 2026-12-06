@@ -28,6 +28,7 @@ const (
 	BackupManual  = "manual"
 	BackupSafety  = "safety"
 	BackupDeleted = "deleted"
+	BackupUpgrade = "upgrade" // before a version change; never rotated
 )
 
 const maxNoteLen = 200

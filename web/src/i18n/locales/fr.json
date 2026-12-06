@@ -12,7 +12,8 @@
     "starting_eta": "Encore environ une minute | Encore environ {minutes} minutes",
     "crashed_plain": "Le serveur s'est arrêté.",
     "ready": "Prêt : les joueurs peuvent se connecter sur le port {port}.",
-    "unresponsive": "Ne répond plus depuis {minutes} min"
+    "unresponsive": "Ne répond plus depuis {minutes} min",
+    "crashed_image": "Warden ne le relance pas : corrige la cause, puis démarre-le."
   },
   "fleet": {
     "players": "Aucun joueur connecté. | {n} joueur connecté. | {n} joueurs connectés.",
@@ -54,16 +55,17 @@
     "vanilla": "Vanilla",
     "paper": "Paper",
     "fabric": "Fabric",
-    "neoforge": "NeoForge"
+    "neoforge": "NeoForge",
+    "modpack": "Modpack"
   },
   "card": {
-    "subtitle": "{type} {version} · port {port}",
     "players": "joueur sur {max} | joueur sur {max} | joueurs sur {max}",
     "memory": "Mémoire : {used} sur {limit} Go",
     "memory_label": "Mémoire utilisée",
     "world_ready": "du monde prêt",
     "badge_crash": "A planté",
-    "badge_logs": "Erreurs dans les logs"
+    "badge_logs": "Erreurs dans les logs",
+    "port": "port {port}"
   },
   "alert": {
     "title": "« {name} » s'est arrêté brutalement {when}"
@@ -111,7 +113,8 @@
     "unhealthy": "Le serveur ne répond plus aux vérifications.",
     "start_failed": "Docker n'a pas pu démarrer le serveur.",
     "create_failed": "Docker n'a pas pu créer le conteneur du serveur.",
-    "docker_error": "Warden n'a pas pu interroger Docker."
+    "docker_error": "Warden n'a pas pu interroger Docker.",
+    "image_failed": "L’image Docker n’a pas pu préparer les mods."
   },
   "vitals": {
     "cpu": "Processeur : {v} %",
@@ -207,7 +210,22 @@
     "log_unreadable": "Ce fichier de logs ne peut pas être lu.",
     "query_invalid": "Recherche invalide.",
     "source_invalid": "Source de journal inconnue.",
-    "restore_failed": "Une erreur l'a interrompue (le détail est dans les logs de Warden)."
+    "restore_failed": "Une erreur l'a interrompue (le détail est dans les logs de Warden).",
+    "mod_ref_invalid": "Ce lien n’est pas reconnu : colle un lien Modrinth ou CurseForge, ou l’identifiant d’un mod.",
+    "not_moddable": "Un serveur Vanilla ne prend pas de mods.",
+    "modrinth_unavailable": "Modrinth ne répond pas. Réessaie dans un instant, ou colle un lien.",
+    "pack_required": "Indique le lien ou l’identifiant du modpack.",
+    "pack_ref_invalid": "Ce lien n’est pas celui d’un modpack Modrinth ou CurseForge.",
+    "pack_not_found": "Modpack introuvable : vérifie le lien.",
+    "pack_file_missing": "Le fichier envoyé a expiré : envoie-le à nouveau.",
+    "pack_file_invalid": "Ce fichier n’est pas un modpack (.mrpack ou .zip).",
+    "pack_source_invalid": "Choisis Modrinth ou CurseForge.",
+    "preview_unavailable": "Aperçu disponible pour Modrinth seulement.",
+    "image_pull_failed": "L'image Docker de cette version n'a pas pu être téléchargée : rien n'a changé. Vérifie la connexion Internet de la machine.",
+    "bad_request": "La demande est mal formée : recharge la page et réessaie.",
+    "no_version_change": "Il n’y a pas de changement de version à annuler.",
+    "mod_managed": "Ce fichier vient de l’image Docker : retire ou désactive le mod dans « Mods demandés ».",
+    "version_same": "Le serveur est déjà sur cette version."
   },
   "danger": {
     "title": "Supprimer ce serveur",
@@ -234,17 +252,12 @@
     "submit": "Créer et démarrer",
     "after": "Le premier démarrage télécharge Minecraft : compte une à deux minutes.",
     "type": "Type de serveur",
-    "types": {
-      "vanilla": "Le jeu officiel, sans modification.",
-      "paper": "Plugins côté serveur, meilleures performances.",
-      "fabric": "Mods légers et récents. Les joueurs installent les mêmes mods.",
-      "neoforge": "Gros mods et modpacks. Les joueurs installent les mêmes mods."
-    },
     "memory_hints": {
       "vanilla": "2 Go suffisent pour quelques joueurs en Vanilla.",
       "paper": "2 Go suffisent pour quelques joueurs, plugins compris.",
       "fabric": "3 Go conseillés : chaque mod consomme de la mémoire.",
-      "neoforge": "4 Go conseillés, davantage pour un gros modpack."
+      "neoforge": "4 Go conseillés, davantage pour un gros modpack.",
+      "modpack": "6 Go conseillés : un modpack charge beaucoup de mods."
     },
     "backups_summary": "Sauvegardes : {when}, {keep} gardée | Sauvegardes : {when}, {keep} gardée | Sauvegardes : {when}, {keep} gardées",
     "backups_off": "Sauvegardes : désactivées",
@@ -256,7 +269,36 @@
     "world_hardcore": "hardcore",
     "world_no_structures": "sans structures",
     "world_edit": "Options du monde",
-    "world_hint": "Fixées à la création du monde : elles ne pourront plus changer ensuite."
+    "world_hint": "Fixées à la création du monde : elles ne pourront plus changer ensuite.",
+    "pack": {
+      "source": "Où est le modpack",
+      "ref": "Lien ou identifiant du pack",
+      "ref_placeholder": {
+        "modrinth": "https://modrinth.com/modpack/cobblemon",
+        "curseforge": "https://www.curseforge.com/minecraft/modpacks/all-the-mods-9"
+      },
+      "ref_hint": {
+        "modrinth": "Colle le lien de la page du modpack sur Modrinth.",
+        "curseforge": "Colle le lien de la page du modpack sur CurseForge."
+      },
+      "version": "Version du pack (facultative)",
+      "version_hint": "Vide : la dernière version.",
+      "mc_version": "Version de Minecraft du pack",
+      "mc_version_choose": "Choisir…",
+      "mc_version_hint": "Indiquée sur la page du modpack. Elle choisit la version de Java.",
+      "file": "ou envoyer le fichier",
+      "file_hint": {
+        "modrinth": "Un fichier .mrpack exporté depuis Modrinth.",
+        "curseforge": "Le .zip serveur du modpack, téléchargé sur CurseForge."
+      },
+      "file_sent": "{name} envoyé.",
+      "file_choose": "Choisir un fichier"
+    },
+    "start": {
+      "label": "Point de départ",
+      "empty": "Serveur vide",
+      "modpack": "Depuis un modpack"
+    }
   },
   "config": {
     "tabs": {
@@ -405,7 +447,8 @@
       "auto": "Auto",
       "manual": "Manuelle",
       "safety": "Sécurité",
-      "deleted": "Archive"
+      "deleted": "Archive",
+      "upgrade": "Avant version"
     },
     "download": "Télécharger",
     "restore": "Restaurer",
@@ -449,7 +492,11 @@
       "backup_failed": "La sauvegarde de {server} a échoué. {reason}",
       "restore_done": "{server} a été restauré.",
       "restore_failed": "La restauration de {server} a échoué. {reason}",
-      "save_on_failed": "{server} n’enregistre plus le monde : tape save-on dans la console."
+      "save_on_failed": "{server} n’enregistre plus le monde : tape save-on dans la console.",
+      "image_failed": "{server} n’a pas démarré : {subject} n’a pas pu être installé.",
+      "version_changed": "{server} est passé de {from} à {to} (sauvegardé juste avant).",
+      "version_rolled_back": "{server} est revenu de {from} à {to}.",
+      "version_failed": "{server} n’a pas pu passer en {to} : {reason}"
     },
     "action": {
       "auth": {
@@ -474,7 +521,10 @@
         "backup": "Tu as lancé une sauvegarde de {target}.",
         "backup_delete": "Tu as supprimé une sauvegarde de {target}.",
         "backup_schedule": "Tu as changé le planning des sauvegardes de {target}.",
-        "restore": "Tu as restauré {target}."
+        "restore": "Tu as restauré {target}.",
+        "mods": "Tu as modifié les mods de {target}.",
+        "version": "Tu as changé la version de {target}.",
+        "version_rollback": "Tu as ramené {target} à sa version d’avant."
       },
       "backup": {
         "delete_archive": "Tu as effacé l’archive de {target}."
@@ -484,7 +534,112 @@
       "auto": "Sauvegarde auto",
       "manual": "Sauvegarde manuelle",
       "safety": "Sauvegarde de sécurité",
-      "other": "Sauvegarde"
+      "other": "Sauvegarde",
+      "upgrade": "Sauvegarde avant changement de version"
     }
+  },
+  "mods": {
+    "vanilla": "Un serveur Vanilla ne prend pas de mods. Pour en ajouter, crée un serveur Fabric, NeoForge ou Paper.",
+    "add": "Ajouter des mods",
+    "add_plugins": "Ajouter des plugins",
+    "search_label": "Chercher sur Modrinth",
+    "search_placeholder": "Chercher sur Modrinth (ex. Lithium, Chunky)",
+    "downloads": "{n} téléchargements",
+    "added": "Ajouté",
+    "add_one": "Ajouter",
+    "no_hits": "Aucun résultat compatible avec ce serveur.",
+    "paste_label": "Lien ou identifiant d’un mod",
+    "paste_placeholder": "Coller un lien Modrinth ou CurseForge",
+    "cf_deps": "Modrinth installe les dépendances tout seul. Pour CurseForge, ajoute aussi chaque dépendance (ex. Fabric API).",
+    "requested": "Mods demandés",
+    "requested_lead": "L’image Docker les télécharge à chaque démarrage, dans la version qui va avec Minecraft.",
+    "source": {
+      "modrinth": "Modrinth",
+      "curseforge": "CurseForge"
+    },
+    "fixed": "Version fixe",
+    "fixed_help": "Ce lien vise une version précise : elle ne suit pas les changements de version de Minecraft.",
+    "next_start": "au prochain démarrage",
+    "toggle": "Activer {name}",
+    "remove": "Retirer {name}",
+    "remove_question": "Retirer {name} ?",
+    "needed_by": "{list} en dépend. | {list} en dépendent.",
+    "remove_ok": "Retirer",
+    "none_requested": "Aucun mod demandé pour l’instant.",
+    "pending": "{n} mod arrivera au prochain démarrage. | {n} mods arriveront au prochain démarrage.",
+    "running": "Ce qui tourne",
+    "last_start": "Liste du dernier démarrage, le {when}.",
+    "never_started": "Le serveur n’a pas encore démarré avec des mods.",
+    "origin": {
+      "entry": "Ajoutés par toi ({n})",
+      "dependency": "Dépendances ({n})",
+      "pack": "Modpack ({n})",
+      "manual": "Ajoutés à la main ({n})"
+    },
+    "off": "désactivé",
+    "unreadable": "Fichier illisible ({file}) : ce n’est peut-être pas un mod.",
+    "by": "par {authors}",
+    "dependency_of": "Dépendance de {list}",
+    "description": "Description",
+    "delete": "Supprimer {name}",
+    "delete_question": "Supprimer le fichier de {name} ? Il ne pourra pas être récupéré.",
+    "delete_ok": "Supprimer",
+    "none_installed": "Aucun fichier dans le dossier pour l’instant.",
+    "disable_question": "Désactiver {name} ?",
+    "disable_ok": "Désactiver",
+    "changed": "mod {name}",
+    "summary": {
+      "pack": "Modpack {name}",
+      "mods": "aucun mod | {n} mod | {n} mods",
+      "plugins": "aucun plugin | {n} plugin | {n} plugins"
+    },
+    "none_yet": "Aucun mod pour l’instant.",
+    "none_yet_plugins": "Aucun plugin pour l’instant."
+  },
+  "version": {
+    "title": "Version",
+    "line": "Version : {version}",
+    "line_pack": "Modpack : {name} {version}",
+    "change": "Changer de version",
+    "target": "Nouvelle version de Minecraft",
+    "pack_target": "Nouvelle version du pack",
+    "pack_target_hint": "Le numéro de la version, comme sur la page du pack.",
+    "see": "Voir ce qui change",
+    "from_to": "De {from} à {to}.",
+    "backup_first": "Warden arrête le serveur et sauvegarde le monde avant de changer de version. Tu pourras revenir en arrière.",
+    "fixed": "{list} a une version fixe : il ne suivra pas, retire-le ou change son lien. | {list} ont une version fixe : ils ne suivront pas, retire-les ou change leurs liens.",
+    "manual": "{list} a été copié à la main : Warden ne peut pas vérifier qu’il marche avec la nouvelle version. | {list} ont été copiés à la main : Warden ne peut pas vérifier qu’ils marchent avec la nouvelle version.",
+    "downgrade": "C’est une version plus ancienne : Minecraft ne sait pas relire un monde ouvert par une version plus récente, il risque d’être abîmé.",
+    "downgrade_rollback": "Pour retrouver le monde tel qu’il était en {version}, utilise plutôt « Revenir à {version} ».",
+    "confirm": "Passer en {version}",
+    "rollback": "Revenir à {version}",
+    "rollback_question": "Revenir à {version} ? Tout ce qui a été joué depuis le {when} sera perdu.",
+    "pack_target_hint_cf": "L’identifiant du fichier : le nombre à la fin de l’adresse de sa page sur CurseForge.",
+    "pack_mc": "Version de Minecraft de cette version du pack",
+    "pack_mc_hint": "CurseForge ne la donne pas sans clé : elle est écrite sur la page du fichier."
+  },
+  "compose": {
+    "title": "Fichier compose.yaml",
+    "lead": "Le conteneur de ce serveur, décrit pour Docker Compose : pour le lire, ou lancer le serveur sans Warden.",
+    "show": "Voir le compose",
+    "hide": "Masquer",
+    "copy": "Copier",
+    "copied": "Copié",
+    "download": "Télécharger",
+    "masked": "Les mots de passe sont masqués ici ; le fichier téléchargé les contient."
+  },
+  "image_failure": {
+    "title": "L’image Docker n’a pas pu préparer le serveur : il n’a pas démarré.",
+    "project_not_found": "Modrinth ne connaît pas « {subject} ».",
+    "no_compatible_version": "{subject} n’existe pas pour {version}.",
+    "missing_dependency": "{subject} a besoin de {needs}, qui manque.",
+    "unknown": "Un mod n’a pas pu être installé : les logs disent lequel.",
+    "remove": "Retirer {name}",
+    "open_mods": "Ouvrir les mods",
+    "setup_failed": "Le conteneur s’est arrêté avant de lancer Minecraft : les logs disent pourquoi.",
+    "manual_download_needed": "Les auteurs de ces mods interdisent leur téléchargement automatique. Télécharge chaque fichier depuis sa page, dépose-le dans le dossier {folder} des données de Warden, puis démarre le serveur.",
+    "manual_download_needed_mod": "L’auteur de {subject} interdit son téléchargement automatique. Retire-le, ou prends-le sur Modrinth.",
+    "download_page": "Page de téléchargement",
+    "search": "Chercher {name}"
   }
 }

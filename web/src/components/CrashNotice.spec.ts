@@ -57,6 +57,12 @@ describe('CrashNotice', () => {
     expect((await mountNotice(withCrash({ state: 'crashed' }))).w.find('[data-test="crash-notice"]').exists()).toBe(false)
   })
 
+  it('masqué pour un échec d’image : Warden ne relance pas, l’admin l’a réglé lui-même', async () => {
+    mockApi({})
+    const { w } = await mountNotice(withCrash({}, 'image:no_compatible_version'))
+    expect(w.find('[data-test="crash-notice"]').exists()).toBe(false)
+  })
+
   it('« Vu » appelle l’API et masque l’encart', async () => {
     const { calls } = mockApi({
       'POST /api/servers/survie/crash/seen': () => [204],

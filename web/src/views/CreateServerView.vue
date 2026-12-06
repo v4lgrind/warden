@@ -3,7 +3,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { ArrowLeft } from 'lucide-vue-next'
-import { api, ApiError } from '@/api/client'
+import { api, apiUpload, ApiError } from '@/api/client'
 import { useServersStore } from '@/stores/servers'
 import { useErrorText } from '@/composables/errors'
 import BaseButton from '@/components/BaseButton.vue'
@@ -35,6 +35,10 @@ const configText = useConfigText()
 
 const TYPES = ['vanilla', 'paper', 'fabric', 'neoforge'] as const
 type ServerType = (typeof TYPES)[number]
+// An empty server of a type, or a modpack (which brings its own loader and version).
+const start = ref<'empty' | 'modpack'>('empty')
+const fromPack = computed(() => start.value === 'modpack')
+const effectiveType = computed(() => (fromPack.value ? 'modpack' : type.value))
 const type = ref<ServerType>('vanilla')
 const defaults = ref<Defaults | null>(null)
 const name = ref('')
@@ -66,23 +70,100 @@ const worldSummary = computed(() => {
 const backupSummary = computed(() =>
   backupSpec.value === ''
     ? t('create.backups_off')
-    : t('create.backups_summary', {
-        when: phrase(describeSchedule(backupSpec.value, (d) => weekday(locale.value, d))),
-        keep: backupKeep.value,
-      }, backupKeep.value),
+    : t(
+        'create.backups_summary',
+        {
+          when: phrase(describeSchedule(backupSpec.value, (d) => weekday(locale.value, d))),
+          keep: backupKeep.value,
+        },
+        backupKeep.value,
+      ),
 )
 
-const canSubmit = computed(() => eula.value && name.value.trim() !== '' && version.value !== '' && !busy.value)
+// Modpack: the pack gives the Minecraft version (CurseForge: asked, it picks the Java image).
+type PackSource = 'modrinth' | 'curseforge'
+interface PackPreview {
+  projectTitle: string
+  versionNumber: string
+  mcVersion: string
+  loader: string
+}
+const packSource = ref<PackSource>('modrinth')
+const packRef = ref('')
+const packVersion = ref('')
+const packMc = ref('')
+const packUpload = ref('')
+const packFileName = ref('')
+const uploading = ref(false)
+const packPreview = ref<PackPreview | null>(null)
+const packPreviewText = computed(() => {
+  const p = packPreview.value
+  return p ? `${p.projectTitle} ${p.versionNumber} · Minecraft ${p.mcVersion} · ${t(`type.${p.loader}`)}` : ''
+})
+let previewTimer: ReturnType<typeof setTimeout> | undefined
+async function previewPack() {
+  clearTimeout(previewTimer)
+  packPreview.value = null
+  delete errors.value['pack.ref']
+  const ref = packRef.value.trim()
+  if (!fromPack.value || packSource.value !== 'modrinth' || !ref) return
+  try {
+    const q = `source=modrinth&ref=${encodeURIComponent(ref)}&version=${encodeURIComponent(packVersion.value.trim())}`
+    packPreview.value = await api<PackPreview>('GET', `/api/modpacks/preview?${q}`)
+  } catch (e) {
+    errors.value['pack.ref'] = errorText(e)
+  }
+}
+function packTyped() {
+  clearTimeout(previewTimer)
+  previewTimer = setTimeout(previewPack, 500)
+}
+watch(packSource, () => {
+  packPreview.value = null
+  errors.value = {}
+})
+async function choosePackFile(ev: Event) {
+  const file = (ev.target as HTMLInputElement).files?.[0]
+  if (!file) return
+  uploading.value = true
+  delete errors.value['pack.upload']
+  try {
+    const { token } = await apiUpload<{ token: string }>('/api/servers/packfile', file)
+    packUpload.value = token
+    packFileName.value = file.name
+  } catch (e) {
+    packUpload.value = ''
+    packFileName.value = ''
+    errors.value['pack.upload'] = errorText(e)
+  } finally {
+    uploading.value = false
+  }
+}
+const packReady = computed(() =>
+  packSource.value === 'modrinth'
+    ? packRef.value.trim() !== '' || packUpload.value !== ''
+    : packRef.value.trim() !== '' && packMc.value !== '',
+)
+
+const canSubmit = computed(
+  () =>
+    eula.value && name.value.trim() !== '' && (fromPack.value ? packReady.value : version.value !== '') && !busy.value && !uploading.value,
+)
 // API field → form field
-const FIELD: Record<string, string> = { memoryMb: 'memory' }
+const FIELD: Record<string, string> = { memoryMb: 'memory', file: 'pack.upload' }
 
 async function loadVersions() {
   try {
+    // A CurseForge pack asks for its Minecraft version among the stable releases.
     const path =
-      type.value === 'vanilla' ? (snapshots.value ? '/api/versions?snapshots=1' : '/api/versions') : `/api/versions?type=${type.value}`
+      fromPack.value || type.value === 'vanilla'
+        ? snapshots.value && !fromPack.value
+          ? '/api/versions?snapshots=1'
+          : '/api/versions'
+        : `/api/versions?type=${type.value}`
     const list = await api<VersionList>('GET', path)
     versions.value = list.versions
-    if (!list.versions.some((v) => v.id === version.value)) version.value = list.latest
+    if (!fromPack.value && !list.versions.some((v) => v.id === version.value)) version.value = list.latest
   } catch (e) {
     formError.value = errorText(e)
   }
@@ -103,7 +184,7 @@ onMounted(async () => {
   }
 })
 watch(snapshots, loadVersions)
-watch(type, async (t) => {
+watch(effectiveType, async (t) => {
   snapshots.value = false
   version.value = ''
   if (defaults.value) memoryGb.value = String((defaults.value.memoryMb[t] ?? 2048) / 1024)
@@ -116,10 +197,23 @@ async function submit() {
   formError.value = ''
   busy.value = true
   try {
+    const modpack = fromPack.value
+    const pack = modpack
+      ? Object.fromEntries(
+          Object.entries({
+            source: packSource.value,
+            ref: packRef.value.trim(),
+            version: packVersion.value.trim(),
+            mcVersion: packSource.value === 'curseforge' ? packMc.value : '',
+            upload: packUpload.value,
+          }).filter(([, v]) => v !== ''),
+        )
+      : undefined
     const created = await store.create({
       name: name.value.trim(),
-      type: type.value,
-      version: version.value,
+      type: effectiveType.value,
+      version: modpack ? '' : version.value,
+      ...(pack ? { pack: pack as { source: PackSource } } : {}),
       memoryMb: Math.round(Number(String(memoryGb.value).replace(',', '.')) * 1024),
       port: Number(port.value),
       eula: eula.value,
@@ -132,8 +226,7 @@ async function submit() {
     if (e instanceof ApiError && e.field) {
       errors.value[FIELD[e.field] ?? e.field] = errorText(e)
       if (e.field.startsWith('world.')) editWorld.value = true
-    }
-    else formError.value = errorText(e)
+    } else formError.value = errorText(e)
   } finally {
     busy.value = false
   }
@@ -150,18 +243,96 @@ async function submit() {
       <h1>{{ $t('create.title') }}</h1>
       <p class="lead">{{ $t('create.lead') }}</p>
 
-      <fieldset class="types">
-        <legend>{{ $t('create.type') }}</legend>
-        <label v-for="tp in TYPES" :key="tp" class="type" :class="{ on: type === tp }">
-          <input v-model="type" type="radio" name="type" :value="tp" />
-          <span class="type-name">{{ $t(`type.${tp}`) }}</span>
-          <span class="type-desc">{{ $t(`create.types.${tp}`) }}</span>
+      <fieldset class="segmented start" data-test="start">
+        <legend class="visually-hidden">{{ $t('create.start.label') }}</legend>
+        <label v-for="st in ['empty', 'modpack'] as const" :key="st" :class="{ on: start === st }">
+          <input v-model="start" type="radio" name="start" :value="st" />
+          {{ $t(`create.start.${st}`) }}
         </label>
       </fieldset>
 
+      <div v-if="!fromPack" class="field">
+        <p id="type-label" class="field-label">{{ $t('create.type') }}</p>
+        <fieldset class="segmented type-choice" aria-labelledby="type-label">
+          <label v-for="tp in TYPES" :key="tp" :class="{ on: type === tp }">
+            <input v-model="type" type="radio" name="type" :value="tp" />
+            {{ $t(`type.${tp}`) }}
+          </label>
+        </fieldset>
+      </div>
+
       <TextField v-model="name" name="name" :label="$t('create.name')" :hint="$t('create.name_hint')" :error="errors.name" />
 
-      <div class="field">
+      <template v-if="fromPack">
+        <div class="field">
+          <p id="pack-source-label" class="field-label">{{ $t('create.pack.source') }}</p>
+          <fieldset class="segmented" data-test="pack-source" aria-labelledby="pack-source-label">
+            <label v-for="src in ['modrinth', 'curseforge'] as const" :key="src" :class="{ on: packSource === src }">
+              <input v-model="packSource" type="radio" name="pack-source" :value="src" />
+              {{ $t(`mods.source.${src}`) }}
+            </label>
+          </fieldset>
+        </div>
+        <div class="field">
+          <label for="f-pack-ref">{{ $t('create.pack.ref') }}</label>
+          <input
+            id="f-pack-ref"
+            v-model="packRef"
+            name="pack-ref"
+            autocomplete="off"
+            spellcheck="false"
+            :placeholder="$t(`create.pack.ref_placeholder.${packSource}`)"
+            :aria-invalid="errors['pack.ref'] ? 'true' : undefined"
+            @input="packTyped"
+            @change="previewPack"
+          />
+          <p v-if="errors['pack.ref']" class="error" data-test="error-pack-ref">
+            {{ errors['pack.ref'] }}
+          </p>
+          <p v-else-if="packPreviewText" class="preview" data-test="pack-preview">
+            {{ packPreviewText }}
+          </p>
+          <p v-else class="hint">{{ $t(`create.pack.ref_hint.${packSource}`) }}</p>
+        </div>
+        <TextField
+          v-model="packVersion"
+          name="pack-version"
+          :label="$t('create.pack.version')"
+          :hint="$t('create.pack.version_hint')"
+          :error="errors['pack.version']"
+          @change="previewPack"
+        />
+        <div v-if="packSource === 'curseforge'" class="field">
+          <label for="f-pack-mcversion">{{ $t('create.pack.mc_version') }}</label>
+          <select
+            id="f-pack-mcversion"
+            v-model="packMc"
+            name="pack-mcversion"
+            :aria-invalid="errors['pack.mcVersion'] ? 'true' : undefined"
+          >
+            <option value="" disabled>{{ $t('create.pack.mc_version_choose') }}</option>
+            <option v-for="v in versions" :key="v.id" :value="v.id">{{ v.id }}</option>
+          </select>
+          <p v-if="errors['pack.mcVersion']" class="error" data-test="error-pack-mcVersion">
+            {{ errors['pack.mcVersion'] }}
+          </p>
+          <p v-else class="hint">{{ $t('create.pack.mc_version_hint') }}</p>
+        </div>
+        <div class="field">
+          <p class="field-label">{{ $t('create.pack.file') }}</p>
+          <input id="f-pack-file" class="file-input" type="file" name="pack-file" accept=".mrpack,.zip" @change="choosePackFile" />
+          <label for="f-pack-file" class="file-button" :aria-busy="uploading">{{ $t('create.pack.file_choose') }}</label>
+          <p v-if="errors['pack.upload']" class="error" data-test="error-pack-upload">
+            {{ errors['pack.upload'] }}
+          </p>
+          <p v-else-if="packFileName" class="hint" data-test="pack-file-name">
+            {{ $t('create.pack.file_sent', { name: packFileName }) }}
+          </p>
+          <p v-else class="hint">{{ $t(`create.pack.file_hint.${packSource}`) }}</p>
+        </div>
+      </template>
+
+      <div v-else class="field">
         <label for="f-version">{{ $t('create.version') }}</label>
         <div class="row">
           <select id="f-version" v-model="version" name="version" :aria-invalid="errors.version ? 'true' : undefined">
@@ -182,10 +353,17 @@ async function submit() {
           name="memory"
           type="number"
           :label="$t('create.memory')"
-          :hint="$t(`create.memory_hints.${type}`)"
+          :hint="$t(`create.memory_hints.${effectiveType}`)"
           :error="errors.memory"
         />
-        <TextField v-model="port" name="port" type="number" :label="$t('create.port')" :hint="$t('create.port_hint')" :error="errors.port" />
+        <TextField
+          v-model="port"
+          name="port"
+          type="number"
+          :label="$t('create.port')"
+          :hint="$t('create.port_hint')"
+          :error="errors.port"
+        />
       </div>
 
       <label class="check eula">
@@ -200,13 +378,7 @@ async function submit() {
 
       <div class="block backups">
         <p class="summary" data-test="backup-summary">{{ backupSummary }}</p>
-        <button
-          type="button"
-          class="edit"
-          data-test="backup-edit"
-          :aria-expanded="editBackups"
-          @click="editBackups = !editBackups"
-        >
+        <button type="button" class="edit" data-test="backup-edit" :aria-expanded="editBackups" @click="editBackups = !editBackups">
           {{ editBackups ? $t('create.backups_done') : $t('create.backups_edit') }}
         </button>
         <ScheduleEditor v-if="editBackups" v-model:spec="backupSpec" v-model:keep="backupKeep" class="editor" />
@@ -323,52 +495,6 @@ h1 {
   margin-top: calc(-1 * var(--s-3));
   color: var(--ink-2);
 }
-.types {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: var(--s-3);
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.types legend {
-  margin-bottom: var(--s-2);
-  font-size: var(--fs-sm);
-  font-weight: 700;
-}
-.type {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: var(--s-3) var(--s-4);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--r-control);
-  cursor: pointer;
-  transition: border-color var(--t-fast) var(--ease-out), background-color var(--t-fast) var(--ease-out);
-}
-.type:hover {
-  border-color: var(--ink-2);
-}
-.type.on {
-  border-color: var(--ink);
-  background: var(--ground);
-  box-shadow: inset 0 0 0 1px var(--ink);
-}
-.type:has(input:focus-visible) {
-  outline: 3px solid var(--action-ring);
-}
-.type input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-.type-name {
-  font-weight: 800;
-}
-.type-desc {
-  color: var(--ink-2);
-  font-size: var(--fs-sm);
-}
 .field {
   display: flex;
   flex-direction: column;
@@ -398,6 +524,89 @@ select:focus-visible {
   border-color: var(--action);
   outline: 3px solid var(--action-ring);
   outline-offset: 0;
+}
+.segmented {
+  display: inline-flex;
+  width: fit-content;
+  padding: 3px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-control);
+}
+.field-label {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+.file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.file-button {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  min-height: 44px;
+  padding: 0 var(--s-5);
+  border-radius: var(--r-control);
+  background: var(--surface-sunk);
+  color: var(--ink);
+  font: 700 var(--fs-md) / 1 var(--font);
+  cursor: pointer;
+}
+.file-button:hover {
+  background: var(--surface-sunk-hover);
+}
+.file-input:focus-visible + .file-button {
+  outline: 3px solid var(--action-ring);
+  outline-offset: 2px;
+}
+.segmented label {
+  padding: var(--s-2) var(--s-4);
+  border-radius: calc(var(--r-control) - 3px);
+  font-weight: 700;
+  cursor: pointer;
+}
+/* Four types do not fit one line on a phone: two by two. */
+@media (max-width: 479px) {
+  .type-choice {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+  .type-choice label {
+    text-align: center;
+  }
+}
+.segmented label.on {
+  background: var(--ink);
+  color: var(--surface);
+}
+.segmented label:has(input:focus-visible) {
+  outline: 3px solid var(--action-ring);
+}
+.segmented input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.field > input:not([type='file']) {
+  min-height: 44px;
+  padding: 0 var(--s-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-control);
+  background: var(--surface);
+  color: var(--ink);
+  font: 500 var(--fs-md) var(--font);
+}
+.field > input:focus-visible {
+  border-color: var(--action);
+  outline: 3px solid var(--action-ring);
+  outline-offset: 0;
+}
+.preview {
+  font-size: var(--fs-sm);
+  font-weight: 700;
 }
 .pair {
   display: grid;

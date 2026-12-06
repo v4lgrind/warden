@@ -1,6 +1,8 @@
 package api
 
 import (
+	"warden/internal/imagelog"
+
 	"errors"
 	"net/http"
 	"time"
@@ -36,6 +38,14 @@ type serverJSON struct {
 	LogAlert bool `json:"logAlert"`
 	// LastCrash: a crash the admin has not marked seen (null: none).
 	LastCrash *lastCrashJSON `json:"lastCrash"`
+	// ImageFailure: the image could not get a mod; the server is not relaunched (null: none).
+	ImageFailure *imagelog.Failure `json:"imageFailure"`
+	// Pack: the modpack of a "modpack" server (null otherwise).
+	Pack *packInfoJSON `json:"pack"`
+	// VersionChange: the last version change, while "Revenir à" can undo it (null otherwise).
+	VersionChange *versionChangeJSON `json:"versionChange"`
+	// Mods: loader, active mod count at the last start and modpack (null for vanilla).
+	Mods *servers.ModsSummary `json:"mods"`
 }
 
 type lastCrashJSON struct {
@@ -58,6 +68,10 @@ func toJSON(v servers.View) serverJSON {
 		PendingChanges: v.PendingChanges,
 		Autostart:      v.Autostart,
 		LogAlert:       v.LogAlert,
+		ImageFailure:   v.ImageFailure,
+		Pack:           packJSON(v.Pack),
+		VersionChange:  versionChangeOf(v.VersionChange),
+		Mods:           v.Mods,
 	}
 	if v.Crash != "" {
 		j.Crash = &crashJSON{Reason: v.Crash, Attempt: v.CrashAttempts, MaxAttempts: servers.MaxCrashAttempts}
@@ -102,6 +116,12 @@ func writeServiceError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusRequestEntityTooLarge, "log_too_large")
 	case errors.Is(err, servers.ErrLogUnreadable):
 		writeError(w, http.StatusUnprocessableEntity, "log_unreadable")
+	case errors.Is(err, servers.ErrNoVersionChange):
+		writeError(w, http.StatusConflict, "no_version_change")
+	case errors.Is(err, servers.ErrNotModdable):
+		writeError(w, http.StatusConflict, "not_moddable")
+	case errors.Is(err, servers.ErrNotManual):
+		writeError(w, http.StatusConflict, "mod_managed")
 	case errors.Is(err, servers.ErrBackupRunning):
 		writeError(w, http.StatusConflict, "backup_running")
 	case errors.Is(err, servers.ErrDiskFull):
@@ -183,14 +203,26 @@ func (d Deps) handleCreateServer(w http.ResponseWriter, r *http.Request) {
 		BackupKeep     int     `json:"backupKeep"`
 		// World: options of the world generated at the first start.
 		World map[string]string `json:"world"`
+		// Pack: the modpack of a "modpack" server.
+		Pack *struct {
+			Source    string `json:"source"`
+			Ref       string `json:"ref"`
+			Version   string `json:"version"`
+			MCVersion string `json:"mcVersion"`
+			Upload    string `json:"upload"`
+		} `json:"pack"`
 	}
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	v, err := d.Servers.Create(r.Context(), servers.CreateInput{
+	ci := servers.CreateInput{
 		Name: in.Name, Type: in.Type, Version: in.Version, MemoryMB: in.MemoryMB, Port: in.Port, EULA: in.EULA,
 		BackupSchedule: in.BackupSchedule, BackupKeep: in.BackupKeep, World: in.World,
-	})
+	}
+	if p := in.Pack; p != nil {
+		ci.Pack = &servers.PackInput{Source: p.Source, Ref: p.Ref, Version: p.Version, MCVersion: p.MCVersion, Upload: p.Upload}
+	}
+	v, err := d.Servers.Create(r.Context(), ci)
 	if err != nil {
 		writeServiceError(w, err)
 		return

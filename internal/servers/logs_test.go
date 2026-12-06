@@ -131,6 +131,7 @@ func TestReadLogRejectsTraversalAndSymlink(t *testing.T) {
 			t.Errorf("%q: err = %v", name, err)
 		}
 	}
+	_ = os.Remove(filepath.Join(dir, "latest.log"))
 	_ = os.Symlink("/etc/passwd", filepath.Join(dir, "latest.log"))
 	if _, err := e.svc.ReadLog(ctx(), "survie", "latest.log", servers.LogQuery{}); !errors.Is(err, mcconfig.ErrNotRegular) {
 		t.Fatalf("symlink: err = %v", err)

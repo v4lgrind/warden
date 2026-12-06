@@ -2,6 +2,8 @@ package servers_test
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -187,3 +189,117 @@ func TestCrashSeen(t *testing.T) {
 }
 
 func dockerSpec(name string) docker.ContainerSpec { return docker.ContainerSpec{Name: name} }
+
+func TestImageFailureIsNotRelaunched(t *testing.T) {
+	e := newEnv(t)
+	running(t, e)
+	supervised(t, e)
+	e.eng.Emit("warden-survie", "\x1b[1;31m[mc-image-helper] 10:05:23.345 ERROR : Invalid parameter provided for 'modrinth' command: "+
+		"No files are available for the project 'Phosphor' for loader fabric and Minecraft version 26.3")
+	e.eng.Exit("warden-survie", 2)
+	waitFor(t, "image failure", func() bool { return e.state(t, "survie").State == servers.StateCrashed })
+	time.Sleep(50 * time.Millisecond) // several sweeps: still no relaunch
+	v := e.state(t, "survie")
+	if e.running("warden-survie") || e.attempts(t) != 0 {
+		t.Fatalf("relaunched: attempts=%d", e.attempts(t))
+	}
+	if v.Crash != "image:no_compatible_version" || v.ImageFailure == nil || v.ImageFailure.Subject != "Phosphor" {
+		t.Fatalf("crash=%q image=%+v", v.Crash, v.ImageFailure)
+	}
+	if v.LastCrash == nil || v.LastCrash.Cause != "image:no_compatible_version" {
+		t.Fatalf("lastCrash = %+v", v.LastCrash)
+	}
+	var n int
+	_ = e.svc.DB.QueryRow(`SELECT COUNT(*) FROM events WHERE kind = 'image_failed'`).Scan(&n)
+	var crashes int
+	_ = e.svc.DB.QueryRow(`SELECT COUNT(*) FROM events WHERE kind = 'crash'`).Scan(&crashes)
+	if n != 1 || crashes != 0 {
+		t.Fatalf("image_failed=%d crash=%d", n, crashes)
+	}
+	var desired string
+	_ = e.svc.DB.QueryRow(`SELECT desired_state FROM servers WHERE id = 'survie'`).Scan(&desired)
+	if desired != "running" {
+		t.Fatalf("desired = %q", desired)
+	}
+	// A new start clears it.
+	if err := e.svc.Start(ctx(), "survie"); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	if v := e.state(t, "survie"); v.ImageFailure != nil || v.Crash != "" {
+		t.Fatalf("after start: crash=%q image=%+v", v.Crash, v.ImageFailure)
+	}
+}
+
+// An exit before Minecraft opened its log is the image failing to prepare the
+// server, whatever the image printed: not relaunched.
+func TestExitBeforeMinecraftIsAnImageFailure(t *testing.T) {
+	for name, prepare := range map[string]func(log string) error{
+		"no log":    os.Remove,
+		"stale log": func(log string) error { old := time.Now().Add(-time.Hour); return os.Chtimes(log, old, old) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newEnv(t)
+			running(t, e)
+			supervised(t, e)
+			if err := prepare(filepath.Join(e.dataDir, "servers", "survie", "data", "logs", "latest.log")); err != nil {
+				t.Fatal(err)
+			}
+			e.eng.Exit("warden-survie", 1)
+			waitFor(t, "image failure", func() bool { return e.state(t, "survie").State == servers.StateCrashed })
+			time.Sleep(50 * time.Millisecond)
+			v := e.state(t, "survie")
+			if e.running("warden-survie") || e.attempts(t) != 0 || v.Crash != "image:setup_failed" || v.ImageFailure == nil {
+				t.Fatalf("attempts=%d crash=%q image=%+v", e.attempts(t), v.Crash, v.ImageFailure)
+			}
+		})
+	}
+}
+
+// Once Minecraft has written its log, an exit is a crash: relaunched.
+func TestExitAfterMinecraftStartedIsACrash(t *testing.T) {
+	e := newEnv(t)
+	running(t, e)
+	supervised(t, e)
+	e.eng.Exit("warden-survie", 1)
+	waitFor(t, "relaunch", func() bool { return e.attempts(t) == 1 })
+	if v := e.state(t, "survie"); v.ImageFailure != nil {
+		t.Fatalf("image = %+v", v.ImageFailure)
+	}
+}
+
+// The image message of an earlier run does not make a later crash an image failure.
+func TestOldImageMessageDoesNotClassifyALaterCrash(t *testing.T) {
+	e := newEnv(t)
+	running(t, e)
+	supervised(t, e)
+	e.eng.Emit("warden-survie", "[mc-image-helper] ERROR : No files are available for the project 'Phosphor' for loader fabric and Minecraft version 26.3")
+	e.eng.Exit("warden-survie", 2)
+	waitFor(t, "image failure", func() bool { return e.state(t, "survie").ImageFailure != nil })
+	if err := e.svc.Start(ctx(), "survie"); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	time.Sleep(5 * time.Millisecond)
+	e.eng.Exit("warden-survie", 1)
+	waitFor(t, "relaunch", func() bool { return e.attempts(t) == 1 })
+	if v := e.state(t, "survie"); v.ImageFailure != nil {
+		t.Fatalf("image = %+v", v.ImageFailure)
+	}
+}
+
+// The files to download by hand reach the server view.
+func TestManualDownloadFilesReachTheView(t *testing.T) {
+	e := newEnv(t)
+	running(t, e)
+	supervised(t, e)
+	e.eng.Emit("warden-survie", "[mc-image-helper] WARN  : The authors of the mod 'Display Case' have disallowed project distribution. "+
+		"Manually download the file 'Display Case 1.0.6' from https://www.curseforge.com/minecraft/mc-mods/display-case and supply via downloads repo or separately.")
+	_ = os.Remove(filepath.Join(e.dataDir, "servers", "survie", "data", "logs", "latest.log"))
+	e.eng.Exit("warden-survie", 1)
+	waitFor(t, "image failure", func() bool { return e.state(t, "survie").ImageFailure != nil })
+	f := e.state(t, "survie").ImageFailure
+	if f.Code != "manual_download_needed" || len(f.Files) != 1 || f.Files[0].URL != "https://www.curseforge.com/minecraft/mc-mods/display-case" {
+		t.Fatalf("image = %+v", f)
+	}
+}

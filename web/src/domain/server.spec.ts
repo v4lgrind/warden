@@ -102,6 +102,12 @@ describe('describeCrash', () => {
     const s = server({ state: 'crashed', crash: { reason: 'java.lang.X', mod: 'create-6.0.4.jar', attempt: 1, maxAttempts: 3 } })
     expect(describeCrash(s)).toEqual({ key: 'crash.mod_failed', params: { mod: 'create-6.0.4.jar' } })
   })
+  it('échec de l’image : pas de relance, ni de compte de tentatives', () => {
+    const s = server({ state: 'crashed', crash: { reason: 'image:no_compatible_version', attempt: 0, maxAttempts: 3 } })
+    expect(describeHealth(s)).toEqual({ key: 'health.crashed_image', params: {} })
+    expect(describeCrash(s)).toEqual({ key: 'crash.image_failed', params: {} })
+  })
+
   it('cause inconnue : renvoie aux logs', () => {
     const s = server({ state: 'crashed', crash: { reason: 'java.lang.X', attempt: 1, maxAttempts: 3 } })
     expect(describeCrash(s)).toEqual({ key: 'crash.unknown', params: {} })
