@@ -26,6 +26,7 @@ import (
 	"warden/internal/mcversions"
 	"warden/internal/modrinth"
 	"warden/internal/mojang"
+	"warden/internal/notify"
 	"warden/internal/servers"
 	"warden/internal/store"
 	"warden/web"
@@ -69,6 +70,8 @@ func run(ctx context.Context, environ []string, stderr io.Writer) error {
 	go purgeJournal(ctx, stderr, db, live)
 
 	rec := &audit.Recorder{DB: db}
+	go (&notify.Dispatcher{DB: db, Settings: live,
+		Log: func(m string) { _, _ = fmt.Fprintln(stderr, "notify:", m) }}).Run(ctx)
 	catalog := &mcversions.Catalog{}
 	svc := newServers(ctx, stderr, db, catalog, live, dataDir, rec)
 	if svc != nil {

@@ -9,7 +9,7 @@ type texts struct {
 	title map[string]string // by event kind; %s is the server name
 	cause map[string]string
 	// other sentences
-	attempt, whileAway, gaveUp, unknownCause, reason, pattern, more, restartTask, version, backupSize, image, taskFailed string
+	attempt, whileAway, gaveUp, unknownCause, reason, pattern, more, restartTask, version, backupSize, image, taskFailed, test string
 }
 
 var fr = texts{
@@ -48,6 +48,7 @@ var fr = texts{
 	backupSize:   "Taille : %s.",
 	image:        "L’image Docker n’a pas pu préparer le serveur : %s.",
 	taskFailed:   "Erreur : %s.",
+	test:         "Si tu lis ce message, Warden peut te prévenir ici.",
 }
 
 var en = texts{
@@ -86,6 +87,7 @@ var en = texts{
 	backupSize:   "Size: %s.",
 	image:        "The Docker image could not prepare the server: %s.",
 	taskFailed:   "Error: %s.",
+	test:         "If you can read this, Warden can notify you here.",
 }
 
 func str(d map[string]any, k string) string {
@@ -210,6 +212,8 @@ func Render(ev Event, lang, publicURL string) Message {
 		add(str(d, "file"))
 	case "task_failed":
 		add(fmt.Sprintf(t.taskFailed, str(d, "error")))
+	case "test":
+		add(t.test)
 	}
 	m := Message{Category: cat, Title: title, Body: strings.Join(body, "\n"), Severity: severityOf(cat), Event: ev}
 	if publicURL != "" && ev.ServerID != "" {

@@ -52,7 +52,7 @@ func TestOpenAppliesMigrations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v != 7 {
+	if v != 8 {
 		t.Fatalf("version = %d", v)
 	}
 	if _, err := db.Exec(`INSERT INTO audit_events(at, action, target) VALUES ('2026-12-02T10:00:00Z', 'server.start', 'survie')`); err != nil {
@@ -67,7 +67,7 @@ func TestOpenIsIdempotent(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = db.Close() }()
-	if v, _ := goose.GetDBVersion(db); v != 7 {
+	if v, _ := goose.GetDBVersion(db); v != 8 {
 		t.Fatalf("version = %d", v)
 	}
 }
@@ -155,5 +155,22 @@ func TestMigration00007UpDown(t *testing.T) {
 	}
 	if err := db.QueryRow(`SELECT COUNT(*) FROM backups WHERE kind = 'manual'`).Scan(&n); err != nil || n != 1 {
 		t.Fatalf("down keeps J3 backups: n=%d err=%v", n, err)
+	}
+}
+
+func TestMigration00008UpDown(t *testing.T) {
+	db, err := store.Open(filepath.Join(t.TempDir(), "w.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	if _, err := db.Exec(`INSERT INTO notify_cursors(destination_id, last_event_id, updated_at) VALUES ('amis', 3, 'x')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := goose.DownTo(db, "migrations", 7); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`SELECT 1 FROM notify_cursors`); err == nil {
+		t.Fatal("notify_cursors still there after down")
 	}
 }
