@@ -231,7 +231,7 @@ func (s *Service) restore(ctx context.Context, sv Server, archive string) (int64
 	if err != nil {
 		return relaunch(err)
 	}
-	err = ExtractInto(archive, root, s.Config.Data.UID, s.Config.Data.GID)
+	err = ExtractInto(archive, root, s.Config.Get().Data.UID, s.Config.Get().Data.GID)
 	_ = root.Close()
 	if err != nil {
 		return safety, err

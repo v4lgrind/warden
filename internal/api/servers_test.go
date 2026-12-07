@@ -55,7 +55,7 @@ func newServersEnv(t *testing.T, catalogUp bool) *serversEnv {
 	cs := catalogServer(t, catalogUp)
 	cat := &mcversions.Catalog{BaseURL: cs.URL, HTTP: cs.Client(), PaperURL: cs.URL + "/paper"}
 	eng := fake.New()
-	svc := &servers.Service{DB: db, Engine: eng, Catalog: cat, Config: &cfg.Config, DataDir: dataDir, Audit: d.Audit}
+	svc := &servers.Service{DB: db, Engine: eng, Catalog: cat, Config: config.NewLive(cfg, nil), DataDir: dataDir, Audit: d.Audit}
 	t.Cleanup(svc.Wait)
 	d.Servers, d.Catalog = svc, cat
 	h := api.NewRouter(d)

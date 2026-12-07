@@ -60,7 +60,7 @@ func realEnv(t *testing.T) (*servers.Service, docker.Engine, int, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc := &servers.Service{DB: db, Engine: eng, Catalog: cat, Config: &cfg.Config, DataDir: dataDir, Audit: &audit.Recorder{DB: db}}
+	svc := &servers.Service{DB: db, Engine: eng, Catalog: cat, Config: config.NewLive(cfg, nil), DataDir: dataDir, Audit: &audit.Recorder{DB: db}}
 	t.Cleanup(svc.Wait)
 	return svc, eng, port, latest
 }

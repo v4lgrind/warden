@@ -105,28 +105,36 @@ func Load(dataDir string, environ []string) (*Loaded, error) {
 		return nil, err
 	}
 
-	cfg, err := defaults()
+	cfg, locked, err := parse(raw, environ)
 	if err != nil {
-		return nil, err
-	}
-	var doc yaml.Node
-	if err := yaml.Unmarshal(raw, &doc); err != nil {
-		return nil, fmt.Errorf("%s: %w", fileName, err)
-	}
-	if doc.Kind != 0 {
-		if err := doc.Decode(&cfg); err != nil {
-			return nil, fmt.Errorf("%s: %w", fileName, err)
-		}
-	}
-
-	locked, err := applyEnv(&cfg, environ)
-	if err != nil {
-		return nil, err
-	}
-	if err := validate(&cfg, &doc, locked); err != nil {
 		return nil, err
 	}
 	return &Loaded{Config: cfg, Locked: locked, Path: path}, nil
+}
+
+// parse reads raw over the defaults, applies environ and validates.
+func parse(raw []byte, environ []string) (Config, map[string]bool, error) {
+	cfg, err := defaults()
+	if err != nil {
+		return cfg, nil, err
+	}
+	var doc yaml.Node
+	if err := yaml.Unmarshal(raw, &doc); err != nil {
+		return cfg, nil, fmt.Errorf("%s: %w", fileName, err)
+	}
+	if doc.Kind != 0 {
+		if err := doc.Decode(&cfg); err != nil {
+			return cfg, nil, fmt.Errorf("%s: %w", fileName, err)
+		}
+	}
+	locked, err := applyEnv(&cfg, environ)
+	if err != nil {
+		return cfg, nil, err
+	}
+	if err := validate(&cfg, &doc, locked); err != nil {
+		return cfg, nil, err
+	}
+	return cfg, locked, nil
 }
 
 func readOrCreate(path string) ([]byte, error) {

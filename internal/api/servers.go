@@ -184,7 +184,7 @@ func (d Deps) handleDefaults(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"memoryMb": mem, "port": port,
-		"backupSchedule": servers.DefaultBackupSchedule, "backupKeep": d.Servers.Config.Defaults.BackupRetention})
+		"backupSchedule": servers.DefaultBackupSchedule, "backupKeep": d.Servers.Config.Get().Defaults.BackupRetention})
 }
 
 func (d Deps) handleCreateServer(w http.ResponseWriter, r *http.Request) {

@@ -9,6 +9,7 @@ import (
 
 	"warden/internal/audit"
 	"warden/internal/auth"
+	"warden/internal/config"
 	"warden/internal/mcversions"
 	"warden/internal/servers"
 )
@@ -25,9 +26,10 @@ type Deps struct {
 	// Servers is nil when Docker was unreachable at startup: server routes answer 503.
 	Servers *servers.Service
 	Catalog *mcversions.Catalog
-	// PublicURL is warden.yaml's server.public_url; its origin is accepted
-	// even when a reverse proxy rewrites the Host header.
-	PublicURL string
+	// Settings is the live warden.yaml. Its server.public_url origin is
+	// accepted even when a reverse proxy rewrites the Host header. Nil in
+	// tests that need no settings.
+	Settings *config.Live
 }
 
 // NewRouter builds the top-level HTTP handler.
