@@ -94,10 +94,13 @@ La configuration de l'instance Warden vit dans un **fichier YAML**, `WARDEN_DATA
   - `ports` : plage de ports MC
   - `defaults` : RAM par type, rétention des sauvegardes
   - `curseforge` : clé API, réservée à la version « mods dans Warden » : en J4, CurseForge passe par l'image (Modrinth n'en demande pas : pas de section `modrinth`)
-  - `oidc`, `discord`
+  - `oidc` : fournisseur SSO (issuer, client, secret, nom affiché, `allowed_subject` facultatif)
+  - `notifications` : langue des messages et destinations (Discord, ntfy, Gotify, webhook JSON signé), chacune avec ses événements ; l'ancienne clé `discord.webhook_url` reste lue
+  - `journal` : rétention du journal
   - `monitoring` : intervalle de vérification des MAJ de mods (version « mods dans Warden »)
 - **Ce qui reste en base :** l'état géré par l'app (serveurs, mods installés, tâches, audit, comptes, sessions).
 - **Priorité :** valeurs par défaut < `warden.yaml` < variables d'environnement `WARDEN_*`. L'UI affiche une valeur forcée par variable d'environnement comme verrouillée.
+- **La page Réglages** (J5) modifie la connexion SSO, les notifications et les réglages généraux (adresse publique, ports, mémoire par défaut, rétention). Les secrets (secret OIDC, URL de webhook Discord, jetons ntfy/Gotify, secret du webhook) ne sortent jamais de Warden : l'API dit seulement s'ils sont posés ; un champ laissé vide garde la valeur, « Effacer » la retire. `server.listen` et `data` restent dans le fichier (redémarrage requis).
 - **L'UI réécrit `warden.yaml`** quand un réglage change. L'écriture passe par l'API `Node` de `gopkg.in/yaml.v3`, ce qui **préserve les commentaires, l'ordre et les clés inconnues**. Elle est atomique (fichier temporaire puis `rename`).
 - **Rechargement à chaud :** Warden surveille le fichier (fsnotify). Une modification faite au terminal est appliquée sans redémarrage quand c'est possible, sinon l'UI affiche « redémarrage de Warden requis ». Un YAML invalide est rejeté avec une erreur claire et la config précédente reste active.
 - **Validation** au chargement (types, bornes, plage de ports cohérente), avec un message d'erreur qui indique la ligne fautive.
@@ -107,7 +110,9 @@ La configuration de l'instance Warden vit dans un **fichier YAML**, `WARDEN_DATA
 ### 3.1 Authentification
 - **Premier lancement :** assistant de création du compte admin (identifiant et mot de passe).
 - **Login / mot de passe** toujours disponible, ce qui sert de secours si le fournisseur SSO est en panne.
-- **SSO OIDC** générique (issuer, client ID, secret), activable dans les réglages. Seul l'identifiant (`sub` ou e-mail) lié à l'admin est accepté.
+- **SSO OIDC** générique (issuer, client ID, secret, nom affiché — « Pocket ID » par défaut), réglé dans la page Réglages. Flux code avec PKCE, `state` et `nonce` dans un cookie court chiffré ; adresse de retour `<server.public_url>/api/auth/oidc/callback` (adresse publique obligatoire, derrière le reverse proxy HTTPS).
+- **Lier le compte :** connecté par mot de passe, l'admin clique « Lier mon compte <nom> » ; Warden enregistre l'issuer et le `sub` du compte. Seul ce compte ouvre une session ; un autre est refusé (message clair, ligne d'audit). Si `oidc.allowed_subject` est rempli dans `warden.yaml`, il fait foi et le bouton disparaît.
+- La page de connexion propose « Se connecter avec <nom> » en premier quand le SSO est activé, configuré et lié ; le formulaire mot de passe reste dessous. Les échecs SSO comptent dans la même limite d'essais que le mot de passe.
 
 ### 3.2 Gestion des serveurs
 - **Créer** : « Serveur vide » (type Vanilla, Paper, Fabric ou NeoForge, version MC récupérée en ligne) ou « Depuis un modpack » (lien, identifiant ou fichier Modrinth / CurseForge : le pack apporte son loader et sa version) ; puis nom, RAM, port et case **EULA Mojang** obligatoire. Un serveur Fabric, NeoForge ou Paper démarre avec le loader seul ; les mods s'ajoutent ensuite (§ 3.8).
@@ -145,7 +150,7 @@ La configuration de l'instance Warden vit dans un **fichier YAML**, `WARDEN_DATA
 ### 3.6 Logs
 - **Onglet Logs (le passé) :** lecture directe de `logs/latest.log` et des archives `*.log.gz` via `os.Root`, sans suivre de lien et sans copie en base. Choix du fichier, filtre par niveau (Info, Avertissement, Erreur, lignes de suite rattachées), recherche texte, saut à l'erreur suivante, chargement par pages. Les lignes de connexion RCON sont masquées, comme dans la console.
 - **Détection d'erreurs** en continu pour chaque serveur qui tourne : une exception survenue une fois le serveur en ligne crée un événement et un badge (une fois par erreur distincte et par session) ; les exceptions du démarrage vont au journal sans badge ; un nouveau rapport dans `crash-reports/` et « Can't keep up! » répété (3 fois en 5 min) créent un événement et un badge. Le badge disparaît quand l'admin ouvre l'onglet Logs.
-- **Alertes Discord sur motif** (J5) : des regex définies par serveur déclenchent une notification.
+- **Alertes sur motif** (J5) : dans l'onglet Logs, jusqu'à 20 expressions régulières par serveur (200 caractères), essayées sur les lignes affichées avant d'enregistrer. Une ligne qui correspond crée un événement « Motif détecté » (envoyé aux destinations qui l'ont coché), une fois toutes les 5 minutes au plus par motif, avec le nombre de correspondances tues entre-temps.
 - **Journal** (menu du haut) : « Événements des serveurs » (crashs, relances, erreurs détectées, sauvegardes, restaurations, démarrages par réconciliation) et « Tes actions » (l'audit, enregistré depuis J1), filtrables par serveur, les plus récents d'abord. Rétention de 30 jours, réglable dans `warden.yaml`, purge automatique.
 
 ### 3.7 Sauvegardes
@@ -183,14 +188,17 @@ La configuration de l'instance Warden vit dans un **fichier YAML**, `WARDEN_DATA
 5. Une **descente** de version affiche un avertissement fort (risque pour le monde) et propose plutôt « Revenir à … » quand la sauvegarde existe.
 
 ### 3.10 Tâches planifiées
-- Expression cron par serveur. Actions possibles : redémarrage, commande, sauvegarde.
-- Avertissements optionnels en jeu avant un redémarrage (ex. `say` à 5 min, 1 min et 10 s).
+- Dans Configuration › Warden : expression cron par serveur (préréglages ou cron libre). Actions : **redémarrage** ou **commande** (les sauvegardes ont leur propre planning, §3.7).
+- Avertissements en jeu réglables avant l'échéance (5 au plus, de 5 s à 1 h ; par défaut 5 min, 1 min et 10 s) avec un texte modifiable contenant `{delay}`. Le redémarrage a lieu même si des joueurs sont connectés.
+- Un serveur qui n'est pas en ligne à l'heure dite : la tâche est sautée (événement au journal). Pas de rattrapage des créneaux manqués pendant que Warden était arrêté. Un redémarrage planifié n'est pas une action de l'admin : il n'entre pas dans l'audit.
 
 ### 3.11 Actions joueurs rapides
-- Depuis la liste des joueurs connectés : kick, ban, passer ou retirer op, ajouter à la whitelist, envoyer un message privé.
+- Section « En ligne » de l'onglet Joueurs (et liens depuis les pseudos de la carte Vitals) : pour chaque joueur connecté, une initiale colorée, ses infos (mode de jeu, position, vie quand le serveur les donne, sinon « n/d ») et les actions : message privé, mode de jeu, téléporter vers un autre joueur connecté, op/deop, whitelist, kick et ban avec raison facultative (confirmés dans la ligne).
+- Le nom doit être exactement celui d'un joueur connecté ; le texte libre tient sur une ligne, sans caractère de contrôle ni `§`. Chaque action entre dans l'audit, jamais le texte d'un message.
 
-### 3.12 Notifications Discord
-- Webhook global, avec choix des événements : crash, sauvegarde terminée ou échouée, MAJ de mod disponible, motif de log détecté, serveur démarré ou arrêté.
+### 3.12 Notifications
+- **Destinations** réglées dans la page Réglages : Discord (embed, aucune mention possible), ntfy, Gotify, et un **webhook JSON signé** (HMAC-SHA256, format dans `docs/webhooks.md`). Chacune choisit ses événements parmi 13 catégories ; par défaut les problèmes seulement (plantage, relances abandonnées, échec de l'image, de sauvegarde, de restauration, de changement de version, motif détecté). Démarré/arrêté ne sont signalés que quand ce n'est pas l'admin qui l'a fait. Bouton « Envoyer un test ».
+- **Rien ne se perd :** chaque destination suit le journal des événements avec son propre curseur en base. Une destination en panne réessaie (10 s, 30 s, 1 min, 2 min, 5 min, puis toutes les 10 min) pendant une heure sans bloquer les autres, puis abandonne avec un événement au journal ; un refus définitif (4xx) abandonne tout de suite. Une destination nouvelle part de maintenant, sans l'historique.
 
 ### 3.13 Interface
 - Vue 3 + TypeScript, **responsive simple** (utilisable sur téléphone, pensée d'abord pour le bureau).
@@ -255,7 +263,7 @@ Les estimations supposent un travail à temps partiel, hors apprentissage de Go.
 | **J2** Configuration | Formulaire `server.properties` complet + réglages Paper/Spigot ; listes whitelist/ops/bans ; types Paper, Fabric, NeoForge ; RAM préremplie ; ports auto ; EULA ; éditeur de secours | Je change la difficulté et le nombre de joueurs max depuis mon téléphone, sans toucher à un fichier | ~1,5 sem. |
 | **J3** Exploitation | Monitoring temps réel ; logs (historique, recherche, détection d'erreurs) ; écran d'audit ; sauvegardes manuelles et planifiées + restauration ; redémarrage auto sur crash ; démarrage auto et réconciliation | Je provoque un crash, le serveur redémarre seul et je vois l'erreur ; je restaure une sauvegarde | ~1,5 sem. |
 | **J4** Mods & versions | Mods par l'image : recherche Modrinth, lien Modrinth / CurseForge collé, dépendances auto, activer/désactiver, lecture des `.jar` ; création depuis un modpack ; changement de version avec sauvegarde et « Revenir à … » ; erreurs de l'image en clair ; `compose.yaml` par serveur | J'installe un mod Fabric avec ses dépendances, puis je passe le serveur à la version suivante avec une sauvegarde auto | ~2 sem. |
-| **J5** Confort | SSO OIDC ; notifications Discord + alertes sur motif ; tâches planifiées ; actions joueurs rapides | Je me connecte via Pocket ID et je reçois une notification Discord quand le serveur crash | ~1,5 sem. |
+| **J5** Confort | SSO OIDC (Pocket ID) avec liaison du compte ; page Réglages qui écrit `warden.yaml` (rechargement à chaud) ; notifications Discord, ntfy, Gotify et webhook signé, sans perte ; alertes sur motif ; tâches planifiées ; actions joueurs rapides | Je me connecte via Pocket ID et je reçois une notification Discord quand le serveur crash | ~1,5 sem. |
 | **Ultérieur** Mods dans Warden | Téléchargement par Warden, recherche CurseForge, badges de MAJ, rapport de compatibilité avant changement de version | — | — |
 
 **Total v1 : ~9 semaines.**
