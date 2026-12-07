@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"warden/internal/console"
+	"warden/internal/mclog"
 )
 
 // EventLogPattern: a line of a server's log matched one of its alert patterns.
@@ -92,7 +93,7 @@ func (m *patternMatcher) feed(line string, now time.Time) []patternHit {
 			p.suppressed++
 			continue
 		}
-		hits = append(hits, patternHit{ID: p.ID, Name: p.Name, Pattern: p.Pattern, Line: clipRunes(line, patternLineRunes), Suppressed: p.suppressed})
+		hits = append(hits, patternHit{ID: p.ID, Name: p.Name, Pattern: p.Pattern, Line: clipRunes(mclog.Message(line), patternLineRunes), Suppressed: p.suppressed})
 		p.last, p.suppressed = now, 0
 	}
 	return hits

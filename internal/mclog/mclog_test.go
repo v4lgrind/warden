@@ -106,3 +106,16 @@ func TestLevelClass(t *testing.T) {
 		}
 	}
 }
+
+func TestMessageDropsTheHeader(t *testing.T) {
+	cases := map[string]string{
+		"[20:34:26] [Server thread/INFO]: [Not Secure] [Rcon] Alex joined the game":   "[Not Secure] [Rcon] Alex joined the game",
+		"[12:00:01] [Server thread/WARN] [minecraft/MinecraftServer]: Can't keep up!": "Can't keep up!",
+		"\tat net.minecraft.Foo.bar(Foo.java:12)":                                     "\tat net.minecraft.Foo.bar(Foo.java:12)",
+	}
+	for in, want := range cases {
+		if got := mclog.Message(in); got != want {
+			t.Errorf("Message(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

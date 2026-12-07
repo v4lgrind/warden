@@ -20,7 +20,7 @@ func TestPatternMatcherAntiSpam(t *testing.T) {
 	m := matcherOf(`joined the game`)
 	t0 := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
 	line := "[10:00:00] [Server thread/INFO]: Alex joined the game"
-	if hits := m.feed(line, t0); len(hits) != 1 || hits[0].Suppressed != 0 || hits[0].Line != line || hits[0].Name != "pjoined the game" {
+	if hits := m.feed(line, t0); len(hits) != 1 || hits[0].Suppressed != 0 || hits[0].Line != "Alex joined the game" || hits[0].Name != "pjoined the game" {
 		t.Fatalf("first hit = %+v", hits)
 	}
 	if hits := m.feed(line, t0.Add(20*time.Second)); len(hits) != 0 {
@@ -58,5 +58,13 @@ func TestPatternLineIsClipped(t *testing.T) {
 	hits := m.feed(long, time.Now())
 	if len([]rune(hits[0].Line)) != 300 {
 		t.Fatalf("line length = %d", len([]rune(hits[0].Line)))
+	}
+}
+
+func TestPatternLineKeepsOnlyTheMessage(t *testing.T) {
+	m := matcherOf(`joined the game`)
+	hits := m.feed("[20:34:26] [Server thread/INFO]: Alex joined the game", time.Now())
+	if len(hits) != 1 || hits[0].Line != "Alex joined the game" {
+		t.Fatalf("hits = %+v", hits)
 	}
 }
