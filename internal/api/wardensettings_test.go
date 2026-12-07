@@ -237,4 +237,3 @@ func TestSettingsShowsConfigError(t *testing.T) {
 		time.Sleep(30 * time.Millisecond)
 	}
 }
-
