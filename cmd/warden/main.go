@@ -102,6 +102,8 @@ func run(ctx context.Context, environ []string, stderr io.Writer) error {
 			Servers:      svc,
 			Catalog:      catalog,
 			Settings:     live,
+			OIDC:         &auth.OIDC{},
+			FlowKey:      auth.NewKey(),
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}

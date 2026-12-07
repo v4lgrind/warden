@@ -32,7 +32,16 @@ CREATE TABLE scheduled_tasks (
 );
 CREATE INDEX scheduled_tasks_server ON scheduled_tasks(server_id);
 
+-- The SSO account (issuer + sub) linked to the admin by the "Link" button.
+CREATE TABLE oidc_links (
+    user_id   INTEGER PRIMARY KEY,
+    issuer    TEXT NOT NULL,
+    subject   TEXT NOT NULL,
+    linked_at TEXT NOT NULL
+);
+
 -- +goose Down
+DROP TABLE oidc_links;
 DROP TABLE scheduled_tasks;
 DROP TABLE log_patterns;
 DROP TABLE notify_cursors;

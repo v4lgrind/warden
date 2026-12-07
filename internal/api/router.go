@@ -30,10 +30,18 @@ type Deps struct {
 	// accepted even when a reverse proxy rewrites the Host header. Nil in
 	// tests that need no settings.
 	Settings *config.Live
+	// OIDC signs in through the provider set in warden.yaml (nil: no SSO).
+	OIDC *auth.OIDC
+	// FlowKey seals the SSO round-trip cookie (32 bytes, drawn at start
+	// when empty).
+	FlowKey []byte
 }
 
 // NewRouter builds the top-level HTTP handler.
 func NewRouter(d Deps) http.Handler {
+	if len(d.FlowKey) != 32 {
+		d.FlowKey = auth.NewKey()
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "version": d.Version})
@@ -44,6 +52,11 @@ func NewRouter(d Deps) http.Handler {
 		mux.HandleFunc("POST /api/auth/login", d.handleLogin)
 		mux.HandleFunc("POST /api/auth/logout", d.handleLogout)
 		mux.Handle("GET /api/auth/me", requireUser(http.HandlerFunc(d.handleMe)))
+		mux.HandleFunc("GET /api/auth/methods", d.handleAuthMethods)
+		mux.HandleFunc("GET /api/auth/oidc/start", d.handleOIDCStart)
+		mux.HandleFunc("GET /api/auth/oidc/callback", d.handleOIDCCallback)
+		mux.Handle("POST /api/auth/oidc/link", requireUser(http.HandlerFunc(d.handleOIDCLink)))
+		mux.Handle("DELETE /api/auth/oidc/link", requireUser(http.HandlerFunc(d.handleOIDCUnlink)))
 	}
 	protected := func(pattern string, h http.HandlerFunc) { mux.Handle(pattern, requireUser(h)) }
 	protected("GET /api/versions", d.handleVersions)

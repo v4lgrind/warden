@@ -42,8 +42,11 @@ oidc:
   issuer: ""
   client_id: ""
   client_secret: ""
-  # FR : Seul ce `sub` est accepté comme admin. / EN : Only this `sub` is accepted as admin.
+  # FR : Seul ce `sub` est accepté comme admin (sinon : bouton « Lier » de la page Réglages).
+  # EN : Only this `sub` is accepted as admin (otherwise: the "Link" button on the Settings page).
   allowed_subject: ""
+  # FR : Nom du fournisseur sur la page de connexion. / EN : Provider name on the login page.
+  display_name: Pocket ID
 
 # FR : Notifications (Discord, ntfy, Gotify, webhook JSON signé) ; réglables dans la page Réglages.
 # EN : Notifications (Discord, ntfy, Gotify, signed JSON webhook); editable on the Settings page.

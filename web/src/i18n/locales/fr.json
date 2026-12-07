@@ -237,7 +237,13 @@
     "pattern_limit": "20 alertes au plus par serveur.",
     "command_invalid": "Commande invalide : une seule ligne, 1000 caractères au plus.",
     "warnings_invalid": "Avertissements invalides : 5 au plus, différents, entre 5 secondes et 1 heure.",
-    "warning_text_invalid": "Le message doit contenir {'{delay}'}, tenir sur une ligne et faire 256 caractères au plus."
+    "warning_text_invalid": "Le message doit contenir {'{delay}'}, tenir sur une ligne et faire 256 caractères au plus.",
+    "sso_unavailable": "La connexion SSO n’est pas disponible : vérifie les réglages.",
+    "sso_needs_public_url": "La connexion SSO a besoin de l’adresse publique de Warden (Réglages).",
+    "sso_refused": "Ce compte n’est pas celui lié à Warden. Connecte-toi avec le mot de passe, puis lie ton compte dans Réglages.",
+    "sso_expired": "La connexion a pris trop de temps ou a été ouverte ailleurs. Recommence.",
+    "sso_failed": "La connexion SSO a échoué. Recommence.",
+    "sso_subject_locked": "Le compte autorisé est fixé dans warden.yaml (oidc.allowed_subject)."
   },
   "danger": {
     "title": "Supprimer ce serveur",
@@ -565,7 +571,11 @@
         "setup": "Compte administrateur créé.",
         "login": "Connexion.",
         "login_failed": "Tentative de connexion refusée.",
-        "logout": "Déconnexion."
+        "logout": "Déconnexion.",
+        "oidc_login": "Connexion par SSO.",
+        "oidc_link": "Tu as lié ton compte SSO.",
+        "oidc_unlink": "Tu as délié ton compte SSO.",
+        "oidc_refused": "Connexion SSO refusée : un autre compte a essayé."
       },
       "server": {
         "create": "Tu as créé {target}.",

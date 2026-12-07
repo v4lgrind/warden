@@ -237,7 +237,13 @@
     "pattern_limit": "20 alerts per server at most.",
     "command_invalid": "Invalid command: one line, 1000 characters at most.",
     "warnings_invalid": "Invalid warnings: 5 at most, all different, between 5 seconds and 1 hour.",
-    "warning_text_invalid": "The message must contain {'{delay}'}, fit on one line and be 256 characters at most."
+    "warning_text_invalid": "The message must contain {'{delay}'}, fit on one line and be 256 characters at most.",
+    "sso_unavailable": "SSO sign-in is not available: check the settings.",
+    "sso_needs_public_url": "SSO sign-in needs Warden’s public URL (Settings).",
+    "sso_refused": "This account is not the one linked to Warden. Sign in with the password, then link your account in Settings.",
+    "sso_expired": "Signing in took too long or was started elsewhere. Try again.",
+    "sso_failed": "SSO sign-in failed. Try again.",
+    "sso_subject_locked": "The allowed account is set in warden.yaml (oidc.allowed_subject)."
   },
   "danger": {
     "title": "Delete this server",
@@ -565,7 +571,11 @@
         "setup": "Admin account created.",
         "login": "Signed in.",
         "login_failed": "Sign-in attempt refused.",
-        "logout": "Signed out."
+        "logout": "Signed out.",
+        "oidc_login": "Signed in with SSO.",
+        "oidc_link": "You linked your SSO account.",
+        "oidc_unlink": "You unlinked your SSO account.",
+        "oidc_refused": "SSO sign-in refused: another account tried."
       },
       "server": {
         "create": "You created {target}.",

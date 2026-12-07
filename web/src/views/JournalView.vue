@@ -73,7 +73,7 @@ const rows = computed(() =>
       return { id: it.id, at: it.at, text: t(key, { ...params, name: it.kind }), tone: BAD.has(it.kind) ? 'bad' : WARN.has(it.kind) ? 'warn' : '' }
     }
     const key = te(`journal.action.${it.action}`) ? `journal.action.${it.action}` : 'journal.action_unknown'
-    return { id: it.id, at: it.at, text: t(key, { target: nameOf(it.target), name: it.action }), tone: it.action === 'auth.login_failed' ? 'warn' : '' }
+    return { id: it.id, at: it.at, text: t(key, { target: nameOf(it.target), name: it.action }), tone: it.action === 'auth.login_failed' || it.action === 'auth.oidc_refused' ? 'warn' : '' }
   }),
 )
 </script>

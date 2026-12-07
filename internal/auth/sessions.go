@@ -117,7 +117,11 @@ func (s *Store) Login(ctx context.Context, username, pw string) (string, time.Ti
 	if !ok {
 		return "", time.Time{}, ErrInvalidCredentials
 	}
+	return s.newSession(ctx, id)
+}
 
+// newSession opens a session for a user.
+func (s *Store) newSession(ctx context.Context, id int64) (string, time.Time, error) {
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
 		return "", time.Time{}, err
@@ -125,7 +129,7 @@ func (s *Store) Login(ctx context.Context, username, pw string) (string, time.Ti
 	token := base64.RawURLEncoding.EncodeToString(raw)
 	now := s.now()
 	exp := now.Add(SessionTTL)
-	_, err = s.DB.ExecContext(ctx,
+	_, err := s.DB.ExecContext(ctx,
 		`INSERT INTO sessions(token_hash, user_id, created_at, expires_at, renewed_at) VALUES (?, ?, ?, ?, ?)`,
 		hashToken(token), id, ts(now), ts(exp), ts(now))
 	if err != nil {

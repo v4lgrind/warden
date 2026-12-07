@@ -57,6 +57,8 @@ type Config struct {
 		ClientID       string `yaml:"client_id"`
 		ClientSecret   string `yaml:"client_secret"`
 		AllowedSubject string `yaml:"allowed_subject"`
+		// DisplayName names the provider on the login page ("Pocket ID").
+		DisplayName string `yaml:"display_name"`
 	} `yaml:"oidc"`
 	// Discord is the J0 single webhook, kept for files that still have it:
 	// EffectiveDestinations turns it into a destination.
