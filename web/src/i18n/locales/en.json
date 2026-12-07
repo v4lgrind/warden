@@ -150,7 +150,9 @@
     "login": {
       "title": "Sign in",
       "lead": "Good to see you again.",
-      "submit": "Sign in"
+      "submit": "Sign in",
+      "sso": "Sign in with {name}",
+      "or_password": "or with the password"
     }
   },
   "errors": {
@@ -243,7 +245,17 @@
     "sso_refused": "This account is not the one linked to Warden. Sign in with the password, then link your account in Settings.",
     "sso_expired": "Signing in took too long or was started elsewhere. Try again.",
     "sso_failed": "SSO sign-in failed. Try again.",
-    "sso_subject_locked": "The allowed account is set in warden.yaml (oidc.allowed_subject)."
+    "sso_subject_locked": "The allowed account is set in warden.yaml (oidc.allowed_subject).",
+    "notify_language_invalid": "Unknown notification language (fr or en).",
+    "notify_id_invalid": "Invalid destination id.",
+    "notify_id_duplicate": "Two destinations have the same id.",
+    "notify_type_invalid": "Unknown destination type.",
+    "notify_url_invalid": "Invalid address: it must start with http:// or https://.",
+    "notify_topic_required": "The ntfy topic is required.",
+    "notify_token_required": "The Gotify token is required.",
+    "notify_event_invalid": "Unknown event.",
+    "unknown_setting": "This setting cannot be changed from the page.",
+    "notify_unavailable": "Notifications are not available."
   },
   "danger": {
     "title": "Delete this server",
@@ -769,5 +781,141 @@
     "text": "In-game message",
     "text_hint": "{'{delay}'} becomes the time left.",
     "default_text": "Server restarting in {delay}"
+  },
+  "settings": {
+    "save": "Save",
+    "copy": "Copy",
+    "copied": "Copied",
+    "locked": "Forced by {env}: change it in Warden’s environment.",
+    "secret_stored": "Secret saved — leave empty to keep it.",
+    "secret_clear": "Clear",
+    "secret_cleared": "Will be cleared on save.",
+    "restart_required": "Restart Warden to apply the listen address or the data folder.",
+    "config_error_line": "warden.yaml was not reloaded (line {line}): {reason} Warden keeps the previous settings.",
+    "config_error": "warden.yaml was not reloaded: {reason} Warden keeps the previous settings.",
+    "sso": {
+      "title": "Sign-in",
+      "lead": "Sign in with an OpenID Connect provider (Pocket ID…). The password always stays available.",
+      "enabled": "Enable SSO sign-in",
+      "issuer": "Provider address (issuer)",
+      "client_id": "Client ID",
+      "client_secret": "Client secret",
+      "display_name": "Display name",
+      "redirect": "Callback address to give the provider",
+      "needs_public_url": "Set Warden’s public address first (General section).",
+      "account": "Your account",
+      "linked": "Linked to account {subject}.",
+      "not_linked": "No account linked: SSO sign-in is not offered yet.",
+      "link": "Link my {name} account",
+      "unlink": "Unlink",
+      "save_first": "Save the settings above first.",
+      "subject_from_file": "The allowed account is set in warden.yaml (oidc.allowed_subject).",
+      "linked_now": "Your account is linked: you can now sign in with it."
+    },
+    "notify": {
+      "title": "Notifications",
+      "lead": "Warden tells you outside the interface: Discord, ntfy, Gotify or a webhook.",
+      "language": "Message language",
+      "empty": "No destination yet.",
+      "add": "Add a destination",
+      "edit": "Edit {name}",
+      "remove": "Delete",
+      "remove_question": "Delete the destination “{name}”?",
+      "summary_problems": "problems only",
+      "summary_count": "1 event | {n} events",
+      "type": "Type",
+      "types": {
+        "discord": "Discord",
+        "ntfy": "ntfy",
+        "gotify": "Gotify",
+        "webhook": "Webhook"
+      },
+      "name": "Name",
+      "name_hint": "Friends’ Discord",
+      "url": {
+        "discord": "Discord webhook address",
+        "ntfy": "ntfy server",
+        "gotify": "Gotify server",
+        "webhook": "Webhook address"
+      },
+      "url_hint": {
+        "discord": "https://discord.com/api/webhooks/…",
+        "ntfy": "https://ntfy.sh",
+        "gotify": "https://gotify.example.org",
+        "webhook": "https://example.org/warden"
+      },
+      "topic": "Topic",
+      "token": "Application token",
+      "token_optional": "Access token (optional)",
+      "secret": "Signing secret (optional)",
+      "secret_hint": "To check X-Warden-Signature",
+      "groups": {
+        "problems": "Problems",
+        "activity": "Activity"
+      },
+      "events": {
+        "crash": "Crash",
+        "gave_up": "Restarts given up",
+        "image_failed": "Image failure",
+        "backup_failed": "Backup failed",
+        "restore_failed": "Restore failed",
+        "version_failed": "Version change failed",
+        "log_pattern": "Pattern detected",
+        "lag": "Server lagging",
+        "log_error": "Error in the logs",
+        "task_failed": "Scheduled task failed",
+        "backup_done": "Backup done",
+        "started": "Started (not by you)",
+        "stopped": "Stopped (not by you)"
+      },
+      "test": "Send a test",
+      "test_ok": "Message sent: check that it arrived.",
+      "test_failed": "Failed: {reason}."
+    },
+    "general": {
+      "title": "General",
+      "public_url": "Warden’s public address",
+      "public_url_hint": "The address behind your HTTPS reverse proxy. Used by SSO and notification links.",
+      "ports_min": "First port",
+      "ports_max": "Last port",
+      "retention": "Keep the journal (days)",
+      "memory": "Default memory of new servers (MB)",
+      "types": {
+        "vanilla": "Vanilla",
+        "paper": "Paper",
+        "fabric": "Fabric",
+        "neoforge": "NeoForge",
+        "modpack": "Modpack"
+      }
+    },
+    "errors": {
+      "ports": {
+        "range_invalid": "The port range is not valid (between 1024 and 65535, the first before the last)."
+      },
+      "journal": {
+        "retention_invalid": "The journal must be kept at least 1 day."
+      },
+      "defaults": {
+        "memory_invalid": "The default memory is not valid.",
+        "retention_invalid": "The number of kept backups is not valid."
+      },
+      "server": {
+        "listen_invalid": "The listen address is not valid."
+      },
+      "data": {
+        "id_negative": "UID and GID cannot be negative."
+      },
+      "monitoring": {
+        "interval_invalid": "The mod check interval is not valid."
+      },
+      "env": {
+        "invalid_value": "A WARDEN_… variable has an invalid value."
+      },
+      "config": {
+        "yaml_invalid": "The file is not valid YAML."
+      },
+      "locked": "This setting is forced by {env}."
+    },
+    "secret_placeholder": "Saved secret"
   }
 }

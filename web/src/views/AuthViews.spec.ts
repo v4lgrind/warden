@@ -96,6 +96,26 @@ describe('authentification', () => {
     expect(wrapper.get('[data-test="form-error"]').text()).toBe('Trop d’essais. Réessaie dans une minute.')
   })
 
+  it('login : bouton SSO seulement quand il est activé', async () => {
+    const off = await mountAt('/login', { ...anonymous, 'GET /api/auth/methods': () => [200, { sso: { enabled: false, name: 'Pocket ID' } }] })
+    expect(off.wrapper.find('[data-test="sso-login"]').exists()).toBe(false)
+    off.wrapper.unmount()
+    document.body.innerHTML = ''
+    const on = await mountAt('/login', { ...anonymous, 'GET /api/auth/methods': () => [200, { sso: { enabled: true, name: 'Pocket ID' } }] })
+    const link = on.wrapper.get('[data-test="sso-login"]')
+    expect(link.text()).toBe('Se connecter avec Pocket ID')
+    expect(link.attributes('href')).toBe('/api/auth/oidc/start')
+    expect(on.wrapper.find('input[name="password"]').exists()).toBe(true)
+  })
+
+  it('login : erreur SSO traduite depuis l’adresse', async () => {
+    const { wrapper } = await mountAt('/login?sso_error=sso_refused', {
+      ...anonymous,
+      'GET /api/auth/methods': () => [200, { sso: { enabled: true, name: 'Pocket ID' } }],
+    })
+    expect(wrapper.get('[data-test="form-error"]').text()).toContain('pas celui lié à Warden')
+  })
+
   it('déconnexion : appelle /api/auth/logout puis /login', async () => {
     const { wrapper, router, calls } = await mountAt('/', {
       'GET /api/setup': () => [200, { needsSetup: false }],
