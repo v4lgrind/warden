@@ -140,6 +140,21 @@ func (s *Service) watchLogs(ctx context.Context, id string, startedAt time.Time)
 			s.reportDetection(ctx, id, det)
 		}
 	}
+	var patterns patternMatcher
+	gen := -1
+	matchLine := func(l string) {
+		if g := s.patternGeneration(id); g != gen {
+			ps, err := s.LogPatterns(ctx, id)
+			if err != nil {
+				return
+			}
+			patterns.load(ps)
+			gen = g
+		}
+		for _, h := range patterns.feed(l, s.now()) {
+			s.reportPattern(ctx, id, h)
+		}
+	}
 	idle := time.NewTimer(flushAfter)
 	defer idle.Stop()
 	for {
@@ -154,6 +169,7 @@ func (s *Service) watchLogs(ctx context.Context, id string, startedAt time.Time)
 				s.forgetLogWatch(id, startedAt)
 				return
 			}
+			matchLine(l)
 			if e, ok := asm.Feed(l); ok {
 				handle(e)
 			}

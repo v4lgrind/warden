@@ -231,7 +231,10 @@
     "target_self": "Pick a player other than themselves.",
     "mode_invalid": "Unknown game mode.",
     "text_invalid": "Text refused: one line, no colour code (§), 256 characters at most.",
-    "action_invalid": "Unknown action."
+    "action_invalid": "Unknown action.",
+    "pattern_invalid": "Invalid pattern: check the regular expression syntax.",
+    "pattern_too_long": "Pattern too long: 200 characters at most.",
+    "pattern_limit": "20 alerts per server at most."
   },
   "danger": {
     "title": "Delete this server",
@@ -560,7 +563,8 @@
         "mods": "You changed the mods of {target}.",
         "version": "You changed the version of {target}.",
         "version_rollback": "You took {target} back to its previous version.",
-        "player_action": "You acted on a player of {target}."
+        "player_action": "You acted on a player of {target}.",
+        "log_pattern": "You changed the alerts of {target}."
       },
       "backup": {
         "delete_archive": "You erased the archive of {target}."

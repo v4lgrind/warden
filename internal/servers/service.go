@@ -153,6 +153,7 @@ type Service struct {
 	transitions map[string]string
 	players     map[string]cachedPlayers
 	online      map[string]cachedOnline
+	patternGen  map[string]int // bumped when a server's alert patterns change
 	ops         map[string]*job
 	jobs        sync.WaitGroup
 	watches     map[string]*watch    // crash policy memory, per server
@@ -916,7 +917,7 @@ func (s *Service) Delete(ctx context.Context, id, confirmName string) error {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	for _, q := range []string{`DELETE FROM mod_entries WHERE server_id = ?`, `DELETE FROM version_changes WHERE server_id = ?`, `DELETE FROM servers WHERE id = ?`} {
+	for _, q := range []string{`DELETE FROM mod_entries WHERE server_id = ?`, `DELETE FROM log_patterns WHERE server_id = ?`, `DELETE FROM version_changes WHERE server_id = ?`, `DELETE FROM servers WHERE id = ?`} {
 		if _, err := tx.ExecContext(ctx, q, id); err != nil {
 			return err
 		}

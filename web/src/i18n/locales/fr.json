@@ -231,7 +231,10 @@
     "target_self": "Choisis un autre joueur que lui-même.",
     "mode_invalid": "Mode de jeu inconnu.",
     "text_invalid": "Texte refusé : une seule ligne, sans code couleur (§), 256 caractères au plus.",
-    "action_invalid": "Action inconnue."
+    "action_invalid": "Action inconnue.",
+    "pattern_invalid": "Motif invalide : vérifie la syntaxe de l’expression régulière.",
+    "pattern_too_long": "Motif trop long : 200 caractères au plus.",
+    "pattern_limit": "20 alertes au plus par serveur."
   },
   "danger": {
     "title": "Supprimer ce serveur",
@@ -560,7 +563,8 @@
         "mods": "Tu as modifié les mods de {target}.",
         "version": "Tu as changé la version de {target}.",
         "version_rollback": "Tu as ramené {target} à sa version d’avant.",
-        "player_action": "Tu as agi sur un joueur de {target}."
+        "player_action": "Tu as agi sur un joueur de {target}.",
+        "log_pattern": "Tu as modifié les alertes de {target}."
       },
       "backup": {
         "delete_archive": "Tu as effacé l’archive de {target}."
