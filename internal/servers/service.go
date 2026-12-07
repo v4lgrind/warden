@@ -152,6 +152,7 @@ type Service struct {
 	mu          sync.Mutex
 	transitions map[string]string
 	players     map[string]cachedPlayers
+	online      map[string]cachedOnline
 	ops         map[string]*job
 	jobs        sync.WaitGroup
 	watches     map[string]*watch    // crash policy memory, per server
