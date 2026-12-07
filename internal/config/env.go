@@ -58,6 +58,8 @@ func leaves(cfg *Config) []leaf {
 			switch {
 			case fv.Kind() == reflect.Struct:
 				walk(fv, path)
+			case fv.Kind() == reflect.Slice:
+				// Lists (notification destinations) are set in the file only.
 			case fv.Kind() == reflect.Map:
 				for _, key := range ServerTypes {
 					out = append(out, leaf{append(slices.Clone(path), key), mapIntSetter(fv, key)})

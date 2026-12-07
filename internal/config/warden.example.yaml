@@ -45,9 +45,19 @@ oidc:
   # FR : Seul ce `sub` est accepté comme admin. / EN : Only this `sub` is accepted as admin.
   allowed_subject: ""
 
-# FR : Notifications Discord. / EN : Discord notifications.
-discord:
-  webhook_url: ""
+# FR : Notifications (Discord, ntfy, Gotify, webhook JSON signé) ; réglables dans la page Réglages.
+# EN : Notifications (Discord, ntfy, Gotify, signed JSON webhook); editable on the Settings page.
+# FR : Format du webhook : docs/webhooks.md. / EN : Webhook format: docs/webhooks.md.
+notifications:
+  # FR : Langue des messages (fr, en). / EN : Message language (fr, en).
+  language: fr
+  # FR : Exemple / EN : Example
+  #   - id: amis
+  #     name: Discord des amis
+  #     type: discord          # discord | ntfy | gotify | webhook
+  #     url: https://discord.com/api/webhooks/…
+  #     events: [crash, gave_up, image_failed, backup_failed, restore_failed, version_failed, log_pattern]
+  destinations: []
 
 # FR : Surveillance. / EN : Monitoring.
 monitoring:

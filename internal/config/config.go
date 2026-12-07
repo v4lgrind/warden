@@ -9,8 +9,12 @@ import (
 	"fmt"
 	"io/fs"
 	"net"
+	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -54,15 +58,70 @@ type Config struct {
 		ClientSecret   string `yaml:"client_secret"`
 		AllowedSubject string `yaml:"allowed_subject"`
 	} `yaml:"oidc"`
+	// Discord is the J0 single webhook, kept for files that still have it:
+	// EffectiveDestinations turns it into a destination.
 	Discord struct {
 		WebhookURL string `yaml:"webhook_url"`
 	} `yaml:"discord"`
+	Notifications struct {
+		Language     string        `yaml:"language"` // fr | en
+		Destinations []Destination `yaml:"destinations"`
+	} `yaml:"notifications"`
 	Monitoring struct {
 		ModUpdateInterval time.Duration `yaml:"mod_update_interval"`
 	} `yaml:"monitoring"`
 	Journal struct {
 		RetentionDays int `yaml:"retention_days"`
 	} `yaml:"journal"`
+}
+
+// Destination is where notifications go. URL, Token and Secret are secrets
+// for some types: they never leave Warden.
+type Destination struct {
+	ID     string   `yaml:"id" json:"id"`
+	Name   string   `yaml:"name" json:"name"`
+	Type   string   `yaml:"type" json:"type"`               // discord | ntfy | gotify | webhook
+	URL    string   `yaml:"url" json:"url"`                 // discord: the webhook (secret); ntfy, gotify: the server; webhook: the target
+	Topic  string   `yaml:"topic,omitempty" json:"topic"`   // ntfy
+	Token  string   `yaml:"token,omitempty" json:"token"`   // ntfy (optional), gotify (required)
+	Secret string   `yaml:"secret,omitempty" json:"secret"` // webhook (optional): signs the body
+	Events []string `yaml:"events,omitempty" json:"events"` // empty: DefaultNotifyCategories
+}
+
+// DestinationTypes are the services Warden can notify.
+var DestinationTypes = []string{"discord", "ntfy", "gotify", "webhook"}
+
+// NotifyCategories are what a destination can choose to hear about.
+var NotifyCategories = []string{
+	"crash", "gave_up", "image_failed", "backup_failed", "backup_done", "restore_failed", "version_failed",
+	"log_pattern", "started", "stopped", "lag", "log_error", "task_failed",
+}
+
+// DefaultNotifyCategories: the problems only.
+var DefaultNotifyCategories = []string{"crash", "gave_up", "image_failed", "backup_failed", "restore_failed", "version_failed", "log_pattern"}
+
+var destinationID = regexp.MustCompile(`^[a-z0-9-]{1,40}$`)
+
+// EffectiveDestinations lists the destinations to notify, events filled in,
+// with the old discord.webhook_url as one more.
+func (c Config) EffectiveDestinations() []Destination {
+	out := make([]Destination, 0, len(c.Notifications.Destinations)+1)
+	for _, d := range c.Notifications.Destinations {
+		if len(d.Events) == 0 {
+			d.Events = slices.Clone(DefaultNotifyCategories)
+		}
+		out = append(out, d)
+	}
+	if c.Discord.WebhookURL != "" && !slices.ContainsFunc(out, func(d Destination) bool { return d.ID == "discord" }) {
+		out = append(out, Destination{ID: "discord", Name: "Discord", Type: "discord", URL: c.Discord.WebhookURL,
+			Events: slices.Clone(DefaultNotifyCategories)})
+	}
+	return out
+}
+
+func validURL(s string) bool {
+	u, err := url.Parse(s)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
 }
 
 // Loaded is a validated configuration and where it came from.
@@ -209,6 +268,33 @@ func validate(cfg *Config, doc *yaml.Node, locked map[string]bool) error {
 	if cfg.Monitoring.ModUpdateInterval <= 0 {
 		return fail("monitoring.mod_update_interval", "monitoring.interval_invalid")
 	}
+	if l := cfg.Notifications.Language; l != "fr" && l != "en" {
+		return fail("notifications.language", "notify_language_invalid")
+	}
+	seen := map[string]bool{}
+	for i, d := range cfg.Notifications.Destinations {
+		at := func(field string) string { return fmt.Sprintf("notifications.destinations.%d.%s", i, field) }
+		switch {
+		case !destinationID.MatchString(d.ID):
+			return fail(at("id"), "notify_id_invalid")
+		case seen[d.ID]:
+			return fail(at("id"), "notify_id_duplicate")
+		case !slices.Contains(DestinationTypes, d.Type):
+			return fail(at("type"), "notify_type_invalid")
+		case !validURL(d.URL):
+			return fail(at("url"), "notify_url_invalid")
+		case d.Type == "ntfy" && strings.TrimSpace(d.Topic) == "":
+			return fail(at("topic"), "notify_topic_required")
+		case d.Type == "gotify" && strings.TrimSpace(d.Token) == "":
+			return fail(at("token"), "notify_token_required")
+		}
+		for _, e := range d.Events {
+			if !slices.Contains(NotifyCategories, e) {
+				return fail(at("events"), "notify_event_invalid")
+			}
+		}
+		seen[d.ID] = true
+	}
 	return nil
 }
 
@@ -220,6 +306,14 @@ func lineOf(doc *yaml.Node, path string) int {
 	}
 	line := 0
 	for _, key := range strings.Split(path, ".") {
+		if n.Kind == yaml.SequenceNode {
+			i, err := strconv.Atoi(key)
+			if err != nil || i < 0 || i >= len(n.Content) {
+				return 0
+			}
+			n, line = n.Content[i], n.Content[i].Line
+			continue
+		}
 		if n.Kind != yaml.MappingNode {
 			return 0
 		}
