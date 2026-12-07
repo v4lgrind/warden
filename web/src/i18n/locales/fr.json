@@ -440,7 +440,22 @@
     "no_error": "Aucune erreur",
     "older": "Lignes plus anciennes",
     "empty": "Aucune ligne ne correspond.",
-    "no_files": "Pas encore de logs : le serveur n’a jamais démarré."
+    "no_files": "Pas encore de logs : le serveur n’a jamais démarré.",
+    "alerts": {
+      "title": "Alertes",
+      "add": "Ajouter une alerte",
+      "edit": "Modifier",
+      "remove": "Supprimer",
+      "save": "Enregistrer",
+      "lead": "Une ligne de log qui correspond à un motif envoie une notification, une fois toutes les 5 minutes au plus, aux destinations qui ont coché « Motif détecté ».",
+      "settings": "Régler les notifications",
+      "name": "Nom",
+      "name_hint": "Facultatif",
+      "pattern": "Motif (expression régulière)",
+      "remove_question": "Supprimer l’alerte « {name} » ?",
+      "try": "Aucune ligne affichée ne correspond. | 1 ligne affichée correspond. | {n} lignes affichées correspondent.",
+      "try_server": "Ce motif sera vérifié à l’enregistrement."
+    }
   },
   "confirm": {
     "cancel": "Annuler"
@@ -534,7 +549,9 @@
       "image_failed": "{server} n’a pas démarré : {subject} n’a pas pu être installé.",
       "version_changed": "{server} est passé de {from} à {to} (sauvegardé juste avant).",
       "version_rolled_back": "{server} est revenu de {from} à {to}.",
-      "version_failed": "{server} n’a pas pu passer en {to} : {reason}"
+      "version_failed": "{server} n’a pas pu passer en {to} : {reason}",
+      "log_pattern": "Alerte « {pattern} » sur {server} : {line}{more}",
+      "notify_failed": "La notification vers « {destination} » n’a pas pu partir ({reason_notify})."
     },
     "action": {
       "auth": {
@@ -576,7 +593,16 @@
       "safety": "Sauvegarde de sécurité",
       "other": "Sauvegarde",
       "upgrade": "Sauvegarde avant changement de version"
-    }
+    },
+    "notify_reason": {
+      "timeout": "délai dépassé",
+      "dns": "adresse introuvable",
+      "refused": "connexion refusée",
+      "tls": "certificat refusé",
+      "network": "erreur réseau",
+      "http": "réponse {status}"
+    },
+    "pattern_more": " (et {n} autres fois)"
   },
   "mods": {
     "vanilla": "Un serveur Vanilla ne prend pas de mods. Pour en ajouter, crée un serveur Fabric, NeoForge ou Paper.",

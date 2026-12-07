@@ -440,7 +440,22 @@
     "no_error": "No errors",
     "older": "Older lines",
     "empty": "No line matches.",
-    "no_files": "No logs yet: the server has never started."
+    "no_files": "No logs yet: the server has never started.",
+    "alerts": {
+      "title": "Alerts",
+      "add": "Add an alert",
+      "edit": "Edit",
+      "remove": "Delete",
+      "save": "Save",
+      "lead": "A log line matching a pattern sends a notification, at most once every 5 minutes, to the destinations that ticked “Pattern detected”.",
+      "settings": "Set up notifications",
+      "name": "Name",
+      "name_hint": "Optional",
+      "pattern": "Pattern (regular expression)",
+      "remove_question": "Delete the alert “{name}”?",
+      "try": "No line on screen matches. | 1 line on screen matches. | {n} lines on screen match.",
+      "try_server": "This pattern will be checked when saved."
+    }
   },
   "confirm": {
     "cancel": "Cancel"
@@ -534,7 +549,9 @@
       "image_failed": "{server} did not start: {subject} could not be installed.",
       "version_changed": "{server} moved from {from} to {to} (backed up just before).",
       "version_rolled_back": "{server} went back from {from} to {to}.",
-      "version_failed": "{server} could not move to {to}: {reason}"
+      "version_failed": "{server} could not move to {to}: {reason}",
+      "log_pattern": "Alert “{pattern}” on {server}: {line}{more}",
+      "notify_failed": "The notification to “{destination}” could not be sent ({reason_notify})."
     },
     "action": {
       "auth": {
@@ -576,7 +593,16 @@
       "safety": "Safety backup",
       "other": "Backup",
       "upgrade": "Backup before a version change"
-    }
+    },
+    "notify_reason": {
+      "timeout": "timed out",
+      "dns": "address not found",
+      "refused": "connection refused",
+      "tls": "certificate refused",
+      "network": "network error",
+      "http": "answer {status}"
+    },
+    "pattern_more": " (and {n} more times)"
   },
   "mods": {
     "vanilla": "A Vanilla server takes no mods. To add some, create a Fabric, NeoForge or Paper server.",

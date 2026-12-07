@@ -44,7 +44,7 @@ const str = (v: unknown) => (typeof v === 'string' || typeof v === 'number' ? v 
 
 // Events whose phrase speaks of a failure or a warning take that tone.
 const BAD = new Set(['crash', 'gave_up', 'backup_failed', 'restore_failed', 'log_error', 'save_on_failed', 'image_failed', 'version_failed'])
-const WARN = new Set(['lag', 'slow_start', 'log_startup_error', 'crash_report'])
+const WARN = new Set(['lag', 'slow_start', 'log_startup_error', 'crash_report', 'log_pattern', 'notify_failed'])
 
 const rows = computed(() =>
   items.value.map((it) => {
@@ -60,6 +60,11 @@ const rows = computed(() =>
         from: str(d.from),
         to: str(d.to),
         subject: str(d.subject),
+        pattern: str(d.name) || str(d.pattern),
+        line: str(d.line),
+        more: typeof d.suppressed === 'number' && d.suppressed > 0 ? t('journal.pattern_more', { n: d.suppressed }) : '',
+        destination: str(d.destination),
+        reason_notify: te(`journal.notify_reason.${str(d.reason)}`) ? t(`journal.notify_reason.${str(d.reason)}`, { status: str(d.status) }) : str(d.reason),
       }
       const key = te(`journal.event.${it.kind}`) ? `journal.event.${it.kind}` : 'journal.event_unknown'
       return { id: it.id, at: it.at, text: t(key, { ...params, name: it.kind }), tone: BAD.has(it.kind) ? 'bad' : WARN.has(it.kind) ? 'warn' : '' }

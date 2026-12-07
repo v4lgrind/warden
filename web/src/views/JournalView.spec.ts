@@ -93,6 +93,31 @@ describe('JournalView', () => {
     expect(rows(w)[3]).toContain('Survie moved from 26.3 to 26.4')
   })
 
+  it('alertes sur motif et notifications ratées', async () => {
+    const j5 = {
+      items: [
+        { id: 52, at: '2026-12-07T10:01:00Z', kind: 'log_pattern', server: 'survie', details: { name: 'Grief', pattern: 'grief', line: '<bob> grief!', suppressed: 3 } },
+        { id: 51, at: '2026-12-07T10:00:00Z', kind: 'log_pattern', server: 'survie', details: { name: '', pattern: 'joined', line: 'Alex joined', suppressed: 0 } },
+        { id: 50, at: '2026-12-07T09:00:00Z', kind: 'notify_failed', server: 'survie', details: { destination: 'Discord des amis', reason: 'timeout' } },
+      ],
+      next: null,
+    }
+    ;({ calls } = mockApi({
+      'GET /api/servers': () => [200, fixtureServers],
+      'GET /api/journal?source=events': () => [200, j5],
+    }))
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    await router.push('/journal')
+    mounted = mount(App, { global: { plugins: [i18n, router] }, attachTo: document.body })
+    await flushPromises()
+    const w = mounted
+    expect(rows(w)[0]).toContain('Alerte « Grief » sur Survie : <bob> grief! (et 3 autres fois)')
+    expect(rows(w)[1]).toContain('Alerte « joined » sur Survie : Alex joined')
+    expect(rows(w)[1]).not.toContain('autres fois')
+    expect(rows(w)[2]).toContain('La notification vers « Discord des amis » n’a pas pu partir (délai dépassé).')
+    expect(w.findAll('[data-test="journal-row"]')[2]?.classes()).toContain('warn')
+  })
+
   it('bascule vers « Tes actions »', async () => {
     const w = await mountJournal()
     await w.get('[data-test="source-actions"]').trigger('click')
