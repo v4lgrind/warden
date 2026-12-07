@@ -70,8 +70,9 @@ func run(ctx context.Context, environ []string, stderr io.Writer) error {
 	go purgeJournal(ctx, stderr, db, live)
 
 	rec := &audit.Recorder{DB: db}
-	go (&notify.Dispatcher{DB: db, Settings: live,
-		Log: func(m string) { _, _ = fmt.Fprintln(stderr, "notify:", m) }}).Run(ctx)
+	dispatcher := &notify.Dispatcher{DB: db, Settings: live,
+		Log: func(m string) { _, _ = fmt.Fprintln(stderr, "notify:", m) }}
+	go dispatcher.Run(ctx)
 	catalog := &mcversions.Catalog{}
 	svc := newServers(ctx, stderr, db, catalog, live, dataDir, rec)
 	if svc != nil {
@@ -103,6 +104,7 @@ func run(ctx context.Context, environ []string, stderr io.Writer) error {
 			Catalog:      catalog,
 			Settings:     live,
 			OIDC:         &auth.OIDC{},
+			Notifier:     dispatcher,
 			FlowKey:      auth.NewKey(),
 		}),
 		ReadHeaderTimeout: 10 * time.Second,

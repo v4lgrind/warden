@@ -603,6 +603,9 @@
       },
       "backup": {
         "delete_archive": "You erased the archive of {target}."
+      },
+      "settings": {
+        "update": "You changed Warden’s settings."
       }
     },
     "backup_what": {

@@ -603,6 +603,9 @@
       },
       "backup": {
         "delete_archive": "Tu as effacé l’archive de {target}."
+      },
+      "settings": {
+        "update": "Tu as modifié les réglages de Warden."
       }
     },
     "backup_what": {

@@ -32,6 +32,8 @@ type Deps struct {
 	Settings *config.Live
 	// OIDC signs in through the provider set in warden.yaml (nil: no SSO).
 	OIDC *auth.OIDC
+	// Notifier sends the Settings page's test messages (nil: none).
+	Notifier Notifier
 	// FlowKey seals the SSO round-trip cookie (32 bytes, drawn at start
 	// when empty).
 	FlowKey []byte
@@ -110,6 +112,11 @@ func NewRouter(d Deps) http.Handler {
 	protected("PUT /api/servers/{id}/backups/schedule", d.handlePutSchedule)
 	protected("DELETE /api/servers/{id}/backups/{bid}", d.handleDeleteBackup)
 	protected("POST /api/servers/{id}/backups/{bid}/restore", d.handleRestore)
+	if d.Settings != nil {
+		protected("GET /api/settings", d.handleGetWardenSettings)
+		protected("PATCH /api/settings", d.handlePatchWardenSettings)
+		protected("POST /api/settings/notifications/test", d.handleTestNotification)
+	}
 	protected("GET /api/journal", d.handleJournal)
 	protected("GET /api/backups", d.handleBackupOverview)
 	protected("GET /api/backups/{bid}/download", d.handleDownloadBackup)
