@@ -54,7 +54,12 @@ const cpu = computed(() => {
         <span class="big">{{ players.online }}</span>
         <span>{{ $t('card.players', { max: players.max }, players.online) }}</span>
       </p>
-      <p v-if="players.names?.length" class="meta names" data-test="player-names">{{ players.names.join(', ') }}</p>
+      <p v-if="players.names?.length" class="meta names" data-test="player-names">
+        <template v-for="(n, i) in players.names" :key="n"
+          ><RouterLink :to="{ path: `/servers/${server.id}/players`, query: { player: n } }" data-test="player-link">{{ n }}</RouterLink
+          ><span v-if="i < players.names.length - 1">, </span></template
+        >
+      </p>
     </div>
 
     <div class="readouts">

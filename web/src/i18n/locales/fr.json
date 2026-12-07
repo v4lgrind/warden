@@ -370,6 +370,35 @@
         "title": "IP bannies",
         "lead": "Aucune connexion depuis ces adresses."
       }
+    },
+    "online": {
+      "title": "En ligne · {n}",
+      "empty": "Personne n’est connecté pour l’instant.",
+      "na": "n/d",
+      "mode": {
+        "survival": "Survie",
+        "creative": "Créatif",
+        "adventure": "Aventure",
+        "spectator": "Spectateur"
+      },
+      "mode_label": "Mode de jeu",
+      "dimension": {
+        "overworld": "Overworld",
+        "nether": "Nether",
+        "end": "End"
+      },
+      "message": "Message",
+      "message_label": "Message privé à {name}",
+      "send": "Envoyer",
+      "teleport": "Téléporter vers…",
+      "op": "Passer op",
+      "deop": "Retirer op",
+      "whitelist": "Whitelister",
+      "kick": "Expulser",
+      "ban": "Bannir",
+      "reason_optional": "Raison (facultative, vue par le joueur)",
+      "kick_question": "Expulser {name} du serveur ?",
+      "ban_question": "Bannir {name} ? Il ne pourra plus se connecter."
     }
   },
   "files": {

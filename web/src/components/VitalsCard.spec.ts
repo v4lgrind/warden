@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { i18n } from '@/i18n'
 import { FakeWebSocket } from '@/test/fakeWebSocket'
 import { fixtureServers } from '@/test/fixtures/servers'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import VitalsCard from './VitalsCard.vue'
 
 const survie = fixtureServers[0]!
@@ -22,7 +23,8 @@ const full = {
 async function mountCard() {
   FakeWebSocket.instances = []
   vi.stubGlobal('WebSocket', FakeWebSocket)
-  const w = mount(VitalsCard, { props: { server: survie }, global: { plugins: [i18n] } })
+  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:p(.*)*', component: { template: '<div />' } }] })
+  const w = mount(VitalsCard, { props: { server: survie }, global: { plugins: [i18n, router] } })
   await flushPromises()
   return w
 }
@@ -45,6 +47,14 @@ describe('VitalsCard', () => {
     expect(w.get('[data-test="memory"]').text()).toBe('2,6 sur 4 Go')
     expect(w.get('.big').text()).toBe('2')
     expect(w.get('[data-test="player-names"]').text()).toBe('Alex, Steve')
+  })
+
+  it('chaque pseudo mène à sa ligne dans l’onglet Joueurs', async () => {
+    const w = await mountCard()
+    FakeWebSocket.last().receive(full)
+    await flushPromises()
+    const links = w.findAll('[data-test="player-link"]')
+    expect(links.map((l) => l.attributes('href'))).toEqual(['/servers/survie/players?player=Alex', '/servers/survie/players?player=Steve'])
   })
 
   it('processeur au repos : « moins de 0,1 cœur », jamais « 0 cœur »', async () => {
