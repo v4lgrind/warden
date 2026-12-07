@@ -225,7 +225,13 @@
     "bad_request": "La demande est mal formée : recharge la page et réessaie.",
     "no_version_change": "Il n’y a pas de changement de version à annuler.",
     "mod_managed": "Ce fichier vient de l’image Docker : retire ou désactive le mod dans « Mods demandés ».",
-    "version_same": "Le serveur est déjà sur cette version."
+    "version_same": "Le serveur est déjà sur cette version.",
+    "player_offline": "Ce joueur n'est plus connecté.",
+    "target_offline": "Le joueur visé n'est plus connecté.",
+    "target_self": "Choisis un autre joueur que lui-même.",
+    "mode_invalid": "Mode de jeu inconnu.",
+    "text_invalid": "Texte refusé : une seule ligne, sans code couleur (§), 256 caractères au plus.",
+    "action_invalid": "Action inconnue."
   },
   "danger": {
     "title": "Supprimer ce serveur",
@@ -524,7 +530,8 @@
         "restore": "Tu as restauré {target}.",
         "mods": "Tu as modifié les mods de {target}.",
         "version": "Tu as changé la version de {target}.",
-        "version_rollback": "Tu as ramené {target} à sa version d’avant."
+        "version_rollback": "Tu as ramené {target} à sa version d’avant.",
+        "player_action": "Tu as agi sur un joueur de {target}."
       },
       "backup": {
         "delete_archive": "Tu as effacé l’archive de {target}."

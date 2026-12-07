@@ -225,7 +225,13 @@
     "bad_request": "The request is malformed: reload the page and try again.",
     "no_version_change": "There is no version change to undo.",
     "mod_managed": "This file comes from the Docker image: remove or disable the mod in “Requested mods”.",
-    "version_same": "The server is already on this version."
+    "version_same": "The server is already on this version.",
+    "player_offline": "This player is no longer connected.",
+    "target_offline": "The target player is no longer connected.",
+    "target_self": "Pick a player other than themselves.",
+    "mode_invalid": "Unknown game mode.",
+    "text_invalid": "Text refused: one line, no colour code (§), 256 characters at most.",
+    "action_invalid": "Unknown action."
   },
   "danger": {
     "title": "Delete this server",
@@ -524,7 +530,8 @@
         "restore": "You restored {target}.",
         "mods": "You changed the mods of {target}.",
         "version": "You changed the version of {target}.",
-        "version_rollback": "You took {target} back to its previous version."
+        "version_rollback": "You took {target} back to its previous version.",
+        "player_action": "You acted on a player of {target}."
       },
       "backup": {
         "delete_archive": "You erased the archive of {target}."
