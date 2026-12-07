@@ -7,12 +7,14 @@ import { EVERY_6H, parseSchedule, weekday, type Preset } from '@/domain/schedule
 // Picks when automatic backups run: a few presets cover nearly everyone, a
 // raw cron field covers the rest. A spec a preset recognises selects it.
 const spec = defineModel<string>('spec', { required: true })
-const keep = defineModel<number>('keep', { required: true })
-defineProps<{ nextRuns?: string[] }>()
+// keep is left out for a scheduled task: only backups are kept.
+const keep = defineModel<number>('keep')
+const props = withDefaults(defineProps<{ nextRuns?: string[]; presets?: Preset[] }>(), {
+  nextRuns: () => [],
+  presets: () => ['off', 'every6h', 'nightly', 'weekly', 'advanced'],
+})
 const { t, locale } = useI18n()
 const { dateTime } = useFormat()
-
-const PRESETS: Preset[] = ['off', 'every6h', 'nightly', 'weekly', 'advanced']
 
 const parsed = computed(() => parseSchedule(spec.value))
 // "Advanced" stays chosen while its text happens to match a preset.
@@ -57,7 +59,7 @@ const hours = Array.from({ length: 24 }, (_, h) => h)
 // Sunday first, as cron counts (0 = Sunday).
 const days = computed(() => Array.from({ length: 7 }, (_, d) => weekday(locale.value, d)))
 const keepText = computed({
-  get: () => String(keep.value),
+  get: () => String(keep.value ?? ''),
   set: (v: string) => {
     const n = Number(v)
     if (Number.isInteger(n) && n > 0) keep.value = n
@@ -70,7 +72,7 @@ const hourLabel = (h: number) => t('schedule.hour', { h })
   <div class="schedule" data-test="schedule-editor">
     <div class="presets" role="radiogroup" data-test="preset" :aria-label="$t('schedule.label')">
       <button
-        v-for="p in PRESETS"
+        v-for="p in props.presets"
         :key="p"
         type="button"
         role="radio"
@@ -104,7 +106,7 @@ const hourLabel = (h: number) => t('schedule.hour', { h })
       <span class="hint">{{ $t('schedule.cron_hint') }}</span>
     </label>
 
-    <label class="keep">
+    <label v-if="keep !== undefined" class="keep">
       <span>{{ $t('schedule.keep') }}</span>
       <input v-model="keepText" data-test="keep" type="number" min="1" max="100" />
     </label>

@@ -118,6 +118,32 @@ describe('JournalView', () => {
     expect(w.findAll('[data-test="journal-row"]')[2]?.classes()).toContain('warn')
   })
 
+  it('tâches planifiées', async () => {
+    const tasks = {
+      items: [
+        { id: 62, at: '2026-12-07T04:00:00Z', kind: 'task_done', server: 'survie', details: { taskId: 1, action: 'restart' } },
+        { id: 61, at: '2026-12-07T03:00:00Z', kind: 'task_done', server: 'survie', details: { taskId: 2, action: 'command', command: 'save-all', output: 'Saved' } },
+        { id: 60, at: '2026-12-07T02:00:00Z', kind: 'task_failed', server: 'survie', details: { taskId: 2, action: 'command', error: 'rcon_failed' } },
+        { id: 59, at: '2026-12-07T01:00:00Z', kind: 'task_skipped', server: 'survie', details: { taskId: 1, action: 'restart', state: 'stopped' } },
+      ],
+      next: null,
+    }
+    ;({ calls } = mockApi({
+      'GET /api/servers': () => [200, fixtureServers],
+      'GET /api/journal?source=events': () => [200, tasks],
+    }))
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    await router.push('/journal')
+    mounted = mount(App, { global: { plugins: [i18n, router] }, attachTo: document.body })
+    await flushPromises()
+    const w = mounted
+    expect(rows(w)[0]).toContain('Survie a redémarré (tâche planifiée).')
+    expect(rows(w)[1]).toContain('Tâche planifiée sur Survie : save-all exécutée.')
+    expect(rows(w)[2]).toContain('La tâche planifiée de Survie a échoué (la console ne répond pas).')
+    expect(rows(w)[3]).toContain('Tâche planifiée de Survie sautée : le serveur n’était pas en ligne.')
+    expect(w.findAll('[data-test="journal-row"]')[2]?.classes()).toContain('warn')
+  })
+
   it('bascule vers « Tes actions »', async () => {
     const w = await mountJournal()
     await w.get('[data-test="source-actions"]').trigger('click')

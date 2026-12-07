@@ -57,4 +57,14 @@ describe('ScheduleEditor', () => {
     await w.get('[data-test="keep"]').setValue('10')
     expect(w.emitted('update:keep')?.at(-1)?.[0]).toBe(10)
   })
+
+  it('sans « Gardées » ni « Désactivé » pour une tâche planifiée', () => {
+    const w = mount(ScheduleEditor, {
+      props: { spec: '0 4 * * *', presets: ['every6h', 'nightly', 'weekly', 'advanced'], 'onUpdate:spec': () => {} },
+      global: { plugins: [i18n] },
+    })
+    expect(w.find('[data-test="keep"]').exists()).toBe(false)
+    expect(w.find('[data-value="off"]').exists()).toBe(false)
+    expect(w.find('[data-value="nightly"]').attributes('aria-checked')).toBe('true')
+  })
 })

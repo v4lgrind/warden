@@ -554,7 +554,11 @@
       "version_rolled_back": "{server} est revenu de {from} à {to}.",
       "version_failed": "{server} n’a pas pu passer en {to} : {reason}",
       "log_pattern": "Alerte « {pattern} » sur {server} : {line}{more}",
-      "notify_failed": "La notification vers « {destination} » n’a pas pu partir ({reason_notify})."
+      "notify_failed": "La notification vers « {destination} » n’a pas pu partir ({reason_notify}).",
+      "task_done": "Tâche planifiée sur {server} : {command} exécutée.",
+      "task_done_restart": "{server} a redémarré (tâche planifiée).",
+      "task_failed": "La tâche planifiée de {server} a échoué ({task_error}).",
+      "task_skipped": "Tâche planifiée de {server} sautée : le serveur n’était pas en ligne."
     },
     "action": {
       "auth": {
@@ -606,7 +610,12 @@
       "network": "erreur réseau",
       "http": "réponse {status}"
     },
-    "pattern_more": " (et {n} autres fois)"
+    "pattern_more": " (et {n} autres fois)",
+    "task_error": {
+      "rcon_failed": "la console ne répond pas",
+      "server_busy": "le serveur était occupé",
+      "not_found": "serveur introuvable"
+    }
   },
   "mods": {
     "vanilla": "Un serveur Vanilla ne prend pas de mods. Pour en ajouter, crée un serveur Fabric, NeoForge ou Paper.",
@@ -711,5 +720,41 @@
     "manual_download_needed_mod": "L’auteur de {subject} interdit son téléchargement automatique. Retire-le, ou prends-le sur Modrinth.",
     "download_page": "Page de téléchargement",
     "search": "Chercher {name}"
+  },
+  "tasks": {
+    "title": "Tâches planifiées",
+    "lead": "Warden redémarre le serveur ou lance une commande à heure fixe, et prévient les joueurs en jeu avant.",
+    "add": "Ajouter une tâche",
+    "edit": "Modifier",
+    "remove": "Supprimer",
+    "save": "Enregistrer",
+    "remove_question": "Supprimer la tâche « {name} » ?",
+    "enabled": "Activer « {name} »",
+    "restart": "Redémarrage",
+    "command_named": "Commande {command}",
+    "next": "prochaine : {at}",
+    "paused": "en pause",
+    "action": "Action",
+    "actions": {
+      "restart": "Redémarrer",
+      "command": "Commande"
+    },
+    "command": "Commande (sans /)",
+    "when": "Quand",
+    "warnings": "Prévenir les joueurs",
+    "add_delay": "Ajouter",
+    "unit": "Unité",
+    "units": {
+      "min": "min",
+      "s": "s"
+    },
+    "delay": {
+      "h": "{n} h",
+      "min": "{n} min",
+      "s": "{n} s"
+    },
+    "text": "Message en jeu",
+    "text_hint": "{'{delay}'} est remplacé par le temps restant.",
+    "default_text": "Redémarrage du serveur dans {delay}"
   }
 }

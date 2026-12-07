@@ -554,7 +554,11 @@
       "version_rolled_back": "{server} went back from {from} to {to}.",
       "version_failed": "{server} could not move to {to}: {reason}",
       "log_pattern": "Alert “{pattern}” on {server}: {line}{more}",
-      "notify_failed": "The notification to “{destination}” could not be sent ({reason_notify})."
+      "notify_failed": "The notification to “{destination}” could not be sent ({reason_notify}).",
+      "task_done": "Scheduled task on {server}: {command} ran.",
+      "task_done_restart": "{server} restarted (scheduled task).",
+      "task_failed": "The scheduled task of {server} failed ({task_error}).",
+      "task_skipped": "Scheduled task of {server} skipped: the server was not online."
     },
     "action": {
       "auth": {
@@ -606,7 +610,12 @@
       "network": "network error",
       "http": "answer {status}"
     },
-    "pattern_more": " (and {n} more times)"
+    "pattern_more": " (and {n} more times)",
+    "task_error": {
+      "rcon_failed": "the console does not answer",
+      "server_busy": "the server was busy",
+      "not_found": "server not found"
+    }
   },
   "mods": {
     "vanilla": "A Vanilla server takes no mods. To add some, create a Fabric, NeoForge or Paper server.",
@@ -711,5 +720,41 @@
     "manual_download_needed_mod": "The author of {subject} forbids automated downloads. Remove it, or get it from Modrinth.",
     "download_page": "Download page",
     "search": "Search {name}"
+  },
+  "tasks": {
+    "title": "Scheduled tasks",
+    "lead": "Warden restarts the server or runs a command at set times, and warns the players in the game first.",
+    "add": "Add a task",
+    "edit": "Edit",
+    "remove": "Delete",
+    "save": "Save",
+    "remove_question": "Delete the task “{name}”?",
+    "enabled": "Enable “{name}”",
+    "restart": "Restart",
+    "command_named": "Command {command}",
+    "next": "next: {at}",
+    "paused": "paused",
+    "action": "Action",
+    "actions": {
+      "restart": "Restart",
+      "command": "Command"
+    },
+    "command": "Command (no /)",
+    "when": "When",
+    "warnings": "Warn the players",
+    "add_delay": "Add",
+    "unit": "Unit",
+    "units": {
+      "min": "min",
+      "s": "s"
+    },
+    "delay": {
+      "h": "{n} h",
+      "min": "{n} min",
+      "s": "{n} s"
+    },
+    "text": "In-game message",
+    "text_hint": "{'{delay}'} becomes the time left.",
+    "default_text": "Server restarting in {delay}"
   }
 }
