@@ -234,7 +234,10 @@
     "action_invalid": "Unknown action.",
     "pattern_invalid": "Invalid pattern: check the regular expression syntax.",
     "pattern_too_long": "Pattern too long: 200 characters at most.",
-    "pattern_limit": "20 alerts per server at most."
+    "pattern_limit": "20 alerts per server at most.",
+    "command_invalid": "Invalid command: one line, 1000 characters at most.",
+    "warnings_invalid": "Invalid warnings: 5 at most, all different, between 5 seconds and 1 hour.",
+    "warning_text_invalid": "The message must contain {'{delay}'}, fit on one line and be 256 characters at most."
   },
   "danger": {
     "title": "Delete this server",
@@ -581,7 +584,8 @@
         "version": "You changed the version of {target}.",
         "version_rollback": "You took {target} back to its previous version.",
         "player_action": "You acted on a player of {target}.",
-        "log_pattern": "You changed the alerts of {target}."
+        "log_pattern": "You changed the alerts of {target}.",
+        "task": "You changed the scheduled tasks of {target}."
       },
       "backup": {
         "delete_archive": "You erased the archive of {target}."

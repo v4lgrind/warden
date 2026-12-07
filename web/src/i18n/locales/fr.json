@@ -234,7 +234,10 @@
     "action_invalid": "Action inconnue.",
     "pattern_invalid": "Motif invalide : vérifie la syntaxe de l’expression régulière.",
     "pattern_too_long": "Motif trop long : 200 caractères au plus.",
-    "pattern_limit": "20 alertes au plus par serveur."
+    "pattern_limit": "20 alertes au plus par serveur.",
+    "command_invalid": "Commande invalide : une seule ligne, 1000 caractères au plus.",
+    "warnings_invalid": "Avertissements invalides : 5 au plus, différents, entre 5 secondes et 1 heure.",
+    "warning_text_invalid": "Le message doit contenir {'{delay}'}, tenir sur une ligne et faire 256 caractères au plus."
   },
   "danger": {
     "title": "Supprimer ce serveur",
@@ -581,7 +584,8 @@
         "version": "Tu as changé la version de {target}.",
         "version_rollback": "Tu as ramené {target} à sa version d’avant.",
         "player_action": "Tu as agi sur un joueur de {target}.",
-        "log_pattern": "Tu as modifié les alertes de {target}."
+        "log_pattern": "Tu as modifié les alertes de {target}.",
+        "task": "Tu as modifié les tâches planifiées de {target}."
       },
       "backup": {
         "delete_archive": "Tu as effacé l’archive de {target}."

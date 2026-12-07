@@ -102,6 +102,7 @@ func (s *Service) RunScheduler(ctx context.Context) {
 func (s *Service) schedulerTick(ctx context.Context) {
 	rows, err := s.DB.QueryContext(ctx, `SELECT id, backup_schedule, backup_last_slot FROM servers WHERE backup_schedule != ''`)
 	if err != nil {
+		s.taskTick(ctx, s.now().In(s.location()))
 		return
 	}
 	type due struct {
@@ -123,6 +124,7 @@ func (s *Service) schedulerTick(ctx context.Context) {
 		}
 		s.scheduleOne(ctx, d.id, d.spec, d.last, now)
 	}
+	s.taskTick(ctx, now)
 }
 
 func (s *Service) scheduleOne(ctx context.Context, id, spec string, last sql.NullString, now time.Time) {
