@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { ChevronDown } from 'lucide-vue-next'
 import { GAME_MODES, getOnlinePlayers, playerAction, type OnlinePlayer, type PlayerActionKind } from '@/api/players'
 import type { ServerSummary } from '@/domain/server'
 import { useErrorText } from '@/composables/errors'
@@ -17,7 +18,7 @@ const errorText = useErrorText()
 const players = ref<OnlinePlayer[] | null>(null)
 const loadError = ref('')
 
-type Open = 'message' | 'kick' | 'ban' | null
+type Open = 'message' | 'teleport' | 'kick' | 'ban' | null
 interface RowState {
   open: Open
   text: string
@@ -25,6 +26,8 @@ interface RowState {
   error: string
 }
 const rows = reactive<Record<string, RowState>>({})
+// The player whose « Plus » menu is open: the rarer actions live there.
+const menu = ref<string | null>(null)
 const row = (name: string): RowState => (rows[name] ??= { open: null, text: '', busy: false, error: '' })
 
 async function load() {
@@ -36,6 +39,13 @@ async function load() {
   }
 }
 
+function onDocClick(e: MouseEvent) {
+  if (menu.value && !(e.target as Element | null)?.closest?.('[data-menu]')) menu.value = null
+}
+function onKey(e: KeyboardEvent) {
+  if (e.key === 'Escape') menu.value = null
+}
+
 let timer: ReturnType<typeof setInterval> | undefined
 const tick = () => {
   if (document.visibilityState !== 'hidden') void load()
@@ -43,12 +53,18 @@ const tick = () => {
 onMounted(async () => {
   await load()
   timer = setInterval(tick, 2000)
+  document.addEventListener('click', onDocClick)
+  document.addEventListener('keydown', onKey)
   if (props.focus) {
     await nextTick()
     document.querySelector(`[data-player="${CSS.escape(props.focus)}"]`)?.scrollIntoView?.({ block: 'center' })
   }
 })
-onBeforeUnmount(() => clearInterval(timer))
+onBeforeUnmount(() => {
+  clearInterval(timer)
+  document.removeEventListener('click', onDocClick)
+  document.removeEventListener('keydown', onKey)
+})
 
 async function act(p: OnlinePlayer, action: PlayerActionKind, body: { mode?: string; target?: string; text?: string } = {}) {
   const r = row(p.name)
@@ -67,6 +83,7 @@ async function act(p: OnlinePlayer, action: PlayerActionKind, body: { mode?: str
 }
 
 function toggle(p: OnlinePlayer, open: Open) {
+  menu.value = null
   const r = row(p.name)
   r.open = r.open === open ? null : open
   r.text = ''
@@ -79,8 +96,7 @@ function sendMessage(p: OnlinePlayer) {
   void act(p, 'message', { text })
 }
 
-const dimension = (d: string | null) => {
-  if (!d) return t('players.online.na')
+const dimension = (d: string) => {
   const known: Record<string, string> = {
     'minecraft:overworld': 'overworld',
     'minecraft:the_nether': 'nether',
@@ -88,12 +104,15 @@ const dimension = (d: string | null) => {
   }
   return known[d] ? t(`players.online.dimension.${known[d]}`) : d.replace(/^minecraft:/, '')
 }
-const facts = (p: OnlinePlayer) =>
-  [
-    p.gameMode ? t(`players.online.mode.${p.gameMode}`) : t('players.online.na'),
-    dimension(p.dimension) + (p.pos ? ` ${p.pos.join(' ')}` : ''),
-    `♥ ${p.health === null ? t('players.online.na') : Math.round(p.health * 10) / 10}`,
-  ].join(' · ')
+// What the server told about the player; parts it did not give are left out.
+const facts = (p: OnlinePlayer) => {
+  const parts = [
+    p.gameMode ? t(`players.online.mode.${p.gameMode}`) : '',
+    p.dimension ? dimension(p.dimension) + (p.pos ? ` ${p.pos.join(' ')}` : '') : '',
+    p.health === null ? '' : t('players.online.health', { n: Math.round(p.health * 10) / 10 }),
+  ].filter(Boolean)
+  return parts.length ? parts.join(' · ') : t('players.online.no_facts')
+}
 
 const others = (p: OnlinePlayer) => (players.value ?? []).filter((o) => o.name !== p.name)
 const count = computed(() => players.value?.length ?? 0)
@@ -129,21 +148,49 @@ const count = computed(() => players.value?.length ?? 0)
               <option v-for="m in GAME_MODES" :key="m" :value="m">{{ $t(`players.online.mode.${m}`) }}</option>
             </select>
           </label>
-          <label v-if="others(p).length" class="select">
-            <span class="visually-hidden">{{ $t('players.online.teleport') }}</span>
+          <div class="more" data-menu>
+            <BaseButton
+              data-test="player-more"
+              :aria-expanded="menu === p.name"
+              aria-haspopup="menu"
+              :loading="row(p.name).busy && menu !== p.name"
+              :aria-label="$t('players.online.more_label', { name: p.name })"
+              @click="menu = menu === p.name ? null : p.name"
+            >
+              {{ $t('players.online.more') }}
+              <ChevronDown :size="16" aria-hidden="true" />
+            </BaseButton>
+            <div v-if="menu === p.name" class="pop" role="menu" data-test="player-menu">
+              <button v-if="others(p).length" type="button" role="menuitem" data-test="player-menu-teleport" @click="toggle(p, 'teleport')">
+                {{ $t('players.online.teleport') }}
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                :data-test="`player-action-${p.op ? 'deop' : 'op'}`"
+                @click="menu = null; act(p, p.op ? 'deop' : 'op')"
+              >
+                {{ p.op ? $t('players.online.deop') : $t('players.online.op') }}
+              </button>
+              <button v-if="!p.whitelisted" type="button" role="menuitem" data-test="player-action-whitelist" @click="menu = null; act(p, 'whitelist')">
+                {{ $t('players.online.whitelist') }}
+              </button>
+              <hr />
+              <button type="button" role="menuitem" class="danger" data-test="player-action-kick" @click="toggle(p, 'kick')">{{ $t('players.online.kick_menu') }}</button>
+              <button type="button" role="menuitem" class="danger" data-test="player-action-ban" @click="toggle(p, 'ban')">{{ $t('players.online.ban_menu') }}</button>
+            </div>
+          </div>
+        </div>
+
+        <div v-if="row(p.name).open === 'teleport'" class="inline">
+          <label class="select">
+            <span class="visually-hidden">{{ $t('players.online.teleport_label', { name: p.name }) }}</span>
             <select data-test="player-action-teleport" value="" :disabled="row(p.name).busy" @change="act(p, 'teleport', { target: ($event.target as HTMLSelectElement).value })">
-              <option value="" disabled>{{ $t('players.online.teleport') }}</option>
+              <option value="" disabled>{{ $t('players.online.teleport_label', { name: p.name }) }}</option>
               <option v-for="o in others(p)" :key="o.name" :value="o.name">{{ o.name }}</option>
             </select>
           </label>
-          <BaseButton :data-test="`player-action-${p.op ? 'deop' : 'op'}`" :loading="row(p.name).busy" @click="act(p, p.op ? 'deop' : 'op')">
-            {{ p.op ? $t('players.online.deop') : $t('players.online.op') }}
-          </BaseButton>
-          <BaseButton v-if="!p.whitelisted" data-test="player-action-whitelist" :loading="row(p.name).busy" @click="act(p, 'whitelist')">
-            {{ $t('players.online.whitelist') }}
-          </BaseButton>
-          <BaseButton data-test="player-action-kick" @click="toggle(p, 'kick')">{{ $t('players.online.kick') }}</BaseButton>
-          <BaseButton data-test="player-action-ban" @click="toggle(p, 'ban')">{{ $t('players.online.ban') }}</BaseButton>
+          <BaseButton @click="toggle(p, null)">{{ $t('confirm.cancel') }}</BaseButton>
         </div>
 
         <form v-if="row(p.name).open === 'message'" class="inline" @submit.prevent="sendMessage(p)">
@@ -266,9 +313,64 @@ select:focus-visible,
   outline: 3px solid var(--action-ring);
   outline-offset: 0;
 }
+.more {
+  position: relative;
+}
+.pop {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 6px);
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 220px;
+  padding: var(--s-2);
+  border-radius: var(--r-control);
+  background: var(--surface);
+  box-shadow: 0 1px 0 var(--line), 0 0 0 1px var(--line-strong);
+}
+.pop button {
+  min-height: 44px;
+  padding: 0 var(--s-3);
+  border: 0;
+  border-radius: calc(var(--r-control) - 6px);
+  background: transparent;
+  color: var(--ink);
+  font: 600 var(--fs-md) var(--font);
+  text-align: left;
+  cursor: pointer;
+}
+.pop button:hover,
+.pop button:focus-visible {
+  background: var(--surface-sunk);
+  outline: none;
+}
+.pop button.danger {
+  color: var(--bad);
+}
+.pop hr {
+  width: 100%;
+  margin: var(--s-1) 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
 .error {
   color: var(--bad);
   font-size: var(--fs-sm);
   font-weight: 700;
+}
+@media (max-width: 719px) {
+  /* Message, mode and « Plus » share one row on a phone. */
+  .actions {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .actions select {
+    width: 100%;
+  }
+  .pop {
+    right: 0;
+    left: auto;
+  }
 }
 </style>

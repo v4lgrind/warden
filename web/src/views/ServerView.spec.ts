@@ -230,6 +230,13 @@ describe('ServerView', () => {
     expect(w.find('.mods-section').exists()).toBe(true)
     expect(w.get('[aria-current="page"][data-test="section-tab"]').text()).toBe('Mods')
   })
+
+  it('pas d’onglet Tâches : elles vivent dans Configuration › Warden', async () => {
+    const w = await mountAt('/servers/survie')
+    const tabs = w.findAll('[data-test="section-tab"]').map((t) => t.text())
+    expect(tabs).not.toContain('Tâches')
+    expect(w.text()).not.toContain('J5')
+  })
 })
 
 describe('ServerView — serveur hors ligne', () => {

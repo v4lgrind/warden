@@ -2,6 +2,7 @@ import type { Phrase } from './server'
 
 export type Preset = 'off' | 'every6h' | 'nightly' | 'weekly' | 'advanced'
 export const EVERY_6H = '0 */6 * * *'
+export const HOURLY = '0 * * * *'
 
 export interface ParsedSchedule {
   preset: Preset
@@ -23,6 +24,7 @@ export function parseSchedule(spec: string): ParsedSchedule {
 
 /** The schedule in a few words: "every night at 4", "off"… (day: the weekday's name). */
 export function describeSchedule(spec: string, dayName: (d: number) => string): Phrase {
+  if (spec === HOURLY) return { key: 'schedule.summary.hourly', params: {} }
   const p = parseSchedule(spec)
   switch (p.preset) {
     case 'off':

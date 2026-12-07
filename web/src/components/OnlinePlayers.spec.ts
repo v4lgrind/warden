@@ -14,6 +14,7 @@ function setup(players = [steve, alex]) {
     'GET /api/servers/survie/players/online': () => [200, players],
     'POST /api/servers/survie/players/Alex/kick': () => [204],
     'POST /api/servers/survie/players/Steve/message': () => [204],
+    'POST /api/servers/survie/players/Steve/teleport': () => [204],
   })
 }
 
@@ -43,7 +44,9 @@ describe('OnlinePlayers', () => {
     expect(rows[0]!.text()).toContain('Créatif')
     expect(rows[0]!.text()).toContain('Nether')
     expect(rows[0]!.text()).toContain('-13 64 5')
-    expect(rows[1]!.text()).toContain('n/d')
+    expect(rows[0]!.text()).toContain('vie 17.5')
+    expect(rows[0]!.text()).not.toContain('♥')
+    expect(rows[1]!.get('.facts').text()).toBe('Infos indisponibles')
     expect(w.get('[data-test="online-count"]').text()).toContain('2')
     w.unmount()
   })
@@ -52,13 +55,52 @@ describe('OnlinePlayers', () => {
     const { calls } = setup()
     const w = await mountIt()
     const alexRow = w.findAll('[data-test="online-player"]')[1]!
+    await alexRow.get('[data-test="player-more"]').trigger('click')
     await alexRow.get('[data-test="player-action-kick"]').trigger('click')
+    expect(alexRow.find('[data-test="player-menu"]').exists()).toBe(false)
     expect(calls.some((c) => c.method === 'POST')).toBe(false)
     await alexRow.get('[data-test="player-reason"]').setValue('triche')
     await alexRow.get('[data-test="confirm-ok"]').trigger('click')
     await flushPromises()
     const kick = calls.find((c) => c.path === '/api/servers/survie/players/Alex/kick')
     expect(kick?.body).toEqual({ text: 'triche' })
+    w.unmount()
+  })
+
+  it('Message et Mode de jeu visibles, le reste dans « Plus »', async () => {
+    setup()
+    const w = await mountIt()
+    const steveRow = w.findAll('[data-test="online-player"]')[0]!
+    expect(steveRow.find('[data-test="player-action-message"]').exists()).toBe(true)
+    expect(steveRow.find('[data-test="player-action-gamemode"]').exists()).toBe(true)
+    for (const a of ['kick', 'ban', 'deop', 'whitelist', 'teleport']) {
+      expect(steveRow.find(`[data-test="player-action-${a}"]`).exists()).toBe(false)
+    }
+    const more = steveRow.get('[data-test="player-more"]')
+    expect(more.attributes('aria-expanded')).toBe('false')
+    await more.trigger('click')
+    expect(more.attributes('aria-expanded')).toBe('true')
+    const menu = steveRow.get('[data-test="player-menu"]')
+    expect(menu.text()).toContain('Téléporter vers…')
+    expect(menu.text()).toContain('Retirer op')
+    expect(menu.text()).toContain('Whitelister')
+    expect(menu.text()).toContain('Expulser…')
+    expect(menu.text()).toContain('Bannir…')
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    expect(steveRow.find('[data-test="player-menu"]').exists()).toBe(false)
+    w.unmount()
+  })
+
+  it('téléporter : le choix du joueur s’ouvre dans la ligne', async () => {
+    const { calls } = setup()
+    const w = await mountIt()
+    const steveRow = w.findAll('[data-test="online-player"]')[0]!
+    await steveRow.get('[data-test="player-more"]').trigger('click')
+    await steveRow.get('[data-test="player-menu-teleport"]').trigger('click')
+    await steveRow.get('[data-test="player-action-teleport"]').setValue('Alex')
+    await flushPromises()
+    expect(calls.find((c) => c.path === '/api/servers/survie/players/Steve/teleport')?.body).toEqual({ target: 'Alex' })
     w.unmount()
   })
 

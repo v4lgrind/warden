@@ -32,7 +32,8 @@ describe('SsoSettings', () => {
       props: { settings: fixtureSettings({ oidc: { redirectUrl: 'x', linked: { subject: 'abc-123' }, subjectFromFile: false } }) },
       global: { plugins: [i18n] },
     })
-    expect(linked.text()).toContain('abc-123')
+    expect(linked.get('[data-test="sso-linked"]').text()).toBe('Lié à ton compte Pocket ID.')
+    expect(linked.get('[data-test="sso-subject"]').text()).toBe('abc-123')
     expect(linked.find('[data-test="sso-unlink"]').exists()).toBe(true)
     const fromFile = mount(SsoSettings, {
       props: { settings: fixtureSettings({ oidc: { redirectUrl: 'x', linked: null, subjectFromFile: true } }) },

@@ -57,7 +57,7 @@ async function submit() {
       <TextField v-model="username" name="username" :label="$t('auth.username')" autocomplete="username" />
       <TextField v-model="password" name="password" type="password" :label="$t('auth.password')" autocomplete="current-password" />
       <p v-if="formError" class="form-error" role="alert" data-test="form-error">{{ formError }}</p>
-      <BaseButton type="submit" variant="primary" :loading="busy">{{ $t('auth.login.submit') }}</BaseButton>
+      <BaseButton type="submit" :variant="sso?.enabled ? 'secondary' : 'primary'" :loading="busy">{{ $t('auth.login.submit') }}</BaseButton>
     </form>
   </AuthCard>
 </template>

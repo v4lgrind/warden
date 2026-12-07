@@ -99,6 +99,7 @@ describe('authentification', () => {
   it('login : bouton SSO seulement quand il est activé', async () => {
     const off = await mountAt('/login', { ...anonymous, 'GET /api/auth/methods': () => [200, { sso: { enabled: false, name: 'Pocket ID' } }] })
     expect(off.wrapper.find('[data-test="sso-login"]').exists()).toBe(false)
+    expect(off.wrapper.get('button[type="submit"]').classes()).toContain('btn-primary')
     off.wrapper.unmount()
     document.body.innerHTML = ''
     const on = await mountAt('/login', { ...anonymous, 'GET /api/auth/methods': () => [200, { sso: { enabled: true, name: 'Pocket ID' } }] })
@@ -106,6 +107,8 @@ describe('authentification', () => {
     expect(link.text()).toBe('Se connecter avec Pocket ID')
     expect(link.attributes('href')).toBe('/api/auth/oidc/start')
     expect(on.wrapper.find('input[name="password"]').exists()).toBe(true)
+    // One primary action: Pocket ID keeps the orange, the password button turns neutral.
+    expect(on.wrapper.get('button[type="submit"]').classes()).toContain('btn-secondary')
   })
 
   it('login : erreur SSO traduite depuis l’adresse', async () => {

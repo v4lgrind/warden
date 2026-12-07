@@ -75,13 +75,10 @@
     "fr": "Français",
     "en": "English"
   },
-  "coming_soon": {
-    "body": "This part arrives in milestone {milestone}. Meanwhile, the rest of the interface runs on demo data.",
-    "back": "Back to servers"
-  },
   "not_found": {
     "title": "Page not found",
-    "body": "This address leads nowhere. The server may have been deleted or renamed."
+    "body": "This address leads nowhere. The server may have been deleted or renamed.",
+    "back": "Back to servers"
   },
   "section": {
     "label": "Server sections",
@@ -90,7 +87,6 @@
     "mods": "Mods",
     "backups": "Backups",
     "logs": "Logs",
-    "tasks": "Tasks",
     "players": "Players"
   },
   "console": {
@@ -398,7 +394,6 @@
     "online": {
       "title": "Online · {n}",
       "empty": "Nobody is connected right now.",
-      "na": "n/a",
       "mode": {
         "survival": "Survival",
         "creative": "Creative",
@@ -422,7 +417,14 @@
       "ban": "Ban",
       "reason_optional": "Reason (optional, shown to the player)",
       "kick_question": "Kick {name} from the server?",
-      "ban_question": "Ban {name}? They won’t be able to join again."
+      "ban_question": "Ban {name}? They won’t be able to join again.",
+      "health": "health {n}",
+      "no_facts": "No details available",
+      "more": "More",
+      "more_label": "More actions for {name}",
+      "teleport_label": "Teleport {name} to…",
+      "kick_menu": "Kick…",
+      "ban_menu": "Ban…"
     }
   },
   "files": {
@@ -502,7 +504,8 @@
       "every6h": "every 6 h",
       "nightly": "every night at {h}:00",
       "weekly": "every {day} at {h}:00",
-      "advanced": "custom schedule ({spec})"
+      "advanced": "custom schedule ({spec})",
+      "hourly": "every hour"
     }
   },
   "backups": {
@@ -804,13 +807,14 @@
       "redirect": "Callback address to give the provider",
       "needs_public_url": "Set Warden’s public address first (General section).",
       "account": "Your account",
-      "linked": "Linked to account {subject}.",
+      "linked": "Linked to your {name} account.",
       "not_linked": "No account linked: SSO sign-in is not offered yet.",
       "link": "Link my {name} account",
       "unlink": "Unlink",
       "save_first": "Save the settings above first.",
       "subject_from_file": "The allowed account is set in warden.yaml (oidc.allowed_subject).",
-      "linked_now": "Your account is linked: you can now sign in with it."
+      "linked_now": "Your account is linked: you can now sign in with it.",
+      "subject": "Identifier"
     },
     "notify": {
       "title": "Notifications",

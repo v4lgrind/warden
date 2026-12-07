@@ -75,13 +75,10 @@
     "fr": "Français",
     "en": "English"
   },
-  "coming_soon": {
-    "body": "Cette partie arrive au jalon {milestone}. En attendant, le reste de l'interface tourne sur des données de démonstration.",
-    "back": "Retour aux serveurs"
-  },
   "not_found": {
     "title": "Page introuvable",
-    "body": "Cette adresse ne mène nulle part. Le serveur a peut-être été supprimé ou renommé."
+    "body": "Cette adresse ne mène nulle part. Le serveur a peut-être été supprimé ou renommé.",
+    "back": "Retour aux serveurs"
   },
   "section": {
     "label": "Sections du serveur",
@@ -90,7 +87,6 @@
     "mods": "Mods",
     "backups": "Sauvegardes",
     "logs": "Logs",
-    "tasks": "Tâches",
     "players": "Joueurs"
   },
   "console": {
@@ -398,7 +394,6 @@
     "online": {
       "title": "En ligne · {n}",
       "empty": "Personne n’est connecté pour l’instant.",
-      "na": "n/d",
       "mode": {
         "survival": "Survie",
         "creative": "Créatif",
@@ -422,7 +417,14 @@
       "ban": "Bannir",
       "reason_optional": "Raison (facultative, vue par le joueur)",
       "kick_question": "Expulser {name} du serveur ?",
-      "ban_question": "Bannir {name} ? Il ne pourra plus se connecter."
+      "ban_question": "Bannir {name} ? Il ne pourra plus se connecter.",
+      "health": "vie {n}",
+      "no_facts": "Infos indisponibles",
+      "more": "Plus",
+      "more_label": "Plus d’actions pour {name}",
+      "teleport_label": "Téléporter {name} vers…",
+      "kick_menu": "Expulser…",
+      "ban_menu": "Bannir…"
     }
   },
   "files": {
@@ -502,7 +504,8 @@
       "every6h": "toutes les 6 h",
       "nightly": "chaque nuit à {h} h",
       "weekly": "chaque {day} à {h} h",
-      "advanced": "planning personnalisé ({spec})"
+      "advanced": "planning personnalisé ({spec})",
+      "hourly": "toutes les heures"
     }
   },
   "backups": {
@@ -804,13 +807,14 @@
       "redirect": "Adresse de retour à donner au fournisseur",
       "needs_public_url": "Renseigne d’abord l’adresse publique de Warden (section Général).",
       "account": "Ton compte",
-      "linked": "Lié au compte {subject}.",
+      "linked": "Lié à ton compte {name}.",
       "not_linked": "Aucun compte lié : la connexion SSO n’est pas encore proposée.",
       "link": "Lier mon compte {name}",
       "unlink": "Délier",
       "save_first": "Enregistre d’abord les réglages ci-dessus.",
       "subject_from_file": "Le compte autorisé est fixé dans warden.yaml (oidc.allowed_subject).",
-      "linked_now": "Ton compte est lié : tu peux maintenant te connecter avec."
+      "linked_now": "Ton compte est lié : tu peux maintenant te connecter avec.",
+      "subject": "Identifiant"
     },
     "notify": {
       "title": "Notifications",

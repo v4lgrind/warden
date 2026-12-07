@@ -102,7 +102,11 @@ async function copy() {
       <span class="label">{{ $t('settings.sso.account') }}</span>
       <p v-if="settings.oidc.subjectFromFile" class="note">{{ $t('settings.sso.subject_from_file') }}</p>
       <template v-else-if="settings.oidc.linked">
-        <p>{{ $t('settings.sso.linked', { subject: settings.oidc.linked.subject }) }}</p>
+        <p data-test="sso-linked">{{ $t('settings.sso.linked', { name }) }}</p>
+        <p class="subject">
+          <span>{{ $t('settings.sso.subject') }}</span>
+          <code data-test="sso-subject">{{ settings.oidc.linked.subject }}</code>
+        </p>
         <BaseButton data-test="sso-unlink" :loading="busy" @click="unlink">{{ $t('settings.sso.unlink') }}</BaseButton>
       </template>
       <template v-else>
@@ -159,6 +163,18 @@ code {
   font-family: var(--font-mono);
   font-size: var(--fs-sm);
   overflow-wrap: anywhere;
+}
+.subject {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-2);
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+}
+.subject code {
+  padding: 2px var(--s-2);
+  font-size: var(--fs-xs);
 }
 .note {
   color: var(--ink-2);
