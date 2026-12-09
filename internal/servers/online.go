@@ -69,7 +69,16 @@ func (s *Service) OnlinePlayers(ctx context.Context, id string) ([]OnlinePlayer,
 		return c.players, nil
 	}
 	s.mu.Unlock()
+	// Requests arriving while a reading runs wait for it instead of starting
+	// their own: one reading is 1 + 4 commands per player.
+	res, err, _ := s.onlineFlight.Do(id, func() (any, error) { return s.readOnline(ctx, id, now) })
+	if err != nil {
+		return nil, err
+	}
+	return res.([]OnlinePlayer), nil
+}
 
+func (s *Service) readOnline(ctx context.Context, id string, now time.Time) ([]OnlinePlayer, error) {
 	out, err := s.rcon(ctx, id, "list")
 	if err != nil {
 		return nil, err

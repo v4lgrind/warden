@@ -30,12 +30,18 @@ const rows = reactive<Record<string, RowState>>({})
 const menu = ref<string | null>(null)
 const row = (name: string): RowState => (rows[name] ??= { open: null, text: '', busy: false, error: '' })
 
+// A reading still running when the next tick comes is not doubled.
+let loading = false
 async function load() {
+  if (loading) return
+  loading = true
   try {
     players.value = await getOnlinePlayers(props.server.id)
     loadError.value = ''
   } catch (e) {
     loadError.value = errorText(e)
+  } finally {
+    loading = false
   }
 }
 

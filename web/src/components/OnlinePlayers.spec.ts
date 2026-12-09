@@ -128,6 +128,21 @@ describe('OnlinePlayers', () => {
     expect(reads()).toBe(2)
   })
 
+  it('une lecture lente n’est pas doublée par les suivantes', async () => {
+    const { calls, fetchMock } = setup()
+    const w = await mountIt()
+    const reads = () => calls.filter((c) => c.path.endsWith('/players/online')).length
+    expect(reads()).toBe(1)
+    // From now on the server takes forever to answer.
+    fetchMock.mockImplementation((input: string) => {
+      calls.push({ method: 'GET', path: input, body: undefined, headers: {} })
+      return new Promise<Response>(() => {})
+    })
+    await vi.advanceTimersByTimeAsync(6000)
+    expect(reads()).toBe(2)
+    w.unmount()
+  })
+
   it('personne en ligne : une phrase', async () => {
     setup([])
     const w = await mountIt()

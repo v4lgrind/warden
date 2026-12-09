@@ -174,3 +174,42 @@ func TestOnlinePlayersNoOneConnected(t *testing.T) {
 		t.Fatalf("got %v, %v; want empty non-nil list", got, err)
 	}
 }
+
+// Several tabs (or a slow reading overtaken by the next poll) share one
+// reading: the commands run once, not once per request.
+func TestOnlinePlayersConcurrentReadsShareOne(t *testing.T) {
+	var mu sync.Mutex
+	dataGets := 0
+	var once sync.Once
+	started := make(chan struct{})
+	release := make(chan struct{})
+	e := onlineServer(t, func(cmd string) string {
+		if cmd == "list" {
+			once.Do(func() { close(started); <-release })
+			return "There are 1 of a max of 20 players online: Steve"
+		}
+		if strings.HasPrefix(cmd, "data get") {
+			mu.Lock()
+			dataGets++
+			mu.Unlock()
+		}
+		return "No entity was found"
+	})
+	var wg sync.WaitGroup
+	for range 3 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if ps, err := e.svc.OnlinePlayers(ctx(), "survie"); err != nil || len(ps) != 1 {
+				t.Errorf("players = %v, %v", ps, err)
+			}
+		}()
+	}
+	<-started
+	time.Sleep(50 * time.Millisecond) // let the other two requests arrive
+	close(release)
+	wg.Wait()
+	if dataGets != 4 {
+		t.Fatalf("3 concurrent requests ran %d data commands, want 4 (one reading)", dataGets)
+	}
+}

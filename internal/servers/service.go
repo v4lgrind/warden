@@ -18,6 +18,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"golang.org/x/sync/singleflight"
+
 	"warden/internal/audit"
 	"warden/internal/config"
 	"warden/internal/docker"
@@ -153,15 +155,17 @@ type Service struct {
 	transitions map[string]string
 	players     map[string]cachedPlayers
 	online      map[string]cachedOnline
-	patternGen  map[string]int  // bumped when a server's alert patterns change
-	taskRuns    map[string]bool // scheduled task slots being run (task id @ slot)
-	ops         map[string]*job
-	jobs        sync.WaitGroup
-	watches     map[string]*watch    // crash policy memory, per server
-	expected    map[string]time.Time // stop asked for, until this time
-	vitals      map[string]*vitalsHub
-	logWatchers map[string]*logWatcher
-	backupBusy  map[string]bool
+	// onlineFlight shares one in-progress reading of who is online per server.
+	onlineFlight singleflight.Group
+	patternGen   map[string]int  // bumped when a server's alert patterns change
+	taskRuns     map[string]bool // scheduled task slots being run (task id @ slot)
+	ops          map[string]*job
+	jobs         sync.WaitGroup
+	watches      map[string]*watch    // crash policy memory, per server
+	expected     map[string]time.Time // stop asked for, until this time
+	vitals       map[string]*vitalsHub
+	logWatchers  map[string]*logWatcher
+	backupBusy   map[string]bool
 	// schedBusy: when the scheduler first found a due server busy. Only the
 	// scheduler goroutine touches it.
 	schedBusy map[string]time.Time
