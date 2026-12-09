@@ -7,6 +7,7 @@ import { useErrorText } from '@/composables/errors'
 import { useFormat } from '@/composables/format'
 import { useServersStore } from '@/stores/servers'
 import BaseButton from '@/components/BaseButton.vue'
+import LogAlerts from '@/components/LogAlerts.vue'
 
 // The server's log files: newest first, filtered by level, searched, and
 // read from the end, older lines loading on demand.
@@ -125,6 +126,11 @@ async function nextError() {
 }
 
 const errorCount = computed(() => errorLines.value.length)
+// The lines on screen as the server wrote them, to try an alert pattern.
+const rawLines = computed(() => entries.value.flatMap((e) => {
+  const [first = '', ...rest] = e.text.split('\n')
+  return [`[${e.time}] [${e.thread}/${e.level}]: ${first}`, ...rest]
+}))
 </script>
 
 <template>
@@ -185,6 +191,7 @@ const errorCount = computed(() => errorLines.value.length)
         </ol>
       </div>
     </template>
+    <LogAlerts :server-id="server.id" :lines="rawLines" />
   </section>
 </template>
 

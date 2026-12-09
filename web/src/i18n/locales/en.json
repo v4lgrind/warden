@@ -75,13 +75,10 @@
     "fr": "Français",
     "en": "English"
   },
-  "coming_soon": {
-    "body": "This part arrives in milestone {milestone}. Meanwhile, the rest of the interface runs on demo data.",
-    "back": "Back to servers"
-  },
   "not_found": {
     "title": "Page not found",
-    "body": "This address leads nowhere. The server may have been deleted or renamed."
+    "body": "This address leads nowhere. The server may have been deleted or renamed.",
+    "back": "Back to servers"
   },
   "section": {
     "label": "Server sections",
@@ -90,7 +87,6 @@
     "mods": "Mods",
     "backups": "Backups",
     "logs": "Logs",
-    "tasks": "Tasks",
     "players": "Players"
   },
   "console": {
@@ -150,7 +146,9 @@
     "login": {
       "title": "Sign in",
       "lead": "Good to see you again.",
-      "submit": "Sign in"
+      "submit": "Sign in",
+      "sso": "Sign in with {name}",
+      "or_password": "or with the password"
     }
   },
   "errors": {
@@ -225,7 +223,35 @@
     "bad_request": "The request is malformed: reload the page and try again.",
     "no_version_change": "There is no version change to undo.",
     "mod_managed": "This file comes from the Docker image: remove or disable the mod in “Requested mods”.",
-    "version_same": "The server is already on this version."
+    "version_same": "The server is already on this version.",
+    "player_offline": "This player is no longer connected.",
+    "target_offline": "The target player is no longer connected.",
+    "target_self": "Pick a player other than themselves.",
+    "mode_invalid": "Unknown game mode.",
+    "text_invalid": "Text refused: one line, no colour code (§), 256 characters at most.",
+    "action_invalid": "Unknown action.",
+    "pattern_invalid": "Invalid pattern: check the regular expression syntax.",
+    "pattern_too_long": "Pattern too long: 200 characters at most.",
+    "pattern_limit": "20 alerts per server at most.",
+    "command_invalid": "Invalid command: one line, 1000 characters at most.",
+    "warnings_invalid": "Invalid warnings: 5 at most, all different, between 5 seconds and 1 hour.",
+    "warning_text_invalid": "The message must contain {'{delay}'}, fit on one line and be 256 characters at most.",
+    "sso_unavailable": "SSO sign-in is not available: check the settings.",
+    "sso_needs_public_url": "SSO sign-in needs Warden’s public URL (Settings).",
+    "sso_refused": "This account is not the one linked to Warden. Sign in with the password, then link your account in Settings.",
+    "sso_expired": "Signing in took too long or was started elsewhere. Try again.",
+    "sso_failed": "SSO sign-in failed. Try again.",
+    "sso_subject_locked": "The allowed account is set in warden.yaml (oidc.allowed_subject).",
+    "notify_language_invalid": "Unknown notification language (fr or en).",
+    "notify_id_invalid": "Invalid destination id.",
+    "notify_id_duplicate": "Two destinations have the same id.",
+    "notify_type_invalid": "Unknown destination type.",
+    "notify_url_invalid": "Invalid address: it must start with http:// or https://.",
+    "notify_topic_required": "The ntfy topic is required.",
+    "notify_token_required": "The Gotify token is required.",
+    "notify_event_invalid": "Unknown event.",
+    "unknown_setting": "This setting cannot be changed from the page.",
+    "notify_unavailable": "Notifications are not available."
   },
   "danger": {
     "title": "Delete this server",
@@ -364,6 +390,41 @@
         "title": "Banned IPs",
         "lead": "No connection from these addresses."
       }
+    },
+    "online": {
+      "title": "Online · {n}",
+      "empty": "Nobody is connected right now.",
+      "mode": {
+        "survival": "Survival",
+        "creative": "Creative",
+        "adventure": "Adventure",
+        "spectator": "Spectator"
+      },
+      "mode_label": "Game mode",
+      "dimension": {
+        "overworld": "Overworld",
+        "nether": "Nether",
+        "end": "End"
+      },
+      "message": "Message",
+      "message_label": "Private message to {name}",
+      "send": "Send",
+      "teleport": "Teleport to…",
+      "op": "Make op",
+      "deop": "Remove op",
+      "whitelist": "Whitelist",
+      "kick": "Kick",
+      "ban": "Ban",
+      "reason_optional": "Reason (optional, shown to the player)",
+      "kick_question": "Kick {name} from the server?",
+      "ban_question": "Ban {name}? They won’t be able to join again.",
+      "health": "health {n}",
+      "no_facts": "No details available",
+      "more": "More",
+      "more_label": "More actions for {name}",
+      "teleport_label": "Teleport {name} to…",
+      "kick_menu": "Kick…",
+      "ban_menu": "Ban…"
     }
   },
   "files": {
@@ -402,7 +463,22 @@
     "no_error": "No errors",
     "older": "Older lines",
     "empty": "No line matches.",
-    "no_files": "No logs yet: the server has never started."
+    "no_files": "No logs yet: the server has never started.",
+    "alerts": {
+      "title": "Alerts",
+      "add": "Add an alert",
+      "edit": "Edit",
+      "remove": "Delete",
+      "save": "Save",
+      "lead": "A log line matching a pattern sends a notification, at most once every 5 minutes, to the destinations that ticked “Pattern detected”.",
+      "settings": "Set up notifications",
+      "name": "Name",
+      "name_hint": "Optional",
+      "pattern": "Pattern (regular expression)",
+      "remove_question": "Delete the alert “{name}”?",
+      "try": "No line on screen matches. | 1 line on screen matches. | {n} lines on screen match.",
+      "try_server": "This pattern will be checked when saved."
+    }
   },
   "confirm": {
     "cancel": "Cancel"
@@ -428,7 +504,8 @@
       "every6h": "every 6 h",
       "nightly": "every night at {h}:00",
       "weekly": "every {day} at {h}:00",
-      "advanced": "custom schedule ({spec})"
+      "advanced": "custom schedule ({spec})",
+      "hourly": "every hour"
     }
   },
   "backups": {
@@ -496,14 +573,24 @@
       "image_failed": "{server} did not start: {subject} could not be installed.",
       "version_changed": "{server} moved from {from} to {to} (backed up just before).",
       "version_rolled_back": "{server} went back from {from} to {to}.",
-      "version_failed": "{server} could not move to {to}: {reason}"
+      "version_failed": "{server} could not move to {to}: {reason}",
+      "log_pattern": "Alert “{pattern}” on {server}: {line}{more}",
+      "notify_failed": "The notification to “{destination}” could not be sent ({reason_notify}).",
+      "task_done": "Scheduled task on {server}: {command} ran.",
+      "task_done_restart": "{server} restarted (scheduled task).",
+      "task_failed": "The scheduled task of {server} failed ({task_error}).",
+      "task_skipped": "Scheduled task of {server} skipped: the server was not online."
     },
     "action": {
       "auth": {
         "setup": "Admin account created.",
         "login": "Signed in.",
         "login_failed": "Sign-in attempt refused.",
-        "logout": "Signed out."
+        "logout": "Signed out.",
+        "oidc_login": "Signed in with SSO.",
+        "oidc_link": "You linked your SSO account.",
+        "oidc_unlink": "You unlinked your SSO account.",
+        "oidc_refused": "SSO sign-in refused: another account tried."
       },
       "server": {
         "create": "You created {target}.",
@@ -524,10 +611,16 @@
         "restore": "You restored {target}.",
         "mods": "You changed the mods of {target}.",
         "version": "You changed the version of {target}.",
-        "version_rollback": "You took {target} back to its previous version."
+        "version_rollback": "You took {target} back to its previous version.",
+        "player_action": "You acted on a player of {target}.",
+        "log_pattern": "You changed the alerts of {target}.",
+        "task": "You changed the scheduled tasks of {target}."
       },
       "backup": {
         "delete_archive": "You erased the archive of {target}."
+      },
+      "settings": {
+        "update": "You changed Warden’s settings."
       }
     },
     "backup_what": {
@@ -536,6 +629,21 @@
       "safety": "Safety backup",
       "other": "Backup",
       "upgrade": "Backup before a version change"
+    },
+    "notify_reason": {
+      "timeout": "timed out",
+      "dns": "address not found",
+      "refused": "connection refused",
+      "tls": "certificate refused",
+      "network": "network error",
+      "http": "answer {status}"
+    },
+    "pattern_more": " (and {n} more times)",
+    "task_error": {
+      "rcon_failed": "the console does not answer",
+      "server_busy": "the server was busy",
+      "not_found": "server not found",
+      "not_back": "the server did not come back online"
     }
   },
   "mods": {
@@ -641,5 +749,179 @@
     "manual_download_needed_mod": "The author of {subject} forbids automated downloads. Remove it, or get it from Modrinth.",
     "download_page": "Download page",
     "search": "Search {name}"
+  },
+  "tasks": {
+    "title": "Scheduled tasks",
+    "lead": "Warden restarts the server or runs a command at set times, and warns the players in the game first.",
+    "add": "Add a task",
+    "edit": "Edit",
+    "remove": "Delete",
+    "save": "Save",
+    "remove_question": "Delete the task “{name}”?",
+    "enabled": "Enable “{name}”",
+    "restart": "Restart",
+    "command_named": "Command {command}",
+    "next": "next: {at}",
+    "paused": "paused",
+    "action": "Action",
+    "actions": {
+      "restart": "Restart",
+      "command": "Command"
+    },
+    "command": "Command (no /)",
+    "when": "When",
+    "warnings": "Warn the players",
+    "add_delay": "Add",
+    "unit": "Unit",
+    "units": {
+      "min": "min",
+      "s": "s"
+    },
+    "delay": {
+      "h": "{n} h",
+      "min": "{n} min",
+      "s": "{n} s"
+    },
+    "text": "In-game message",
+    "text_hint": "{'{delay}'} becomes the time left.",
+    "default_text": "Server restarting in {delay}"
+  },
+  "settings": {
+    "save": "Save",
+    "copy": "Copy",
+    "copied": "Copied",
+    "locked": "Forced by {env}: change it in Warden’s environment.",
+    "secret_stored": "Secret saved — leave empty to keep it.",
+    "secret_clear": "Clear",
+    "secret_cleared": "Will be cleared on save.",
+    "restart_required": "Restart Warden to apply the listen address or the data folder.",
+    "config_error_line": "warden.yaml was not reloaded (line {line}): {reason} Warden keeps the previous settings.",
+    "config_error": "warden.yaml was not reloaded: {reason} Warden keeps the previous settings.",
+    "sso": {
+      "title": "Sign-in",
+      "lead": "Sign in with an OpenID Connect provider (Pocket ID…). The password always stays available.",
+      "enabled": "Enable SSO sign-in",
+      "issuer": "Provider address (issuer)",
+      "client_id": "Client ID",
+      "client_secret": "Client secret",
+      "display_name": "Display name",
+      "redirect": "Callback address to give the provider",
+      "needs_public_url": "Set Warden’s public address first (General section).",
+      "account": "Your account",
+      "linked": "Linked to your {name} account.",
+      "not_linked": "No account linked: SSO sign-in is not offered yet.",
+      "link": "Link my {name} account",
+      "unlink": "Unlink",
+      "save_first": "Save the settings above first.",
+      "subject_from_file": "The allowed account is set in warden.yaml (oidc.allowed_subject).",
+      "linked_now": "Your account is linked: you can now sign in with it.",
+      "subject": "Identifier"
+    },
+    "notify": {
+      "title": "Notifications",
+      "lead": "Warden tells you outside the interface: Discord, ntfy, Gotify or a webhook.",
+      "language": "Message language",
+      "empty": "No destination yet.",
+      "add": "Add a destination",
+      "edit": "Edit {name}",
+      "remove": "Delete",
+      "remove_question": "Delete the destination “{name}”?",
+      "summary_problems": "problems only",
+      "summary_count": "1 event | {n} events",
+      "type": "Type",
+      "types": {
+        "discord": "Discord",
+        "ntfy": "ntfy",
+        "gotify": "Gotify",
+        "webhook": "Webhook"
+      },
+      "name": "Name",
+      "name_hint": "Friends’ Discord",
+      "url": {
+        "discord": "Discord webhook address",
+        "ntfy": "ntfy server",
+        "gotify": "Gotify server",
+        "webhook": "Webhook address"
+      },
+      "url_hint": {
+        "discord": "https://discord.com/api/webhooks/…",
+        "ntfy": "https://ntfy.sh",
+        "gotify": "https://gotify.example.org",
+        "webhook": "https://example.org/warden"
+      },
+      "topic": "Topic",
+      "token": "Application token",
+      "token_optional": "Access token (optional)",
+      "secret": "Signing secret (optional)",
+      "secret_hint": "To check X-Warden-Signature",
+      "groups": {
+        "problems": "Problems",
+        "activity": "Activity"
+      },
+      "events": {
+        "crash": "Crash",
+        "gave_up": "Restarts given up",
+        "image_failed": "Image failure",
+        "backup_failed": "Backup failed",
+        "restore_failed": "Restore failed",
+        "version_failed": "Version change failed",
+        "log_pattern": "Pattern detected",
+        "lag": "Server lagging",
+        "log_error": "Error in the logs",
+        "task_failed": "Scheduled task failed",
+        "backup_done": "Backup done",
+        "started": "Started (not by you)",
+        "stopped": "Stopped (not by you)"
+      },
+      "test": "Send a test",
+      "test_ok": "Message sent: check that it arrived.",
+      "test_failed": "Failed: {reason}."
+    },
+    "general": {
+      "title": "General",
+      "public_url": "Warden’s public address",
+      "public_url_hint": "The address behind your HTTPS reverse proxy. Used by SSO and notification links.",
+      "ports_min": "First port",
+      "ports_max": "Last port",
+      "retention": "Keep the journal (days)",
+      "memory": "Default memory of new servers (MB)",
+      "types": {
+        "vanilla": "Vanilla",
+        "paper": "Paper",
+        "fabric": "Fabric",
+        "neoforge": "NeoForge",
+        "modpack": "Modpack"
+      }
+    },
+    "errors": {
+      "ports": {
+        "range_invalid": "The port range is not valid (between 1024 and 65535, the first before the last)."
+      },
+      "journal": {
+        "retention_invalid": "The journal must be kept at least 1 day."
+      },
+      "defaults": {
+        "memory_invalid": "The default memory is not valid.",
+        "retention_invalid": "The number of kept backups is not valid."
+      },
+      "server": {
+        "listen_invalid": "The listen address is not valid.",
+        "public_url_invalid": "The public address must start with https:// (or http://), for example https://warden.example.org."
+      },
+      "data": {
+        "id_negative": "UID and GID cannot be negative."
+      },
+      "monitoring": {
+        "interval_invalid": "The mod check interval is not valid."
+      },
+      "env": {
+        "invalid_value": "A WARDEN_… variable has an invalid value."
+      },
+      "config": {
+        "yaml_invalid": "The file is not valid YAML."
+      },
+      "locked": "This setting is forced by {env}."
+    },
+    "secret_placeholder": "Saved secret"
   }
 }

@@ -8,7 +8,8 @@ test.use({ locale: 'fr-FR' })
 test('téléphone : chercher et ajouter un mod, redémarrer, le voir tourner', async ({ page }) => {
   test.setTimeout(20 * 60_000)
   const [name, slug] = ['E2E Mods', 'e2e-mods']
-  await createTyped(page, { name, slug, type: 'fabric', memoryGb: '2' })
+  // A pinned version: a brand-new Minecraft release has no Chunky build for weeks.
+  await createTyped(page, { name, slug, type: 'fabric', version: '26.3', memoryGb: '2' })
   await expect(page.getByTestId('server-sub')).toContainText('aucun mod')
   await page.getByTestId('add-mods').click()
   await expect(page).toHaveURL(new RegExp(`/servers/${slug}/mods$`))

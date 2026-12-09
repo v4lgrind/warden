@@ -9,6 +9,7 @@ import (
 
 	"warden/internal/audit"
 	"warden/internal/auth"
+	"warden/internal/config"
 	"warden/internal/mcversions"
 	"warden/internal/servers"
 )
@@ -25,13 +26,24 @@ type Deps struct {
 	// Servers is nil when Docker was unreachable at startup: server routes answer 503.
 	Servers *servers.Service
 	Catalog *mcversions.Catalog
-	// PublicURL is warden.yaml's server.public_url; its origin is accepted
-	// even when a reverse proxy rewrites the Host header.
-	PublicURL string
+	// Settings is the live warden.yaml. Its server.public_url origin is
+	// accepted even when a reverse proxy rewrites the Host header. Nil in
+	// tests that need no settings.
+	Settings *config.Live
+	// OIDC signs in through the provider set in warden.yaml (nil: no SSO).
+	OIDC *auth.OIDC
+	// Notifier sends the Settings page's test messages (nil: none).
+	Notifier Notifier
+	// FlowKey seals the SSO round-trip cookie (32 bytes, drawn at start
+	// when empty).
+	FlowKey []byte
 }
 
 // NewRouter builds the top-level HTTP handler.
 func NewRouter(d Deps) http.Handler {
+	if len(d.FlowKey) != 32 {
+		d.FlowKey = auth.NewKey()
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "version": d.Version})
@@ -42,6 +54,11 @@ func NewRouter(d Deps) http.Handler {
 		mux.HandleFunc("POST /api/auth/login", d.handleLogin)
 		mux.HandleFunc("POST /api/auth/logout", d.handleLogout)
 		mux.Handle("GET /api/auth/me", requireUser(http.HandlerFunc(d.handleMe)))
+		mux.HandleFunc("GET /api/auth/methods", d.handleAuthMethods)
+		mux.HandleFunc("GET /api/auth/oidc/start", d.handleOIDCStart)
+		mux.HandleFunc("GET /api/auth/oidc/callback", d.handleOIDCCallback)
+		mux.Handle("POST /api/auth/oidc/link", requireUser(http.HandlerFunc(d.handleOIDCLink)))
+		mux.Handle("DELETE /api/auth/oidc/link", requireUser(http.HandlerFunc(d.handleOIDCUnlink)))
 	}
 	protected := func(pattern string, h http.HandlerFunc) { mux.Handle(pattern, requireUser(h)) }
 	protected("GET /api/versions", d.handleVersions)
@@ -68,10 +85,20 @@ func NewRouter(d Deps) http.Handler {
 	protected("GET /api/servers/{id}/logs", d.handleListLogs)
 	protected("GET /api/servers/{id}/logs/{name}", d.handleReadLog)
 	protected("POST /api/servers/{id}/logs/seen", d.handleLogsSeen)
+	protected("GET /api/servers/{id}/log-patterns", d.handleListPatterns)
+	protected("POST /api/servers/{id}/log-patterns", d.handleAddPattern)
+	protected("PUT /api/servers/{id}/log-patterns/{pid}", d.handleUpdatePattern)
+	protected("DELETE /api/servers/{id}/log-patterns/{pid}", d.handleDeletePattern)
+	protected("GET /api/servers/{id}/tasks", d.handleListTasks)
+	protected("POST /api/servers/{id}/tasks", d.handleSaveTask)
+	protected("PUT /api/servers/{id}/tasks/{tid}", d.handleSaveTask)
+	protected("DELETE /api/servers/{id}/tasks/{tid}", d.handleDeleteTask)
 	protected("GET /api/servers/{id}/config", d.handleGetConfig)
 	protected("PATCH /api/servers/{id}/config", d.handlePatchConfig)
 	protected("GET /api/servers/{id}/paper", d.handleGetPaper)
 	protected("PATCH /api/servers/{id}/paper", d.handlePatchPaper)
+	protected("GET /api/servers/{id}/players/online", d.handleOnlinePlayers)
+	protected("POST /api/servers/{id}/players/{name}/{action}", d.handlePlayerAction)
 	protected("GET /api/servers/{id}/lists/{kind}", d.handleGetList)
 	protected("POST /api/servers/{id}/lists/{kind}", d.handleAddToList)
 	protected("DELETE /api/servers/{id}/lists/{kind}/{name}", d.handleRemoveFromList)
@@ -85,6 +112,11 @@ func NewRouter(d Deps) http.Handler {
 	protected("PUT /api/servers/{id}/backups/schedule", d.handlePutSchedule)
 	protected("DELETE /api/servers/{id}/backups/{bid}", d.handleDeleteBackup)
 	protected("POST /api/servers/{id}/backups/{bid}/restore", d.handleRestore)
+	if d.Settings != nil {
+		protected("GET /api/settings", d.handleGetWardenSettings)
+		protected("PATCH /api/settings", d.handlePatchWardenSettings)
+		protected("POST /api/settings/notifications/test", d.handleTestNotification)
+	}
 	protected("GET /api/journal", d.handleJournal)
 	protected("GET /api/backups", d.handleBackupOverview)
 	protected("GET /api/backups/{bid}/download", d.handleDownloadBackup)

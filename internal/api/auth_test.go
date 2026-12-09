@@ -3,10 +3,13 @@ package api_test
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"warden/internal/api"
+	"warden/internal/config"
 )
 
 func TestProtectedRouteRequiresSession(t *testing.T) {
@@ -200,7 +203,15 @@ func TestClientIPBehindTrustedProxy(t *testing.T) {
 
 func TestOriginBehindHostRewritingProxy(t *testing.T) {
 	d, _ := authDeps(t)
-	d.PublicURL = "https://warden.example.com"
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "warden.yaml"), []byte("server:\n  public_url: https://warden.example.com\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := config.Load(dir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.Settings = config.NewLive(loaded, nil)
 	h := api.NewRouter(d)
 	post := func(remote, host string, headers map[string]string) int {
 		hr := httptest.NewRequest("POST", "/api/auth/logout", nil)

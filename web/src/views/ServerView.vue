@@ -14,7 +14,6 @@ import VitalsCard from '@/components/VitalsCard.vue'
 import DangerZone from '@/components/DangerZone.vue'
 import StatePill from '@/components/StatePill.vue'
 import { useServerSubtitle } from '@/composables/subtitle'
-import ComingSoonView from './ComingSoonView.vue'
 import ConfigSection from './ConfigSection.vue'
 import LogsSection from './LogsSection.vue'
 import BackupsSection from './BackupsSection.vue'
@@ -31,15 +30,7 @@ const subtitle = useServerSubtitle()
 // While configuration changes are unsaved, the save bar takes the phone's thumb rail.
 const configDirty = ref(false)
 
-const SECTIONS = [
-  { id: 'overview', milestone: '' },
-  { id: 'config', milestone: '' },
-  { id: 'mods', milestone: '' },
-  { id: 'backups', milestone: '' },
-  { id: 'logs', milestone: '' },
-  { id: 'tasks', milestone: 'J5' },
-  { id: 'players', milestone: '' },
-] as const
+const SECTIONS = [{ id: 'overview' }, { id: 'config' }, { id: 'mods' }, { id: 'backups' }, { id: 'logs' }, { id: 'players' }] as const
 
 const server = computed(() => store.byId(props.id))
 const current = computed(() => SECTIONS.find((s) => s.id === (props.section ?? 'overview')))
@@ -114,7 +105,6 @@ const cause = computed(() => (server.value ? phrase(describeCrash(server.value))
     <PlayersSection v-else-if="current.id === 'players'" :key="`p-${server.id}`" :server="server" />
     <LogsSection v-else-if="current.id === 'logs'" :key="`l-${server.id}`" :server="server" />
     <BackupsSection v-else-if="current.id === 'backups'" :key="`b-${server.id}`" :server="server" />
-    <ComingSoonView v-else-if="current.id !== 'overview'" embedded class="embedded" :title-key="`section.${current.id}`" :milestone="current.milestone" />
 
     <template v-else>
       <p v-if="noModsYet" class="no-mods" data-test="no-mods">
@@ -233,9 +223,6 @@ h1 {
 .tabs a[aria-current='page'] {
   background: var(--ink);
   color: var(--on-ink);
-}
-.embedded {
-  margin: 0;
 }
 .header.is-crashed {
   align-items: center;

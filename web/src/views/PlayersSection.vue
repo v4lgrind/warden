@@ -5,9 +5,13 @@ import { addToList, getList, LIST_KINDS, removeFromList, type ListEntry, type Li
 import type { ServerSummary } from '@/domain/server'
 import { useErrorText } from '@/composables/errors'
 import BaseButton from '@/components/BaseButton.vue'
+import OnlinePlayers from '@/components/OnlinePlayers.vue'
+import { useRoute } from 'vue-router'
 
 const props = defineProps<{ server: ServerSummary }>()
 const errorText = useErrorText()
+const route = useRoute()
+const focus = () => (typeof route.query.player === 'string' ? route.query.player : undefined)
 
 interface ListState {
   entries: ListEntry[]
@@ -61,6 +65,7 @@ async function remove(kind: ListKind, e: ListEntry) {
 
 <template>
   <section class="players-section">
+    <OnlinePlayers v-if="server.state === 'online'" :server="server" :focus="focus()" />
     <p class="effect" data-test="lists-effect">
       {{ server.state === 'online' ? $t('players.effect_now') : $t('players.effect_later') }}
     </p>

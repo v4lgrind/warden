@@ -2,7 +2,7 @@
   <main class="nf" data-test="not-found">
     <h1>{{ $t('not_found.title') }}</h1>
     <p>{{ $t('not_found.body') }}</p>
-    <RouterLink to="/" class="back">{{ $t('coming_soon.back') }}</RouterLink>
+    <RouterLink to="/" class="back">{{ $t('not_found.back') }}</RouterLink>
   </main>
 </template>
 

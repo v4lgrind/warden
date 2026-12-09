@@ -75,13 +75,10 @@
     "fr": "Français",
     "en": "English"
   },
-  "coming_soon": {
-    "body": "Cette partie arrive au jalon {milestone}. En attendant, le reste de l'interface tourne sur des données de démonstration.",
-    "back": "Retour aux serveurs"
-  },
   "not_found": {
     "title": "Page introuvable",
-    "body": "Cette adresse ne mène nulle part. Le serveur a peut-être été supprimé ou renommé."
+    "body": "Cette adresse ne mène nulle part. Le serveur a peut-être été supprimé ou renommé.",
+    "back": "Retour aux serveurs"
   },
   "section": {
     "label": "Sections du serveur",
@@ -90,7 +87,6 @@
     "mods": "Mods",
     "backups": "Sauvegardes",
     "logs": "Logs",
-    "tasks": "Tâches",
     "players": "Joueurs"
   },
   "console": {
@@ -150,7 +146,9 @@
     "login": {
       "title": "Connexion",
       "lead": "Content de te revoir.",
-      "submit": "Se connecter"
+      "submit": "Se connecter",
+      "sso": "Se connecter avec {name}",
+      "or_password": "ou avec le mot de passe"
     }
   },
   "errors": {
@@ -225,7 +223,35 @@
     "bad_request": "La demande est mal formée : recharge la page et réessaie.",
     "no_version_change": "Il n’y a pas de changement de version à annuler.",
     "mod_managed": "Ce fichier vient de l’image Docker : retire ou désactive le mod dans « Mods demandés ».",
-    "version_same": "Le serveur est déjà sur cette version."
+    "version_same": "Le serveur est déjà sur cette version.",
+    "player_offline": "Ce joueur n'est plus connecté.",
+    "target_offline": "Le joueur visé n'est plus connecté.",
+    "target_self": "Choisis un autre joueur que lui-même.",
+    "mode_invalid": "Mode de jeu inconnu.",
+    "text_invalid": "Texte refusé : une seule ligne, sans code couleur (§), 256 caractères au plus.",
+    "action_invalid": "Action inconnue.",
+    "pattern_invalid": "Motif invalide : vérifie la syntaxe de l’expression régulière.",
+    "pattern_too_long": "Motif trop long : 200 caractères au plus.",
+    "pattern_limit": "20 alertes au plus par serveur.",
+    "command_invalid": "Commande invalide : une seule ligne, 1000 caractères au plus.",
+    "warnings_invalid": "Avertissements invalides : 5 au plus, différents, entre 5 secondes et 1 heure.",
+    "warning_text_invalid": "Le message doit contenir {'{delay}'}, tenir sur une ligne et faire 256 caractères au plus.",
+    "sso_unavailable": "La connexion SSO n’est pas disponible : vérifie les réglages.",
+    "sso_needs_public_url": "La connexion SSO a besoin de l’adresse publique de Warden (Réglages).",
+    "sso_refused": "Ce compte n’est pas celui lié à Warden. Connecte-toi avec le mot de passe, puis lie ton compte dans Réglages.",
+    "sso_expired": "La connexion a pris trop de temps ou a été ouverte ailleurs. Recommence.",
+    "sso_failed": "La connexion SSO a échoué. Recommence.",
+    "sso_subject_locked": "Le compte autorisé est fixé dans warden.yaml (oidc.allowed_subject).",
+    "notify_language_invalid": "Langue des notifications inconnue (fr ou en).",
+    "notify_id_invalid": "Identifiant de destination invalide.",
+    "notify_id_duplicate": "Deux destinations ont le même identifiant.",
+    "notify_type_invalid": "Type de destination inconnu.",
+    "notify_url_invalid": "Adresse invalide : elle doit commencer par http:// ou https://.",
+    "notify_topic_required": "Le sujet ntfy est obligatoire.",
+    "notify_token_required": "Le jeton Gotify est obligatoire.",
+    "notify_event_invalid": "Événement inconnu.",
+    "unknown_setting": "Ce réglage ne se change pas depuis la page.",
+    "notify_unavailable": "Les notifications ne sont pas disponibles."
   },
   "danger": {
     "title": "Supprimer ce serveur",
@@ -364,6 +390,41 @@
         "title": "IP bannies",
         "lead": "Aucune connexion depuis ces adresses."
       }
+    },
+    "online": {
+      "title": "En ligne · {n}",
+      "empty": "Personne n’est connecté pour l’instant.",
+      "mode": {
+        "survival": "Survie",
+        "creative": "Créatif",
+        "adventure": "Aventure",
+        "spectator": "Spectateur"
+      },
+      "mode_label": "Mode de jeu",
+      "dimension": {
+        "overworld": "Overworld",
+        "nether": "Nether",
+        "end": "End"
+      },
+      "message": "Message",
+      "message_label": "Message privé à {name}",
+      "send": "Envoyer",
+      "teleport": "Téléporter vers…",
+      "op": "Passer op",
+      "deop": "Retirer op",
+      "whitelist": "Whitelister",
+      "kick": "Expulser",
+      "ban": "Bannir",
+      "reason_optional": "Raison (facultative, vue par le joueur)",
+      "kick_question": "Expulser {name} du serveur ?",
+      "ban_question": "Bannir {name} ? Il ne pourra plus se connecter.",
+      "health": "vie {n}",
+      "no_facts": "Infos indisponibles",
+      "more": "Plus",
+      "more_label": "Plus d’actions pour {name}",
+      "teleport_label": "Téléporter {name} vers…",
+      "kick_menu": "Expulser…",
+      "ban_menu": "Bannir…"
     }
   },
   "files": {
@@ -402,7 +463,22 @@
     "no_error": "Aucune erreur",
     "older": "Lignes plus anciennes",
     "empty": "Aucune ligne ne correspond.",
-    "no_files": "Pas encore de logs : le serveur n’a jamais démarré."
+    "no_files": "Pas encore de logs : le serveur n’a jamais démarré.",
+    "alerts": {
+      "title": "Alertes",
+      "add": "Ajouter une alerte",
+      "edit": "Modifier",
+      "remove": "Supprimer",
+      "save": "Enregistrer",
+      "lead": "Une ligne de log qui correspond à un motif envoie une notification, une fois toutes les 5 minutes au plus, aux destinations qui ont coché « Motif détecté ».",
+      "settings": "Régler les notifications",
+      "name": "Nom",
+      "name_hint": "Facultatif",
+      "pattern": "Motif (expression régulière)",
+      "remove_question": "Supprimer l’alerte « {name} » ?",
+      "try": "Aucune ligne affichée ne correspond. | 1 ligne affichée correspond. | {n} lignes affichées correspondent.",
+      "try_server": "Ce motif sera vérifié à l’enregistrement."
+    }
   },
   "confirm": {
     "cancel": "Annuler"
@@ -428,7 +504,8 @@
       "every6h": "toutes les 6 h",
       "nightly": "chaque nuit à {h} h",
       "weekly": "chaque {day} à {h} h",
-      "advanced": "planning personnalisé ({spec})"
+      "advanced": "planning personnalisé ({spec})",
+      "hourly": "toutes les heures"
     }
   },
   "backups": {
@@ -496,14 +573,24 @@
       "image_failed": "{server} n’a pas démarré : {subject} n’a pas pu être installé.",
       "version_changed": "{server} est passé de {from} à {to} (sauvegardé juste avant).",
       "version_rolled_back": "{server} est revenu de {from} à {to}.",
-      "version_failed": "{server} n’a pas pu passer en {to} : {reason}"
+      "version_failed": "{server} n’a pas pu passer en {to} : {reason}",
+      "log_pattern": "Alerte « {pattern} » sur {server} : {line}{more}",
+      "notify_failed": "La notification vers « {destination} » n’a pas pu partir ({reason_notify}).",
+      "task_done": "Tâche planifiée sur {server} : {command} exécutée.",
+      "task_done_restart": "{server} a redémarré (tâche planifiée).",
+      "task_failed": "La tâche planifiée de {server} a échoué ({task_error}).",
+      "task_skipped": "Tâche planifiée de {server} sautée : le serveur n’était pas en ligne."
     },
     "action": {
       "auth": {
         "setup": "Compte administrateur créé.",
         "login": "Connexion.",
         "login_failed": "Tentative de connexion refusée.",
-        "logout": "Déconnexion."
+        "logout": "Déconnexion.",
+        "oidc_login": "Connexion par SSO.",
+        "oidc_link": "Tu as lié ton compte SSO.",
+        "oidc_unlink": "Tu as délié ton compte SSO.",
+        "oidc_refused": "Connexion SSO refusée : un autre compte a essayé."
       },
       "server": {
         "create": "Tu as créé {target}.",
@@ -524,10 +611,16 @@
         "restore": "Tu as restauré {target}.",
         "mods": "Tu as modifié les mods de {target}.",
         "version": "Tu as changé la version de {target}.",
-        "version_rollback": "Tu as ramené {target} à sa version d’avant."
+        "version_rollback": "Tu as ramené {target} à sa version d’avant.",
+        "player_action": "Tu as agi sur un joueur de {target}.",
+        "log_pattern": "Tu as modifié les alertes de {target}.",
+        "task": "Tu as modifié les tâches planifiées de {target}."
       },
       "backup": {
         "delete_archive": "Tu as effacé l’archive de {target}."
+      },
+      "settings": {
+        "update": "Tu as modifié les réglages de Warden."
       }
     },
     "backup_what": {
@@ -536,6 +629,21 @@
       "safety": "Sauvegarde de sécurité",
       "other": "Sauvegarde",
       "upgrade": "Sauvegarde avant changement de version"
+    },
+    "notify_reason": {
+      "timeout": "délai dépassé",
+      "dns": "adresse introuvable",
+      "refused": "connexion refusée",
+      "tls": "certificat refusé",
+      "network": "erreur réseau",
+      "http": "réponse {status}"
+    },
+    "pattern_more": " (et {n} autres fois)",
+    "task_error": {
+      "rcon_failed": "la console ne répond pas",
+      "server_busy": "le serveur était occupé",
+      "not_found": "serveur introuvable",
+      "not_back": "le serveur n’est pas revenu en ligne"
     }
   },
   "mods": {
@@ -641,5 +749,179 @@
     "manual_download_needed_mod": "L’auteur de {subject} interdit son téléchargement automatique. Retire-le, ou prends-le sur Modrinth.",
     "download_page": "Page de téléchargement",
     "search": "Chercher {name}"
+  },
+  "tasks": {
+    "title": "Tâches planifiées",
+    "lead": "Warden redémarre le serveur ou lance une commande à heure fixe, et prévient les joueurs en jeu avant.",
+    "add": "Ajouter une tâche",
+    "edit": "Modifier",
+    "remove": "Supprimer",
+    "save": "Enregistrer",
+    "remove_question": "Supprimer la tâche « {name} » ?",
+    "enabled": "Activer « {name} »",
+    "restart": "Redémarrage",
+    "command_named": "Commande {command}",
+    "next": "prochaine : {at}",
+    "paused": "en pause",
+    "action": "Action",
+    "actions": {
+      "restart": "Redémarrer",
+      "command": "Commande"
+    },
+    "command": "Commande (sans /)",
+    "when": "Quand",
+    "warnings": "Prévenir les joueurs",
+    "add_delay": "Ajouter",
+    "unit": "Unité",
+    "units": {
+      "min": "min",
+      "s": "s"
+    },
+    "delay": {
+      "h": "{n} h",
+      "min": "{n} min",
+      "s": "{n} s"
+    },
+    "text": "Message en jeu",
+    "text_hint": "{'{delay}'} est remplacé par le temps restant.",
+    "default_text": "Redémarrage du serveur dans {delay}"
+  },
+  "settings": {
+    "save": "Enregistrer",
+    "copy": "Copier",
+    "copied": "Copié",
+    "locked": "Forcé par {env} : change-le dans l’environnement de Warden.",
+    "secret_stored": "Secret enregistré — laisse vide pour le garder.",
+    "secret_clear": "Effacer",
+    "secret_cleared": "Sera effacé à l’enregistrement.",
+    "restart_required": "Redémarre Warden pour appliquer l’adresse d’écoute ou le dossier des données.",
+    "config_error_line": "warden.yaml n’a pas été rechargé (ligne {line}) : {reason} Warden garde les réglages précédents.",
+    "config_error": "warden.yaml n’a pas été rechargé : {reason} Warden garde les réglages précédents.",
+    "sso": {
+      "title": "Connexion",
+      "lead": "Connexion avec un fournisseur OpenID Connect (Pocket ID…). Le mot de passe reste toujours disponible.",
+      "enabled": "Activer la connexion SSO",
+      "issuer": "Adresse du fournisseur (issuer)",
+      "client_id": "Client ID",
+      "client_secret": "Secret du client",
+      "display_name": "Nom affiché",
+      "redirect": "Adresse de retour à donner au fournisseur",
+      "needs_public_url": "Renseigne d’abord l’adresse publique de Warden (section Général).",
+      "account": "Ton compte",
+      "linked": "Lié à ton compte {name}.",
+      "not_linked": "Aucun compte lié : la connexion SSO n’est pas encore proposée.",
+      "link": "Lier mon compte {name}",
+      "unlink": "Délier",
+      "save_first": "Enregistre d’abord les réglages ci-dessus.",
+      "subject_from_file": "Le compte autorisé est fixé dans warden.yaml (oidc.allowed_subject).",
+      "linked_now": "Ton compte est lié : tu peux maintenant te connecter avec.",
+      "subject": "Identifiant"
+    },
+    "notify": {
+      "title": "Notifications",
+      "lead": "Warden te prévient hors de l’interface : Discord, ntfy, Gotify ou un webhook.",
+      "language": "Langue des messages",
+      "empty": "Aucune destination pour l’instant.",
+      "add": "Ajouter une destination",
+      "edit": "Modifier {name}",
+      "remove": "Supprimer",
+      "remove_question": "Supprimer la destination « {name} » ?",
+      "summary_problems": "problèmes seulement",
+      "summary_count": "1 événement | {n} événements",
+      "type": "Type",
+      "types": {
+        "discord": "Discord",
+        "ntfy": "ntfy",
+        "gotify": "Gotify",
+        "webhook": "Webhook"
+      },
+      "name": "Nom",
+      "name_hint": "Discord des amis",
+      "url": {
+        "discord": "Adresse du webhook Discord",
+        "ntfy": "Serveur ntfy",
+        "gotify": "Serveur Gotify",
+        "webhook": "Adresse du webhook"
+      },
+      "url_hint": {
+        "discord": "https://discord.com/api/webhooks/…",
+        "ntfy": "https://ntfy.sh",
+        "gotify": "https://gotify.example.org",
+        "webhook": "https://example.org/warden"
+      },
+      "topic": "Sujet (topic)",
+      "token": "Jeton de l’application",
+      "token_optional": "Jeton d’accès (facultatif)",
+      "secret": "Secret de signature (facultatif)",
+      "secret_hint": "Pour vérifier X-Warden-Signature",
+      "groups": {
+        "problems": "Problèmes",
+        "activity": "Activité"
+      },
+      "events": {
+        "crash": "Plantage",
+        "gave_up": "Relances abandonnées",
+        "image_failed": "Échec de l’image",
+        "backup_failed": "Échec de sauvegarde",
+        "restore_failed": "Échec de restauration",
+        "version_failed": "Échec du changement de version",
+        "log_pattern": "Motif détecté",
+        "lag": "Le serveur rame",
+        "log_error": "Erreur dans les logs",
+        "task_failed": "Échec d’une tâche planifiée",
+        "backup_done": "Sauvegarde terminée",
+        "started": "Démarrage (pas par toi)",
+        "stopped": "Arrêt (pas par toi)"
+      },
+      "test": "Envoyer un test",
+      "test_ok": "Message envoyé : vérifie qu’il est bien arrivé.",
+      "test_failed": "Échec : {reason}."
+    },
+    "general": {
+      "title": "Général",
+      "public_url": "Adresse publique de Warden",
+      "public_url_hint": "L’adresse derrière ton reverse proxy HTTPS. Sert au SSO et aux liens des notifications.",
+      "ports_min": "Premier port",
+      "ports_max": "Dernier port",
+      "retention": "Garder le journal (jours)",
+      "memory": "Mémoire par défaut des nouveaux serveurs (Mo)",
+      "types": {
+        "vanilla": "Vanilla",
+        "paper": "Paper",
+        "fabric": "Fabric",
+        "neoforge": "NeoForge",
+        "modpack": "Modpack"
+      }
+    },
+    "errors": {
+      "ports": {
+        "range_invalid": "La plage de ports n’est pas valide (entre 1024 et 65535, le premier avant le dernier)."
+      },
+      "journal": {
+        "retention_invalid": "Le journal doit être gardé au moins 1 jour."
+      },
+      "defaults": {
+        "memory_invalid": "La mémoire par défaut n’est pas valide.",
+        "retention_invalid": "Le nombre de sauvegardes gardées n’est pas valide."
+      },
+      "server": {
+        "listen_invalid": "L’adresse d’écoute n’est pas valide.",
+        "public_url_invalid": "L’adresse publique doit commencer par https:// (ou http://), par exemple https://warden.example.org."
+      },
+      "data": {
+        "id_negative": "UID et GID ne peuvent pas être négatifs."
+      },
+      "monitoring": {
+        "interval_invalid": "L’intervalle de vérification des mods n’est pas valide."
+      },
+      "env": {
+        "invalid_value": "Une variable WARDEN_… a une valeur invalide."
+      },
+      "config": {
+        "yaml_invalid": "Le fichier n’est pas du YAML valide."
+      },
+      "locked": "Ce réglage est forcé par {env}."
+    },
+    "secret_placeholder": "Secret enregistré"
   }
 }

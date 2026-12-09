@@ -131,6 +131,24 @@ describe('ServerView', () => {
     }
   })
 
+  it('console : champ bloqué tant que la console n’est pas connectée (rien de perdu)', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const w = await mountAt('/servers/survie')
+      const input = w.get('[data-test="console-input"]')
+      expect(input.attributes('disabled')).toBeUndefined()
+      consoleWs().at(-1)!.close(1006)
+      await flushPromises()
+      // Between two connections a command would be dropped: the field waits.
+      expect(input.attributes('disabled')).toBeDefined()
+      await vi.advanceTimersByTimeAsync(1100)
+      await flushPromises()
+      expect(input.attributes('disabled')).toBeUndefined()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('console : session terminée (4401) → retour à la connexion', async () => {
     const { apiEvents } = await import('@/api/client')
     const seen = vi.fn<() => void>()
@@ -229,6 +247,13 @@ describe('ServerView', () => {
     expect(w.text()).not.toContain('J4')
     expect(w.find('.mods-section').exists()).toBe(true)
     expect(w.get('[aria-current="page"][data-test="section-tab"]').text()).toBe('Mods')
+  })
+
+  it('pas d’onglet Tâches : elles vivent dans Configuration › Warden', async () => {
+    const w = await mountAt('/servers/survie')
+    const tabs = w.findAll('[data-test="section-tab"]').map((t) => t.text())
+    expect(tabs).not.toContain('Tâches')
+    expect(w.text()).not.toContain('J5')
   })
 })
 

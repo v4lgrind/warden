@@ -18,6 +18,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"golang.org/x/sync/singleflight"
+
 	"warden/internal/audit"
 	"warden/internal/config"
 	"warden/internal/docker"
@@ -126,7 +128,7 @@ type Service struct {
 	DB      *sql.DB
 	Engine  docker.Engine
 	Catalog *mcversions.Catalog
-	Config  *config.Config
+	Config  *config.Live
 	DataDir string
 	Audit   *audit.Recorder
 	Now     func() time.Time
@@ -152,13 +154,18 @@ type Service struct {
 	mu          sync.Mutex
 	transitions map[string]string
 	players     map[string]cachedPlayers
-	ops         map[string]*job
-	jobs        sync.WaitGroup
-	watches     map[string]*watch    // crash policy memory, per server
-	expected    map[string]time.Time // stop asked for, until this time
-	vitals      map[string]*vitalsHub
-	logWatchers map[string]*logWatcher
-	backupBusy  map[string]bool
+	online      map[string]cachedOnline
+	// onlineFlight shares one in-progress reading of who is online per server.
+	onlineFlight singleflight.Group
+	patternGen   map[string]int  // bumped when a server's alert patterns change
+	taskRuns     map[string]bool // scheduled task slots being run (task id @ slot)
+	ops          map[string]*job
+	jobs         sync.WaitGroup
+	watches      map[string]*watch    // crash policy memory, per server
+	expected     map[string]time.Time // stop asked for, until this time
+	vitals       map[string]*vitalsHub
+	logWatchers  map[string]*logWatcher
+	backupBusy   map[string]bool
 	// schedBusy: when the scheduler first found a due server busy. Only the
 	// scheduler goroutine touches it.
 	schedBusy map[string]time.Time
@@ -414,7 +421,7 @@ func (s *Service) Get(ctx context.Context, id string) (View, error) {
 // Defaults returns the memory defaults per type and the first free port.
 func (s *Service) Defaults(ctx context.Context) (map[string]int, int, error) {
 	port, err := s.freePort(ctx)
-	return s.Config.Defaults.MemoryMB, port, err
+	return s.Config.Get().Defaults.MemoryMB, port, err
 }
 
 // heldPorts returns the host ports published by containers that are not this
@@ -468,7 +475,7 @@ func (s *Service) freePort(ctx context.Context) (int, error) {
 	for p := range held {
 		used[p] = true
 	}
-	for p := s.Config.Ports.Min; p <= s.Config.Ports.Max; p++ {
+	for p := s.Config.Get().Ports.Min; p <= s.Config.Get().Ports.Max; p++ {
 		if !used[p] {
 			return p, nil
 		}
@@ -507,7 +514,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (View, error) {
 		versionField = "pack.mcVersion"
 	}
 	if in.MemoryMB == 0 {
-		in.MemoryMB = s.Config.Defaults.MemoryMB[in.Type]
+		in.MemoryMB = s.Config.Get().Defaults.MemoryMB[in.Type]
 	}
 	if in.Type != "vanilla" && in.Type != "modpack" {
 		// The loader must support this Minecraft version (stable builds only).
@@ -534,7 +541,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (View, error) {
 			return View{}, err
 		}
 	}
-	if in.Port < s.Config.Ports.Min || in.Port > s.Config.Ports.Max {
+	if in.Port < s.Config.Get().Ports.Min || in.Port > s.Config.Get().Ports.Max {
 		return View{}, FieldError{"port", "port_out_of_range"}
 	}
 	// Another container (another program, another Warden) holds this port.
@@ -553,7 +560,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (View, error) {
 		schedule = *in.BackupSchedule
 	}
 	if keep == 0 {
-		keep = s.Config.Defaults.BackupRetention
+		keep = s.Config.Get().Defaults.BackupRetention
 	}
 	if keep == 0 {
 		keep = defaultBackupKeep
@@ -666,8 +673,8 @@ func (s *Service) spec(sv Server, image, rcon string, extra map[string]string) d
 	env := map[string]string{
 		"EULA": "TRUE", "TYPE": strings.ToUpper(sv.Type), "VERSION": sv.MCVersion,
 		"MEMORY":      strconv.Itoa(sv.MemoryMB) + "M",
-		"UID":         strconv.Itoa(s.Config.Data.UID),
-		"GID":         strconv.Itoa(s.Config.Data.GID),
+		"UID":         strconv.Itoa(s.Config.Get().Data.UID),
+		"GID":         strconv.Itoa(s.Config.Get().Data.GID),
 		"ENABLE_RCON": "true", "RCON_PASSWORD": rcon,
 	}
 	var downloads string
@@ -843,7 +850,11 @@ func (s *Service) Stop(ctx context.Context, id string) error {
 }
 
 // Restart stops then starts a server in the background.
-func (s *Service) Restart(ctx context.Context, id string) error {
+func (s *Service) Restart(ctx context.Context, id string) error { return s.restart(ctx, id, true) }
+
+// restart is Restart; audited is false when Warden restarts on its own
+// (a scheduled task), which is not an admin action.
+func (s *Service) restart(ctx context.Context, id string, audited bool) error {
 	sv, err := s.load(ctx, id)
 	if err != nil {
 		return err
@@ -856,7 +867,9 @@ func (s *Service) Restart(ctx context.Context, id string) error {
 		return err
 	}
 	s.setDesired(ctx, id, "running")
-	s.record(ctx, "server.restart", id, nil)
+	if audited {
+		s.record(ctx, "server.restart", id, nil)
+	}
 	s.runJob(id, StateStopping, func(bg context.Context) {
 		s.expectStop(id)
 		_ = s.Engine.Stop(context.WithoutCancel(bg), containerName(id), stopTimeout)
@@ -915,7 +928,7 @@ func (s *Service) Delete(ctx context.Context, id, confirmName string) error {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	for _, q := range []string{`DELETE FROM mod_entries WHERE server_id = ?`, `DELETE FROM version_changes WHERE server_id = ?`, `DELETE FROM servers WHERE id = ?`} {
+	for _, q := range []string{`DELETE FROM mod_entries WHERE server_id = ?`, `DELETE FROM log_patterns WHERE server_id = ?`, `DELETE FROM scheduled_tasks WHERE server_id = ?`, `DELETE FROM version_changes WHERE server_id = ?`, `DELETE FROM servers WHERE id = ?`} {
 		if _, err := tx.ExecContext(ctx, q, id); err != nil {
 			return err
 		}

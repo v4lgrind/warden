@@ -112,11 +112,19 @@ func clientIP(r *http.Request) string {
 	return host
 }
 
+// publicURL is warden.yaml's server.public_url ("" when unset).
+func (d Deps) publicURL() string {
+	if d.Settings == nil {
+		return ""
+	}
+	return d.Settings.Get().Server.PublicURL
+}
+
 // allowedHosts are the hosts a browser Origin may name: the request Host, the
 // public URL's host, and the X-Forwarded-Host set by a trusted proxy.
 func (d Deps) allowedHosts(r *http.Request) []string {
 	hosts := []string{r.Host}
-	if u, err := url.Parse(d.PublicURL); err == nil && u.Host != "" {
+	if u, err := url.Parse(d.publicURL()); err == nil && u.Host != "" {
 		hosts = append(hosts, u.Host)
 	}
 	if fh := r.Header.Get("X-Forwarded-Host"); fh != "" && trustedPeer(r) {

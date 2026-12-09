@@ -23,6 +23,8 @@ const history: string[] = []
 let historyIndex = -1
 let nextId = 0
 let ws: WebSocket | null = null
+// A command typed while the socket is not open would be lost: the field waits.
+const connected = ref(false)
 let retryMs = 1000
 let retryTimer: ReturnType<typeof setTimeout> | undefined
 let closed = false
@@ -41,6 +43,7 @@ function connect() {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws'
   ws = new WebSocket(`${proto}://${location.host}/api/servers/${props.serverId}/console`)
   ws.onopen = () => {
+    connected.value = true
     retryMs = 1000
     // The server resends its backlog on every connection: drop the old copy.
     if (reconnecting) lines.value = lines.value.filter((l) => l.kind !== 'line')
@@ -53,6 +56,7 @@ function connect() {
     else if (m.type === 'error') push(te(`errors.${m.code}`) ? t(`errors.${m.code}`) : t('errors.internal'), 'error')
   }
   ws.onclose = (e: CloseEvent) => {
+    connected.value = false
     if (closed) return
     if (e.code === CLOSE_UNAUTHENTICATED) {
       closed = true
@@ -109,10 +113,10 @@ onBeforeUnmount(() => {
         autocomplete="off"
         spellcheck="false"
         :placeholder="online ? $t('console.placeholder') : $t('console.offline')"
-        :disabled="!online"
+        :disabled="!online || !connected"
         @keydown="recall"
       />
-      <BaseButton type="submit" :disabled="!online || !command.trim()">
+      <BaseButton type="submit" :disabled="!online || !connected || !command.trim()">
         <SendHorizontal :size="18" aria-hidden="true" />
         {{ $t('console.send') }}
       </BaseButton>

@@ -80,7 +80,7 @@ func newEnv(t *testing.T) *env {
 
 	eng := fake.New()
 	svc := &servers.Service{
-		DB: db, Engine: eng, DataDir: dataDir, Config: &cfg.Config,
+		DB: db, Engine: eng, DataDir: dataDir, Config: config.NewLive(cfg, nil),
 		Catalog: &mcversions.Catalog{BaseURL: srv.URL, HTTP: srv.Client(),
 			PaperURL: srv.URL + "/paper", FabricURL: srv.URL + "/fabric", NeoForgeURL: srv.URL + "/neoforge"},
 		Audit: &audit.Recorder{DB: db},

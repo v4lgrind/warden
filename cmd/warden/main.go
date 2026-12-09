@@ -26,6 +26,7 @@ import (
 	"warden/internal/mcversions"
 	"warden/internal/modrinth"
 	"warden/internal/mojang"
+	"warden/internal/notify"
 	"warden/internal/servers"
 	"warden/internal/store"
 	"warden/web"
@@ -64,11 +65,16 @@ func run(ctx context.Context, environ []string, stderr io.Writer) error {
 	}
 	defer func() { _ = db.Close() }()
 
-	go purgeJournal(ctx, stderr, db, cfg.Config.Journal.RetentionDays)
+	live := config.NewLive(cfg, environ)
+	go live.Watch(ctx, func(err error) { _, _ = fmt.Fprintf(stderr, "warden.yaml watch: %v\n", err) })
+	go purgeJournal(ctx, stderr, db, live)
 
 	rec := &audit.Recorder{DB: db}
+	dispatcher := &notify.Dispatcher{DB: db, Settings: live,
+		Log: func(m string) { _, _ = fmt.Fprintln(stderr, "notify:", m) }}
+	go dispatcher.Run(ctx)
 	catalog := &mcversions.Catalog{}
-	svc := newServers(ctx, stderr, db, catalog, &cfg.Config, dataDir, rec)
+	svc := newServers(ctx, stderr, db, catalog, live, dataDir, rec)
 	if svc != nil {
 		defer svc.Wait()
 		// Bring back the servers a reboot of the machine or of Docker stopped.
@@ -96,7 +102,10 @@ func run(ctx context.Context, environ []string, stderr io.Writer) error {
 			LoginLimiter: auth.NewLimiter(5, time.Minute),
 			Servers:      svc,
 			Catalog:      catalog,
-			PublicURL:    cfg.Config.Server.PublicURL,
+			Settings:     live,
+			OIDC:         &auth.OIDC{},
+			Notifier:     dispatcher,
+			FlowKey:      auth.NewKey(),
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
@@ -124,7 +133,7 @@ func run(ctx context.Context, environ []string, stderr io.Writer) error {
 // newServers connects to Docker. When the daemon is unreachable Warden still
 // starts (setup, login, settings work) and server routes answer 503.
 func newServers(ctx context.Context, stderr io.Writer, db *sql.DB, catalog *mcversions.Catalog,
-	cfg *config.Config, dataDir string, rec *audit.Recorder) *servers.Service {
+	cfg *config.Live, dataDir string, rec *audit.Recorder) *servers.Service {
 	eng, err := docker.NewMoby()
 	if err == nil {
 		probeCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
@@ -140,11 +149,11 @@ func newServers(ctx context.Context, stderr io.Writer, db *sql.DB, catalog *mcve
 }
 
 // purgeJournal drops journal entries past retention now, then once a day.
-func purgeJournal(ctx context.Context, stderr io.Writer, db *sql.DB, days int) {
+func purgeJournal(ctx context.Context, stderr io.Writer, db *sql.DB, live *config.Live) {
 	tick := time.NewTicker(24 * time.Hour)
 	defer tick.Stop()
 	for {
-		if err := store.Purge(ctx, db, time.Now().AddDate(0, 0, -days)); err != nil && ctx.Err() == nil {
+		if err := store.Purge(ctx, db, time.Now().AddDate(0, 0, -live.Get().Journal.RetentionDays)); err != nil && ctx.Err() == nil {
 			_, _ = fmt.Fprintf(stderr, "journal purge: %v\n", err)
 		}
 		select {

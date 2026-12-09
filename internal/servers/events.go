@@ -29,6 +29,10 @@ const (
 	EventRestoreDone     = "restore_done"
 	EventRestoreFailed   = "restore_failed"
 	EventSaveOnFailed    = "save_on_failed"
+	EventNotifyFailed    = "notify_failed" // written by package notify: a destination gave up
+	EventTaskDone        = "task_done"
+	EventTaskFailed      = "task_failed"
+	EventTaskSkipped     = "task_skipped" // the server was not online at the slot
 )
 
 // event records something that happened to a server (not an admin action:

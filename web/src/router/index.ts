@@ -4,12 +4,12 @@ import { apiEvents } from '@/api/client'
 import LoginView from '@/views/LoginView.vue'
 import SetupView from '@/views/SetupView.vue'
 import DashboardView from '@/views/DashboardView.vue'
-import ComingSoonView from '@/views/ComingSoonView.vue'
 import NotFoundView from '@/views/NotFoundView.vue'
 import ServerView from '@/views/ServerView.vue'
 import CreateServerView from '@/views/CreateServerView.vue'
 import BackupsView from '@/views/BackupsView.vue'
 import JournalView from '@/views/JournalView.vue'
+import SettingsView from '@/views/SettingsView.vue'
 
 export const routes: RouteRecordRaw[] = [
   { path: '/setup', name: 'setup', component: SetupView, meta: { bare: true, public: true } },
@@ -20,7 +20,7 @@ export const routes: RouteRecordRaw[] = [
   { path: '/servers/:id/:section', name: 'server-section', component: ServerView, props: true },
   { path: '/backups', name: 'backups', component: BackupsView },
   { path: '/journal', name: 'journal', component: JournalView },
-  { path: '/settings', name: 'settings', component: ComingSoonView, props: { titleKey: 'nav.settings', milestone: 'J5' } },
+  { path: '/settings', name: 'settings', component: SettingsView },
   { path: '/:pathMatch(.*)*', name: 'not-found', component: NotFoundView },
 ]
 

@@ -9,6 +9,7 @@ import TextField from '../TextField.vue'
 import SaveBar from './SaveBar.vue'
 import VersionPanel from './VersionPanel.vue'
 import ComposeViewer from './ComposeViewer.vue'
+import ScheduledTasks from './ScheduledTasks.vue'
 
 // Warden's own settings of a server: its name, its RAM, and whether it
 // starts with the machine. Memory takes effect at the next start.
@@ -99,6 +100,7 @@ async function save() {
       </span>
     </label>
     <SaveBar v-if="count" :count="count" :busy="busy" @cancel="cancel" @save="save" />
+    <ScheduledTasks :server-id="server.id" />
     <VersionPanel :server="server" />
     <ComposeViewer :server-id="server.id" />
   </section>

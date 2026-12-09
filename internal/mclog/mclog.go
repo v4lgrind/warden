@@ -25,6 +25,15 @@ type Entry struct {
 // [03Dec2026 14:02:03.123] [main/INFO] [net.minecraft.server.Main/]: msg
 var header = regexp.MustCompile(`^\[([^\]]+)\] \[([^\]]*)/([A-Z]+)\](?: \[[^\]]*\])?:? ?(.*)$`)
 
+// Message is a raw log line without its "[time] [thread/LEVEL]:" header;
+// a line without one comes back as it is.
+func Message(line string) string {
+	if m := header.FindStringSubmatch(line); m != nil {
+		return m[4]
+	}
+	return line
+}
+
 // Assembler builds entries from lines fed one at a time.
 type Assembler struct {
 	cur  *Entry
