@@ -299,6 +299,42 @@ func (s *Service) stillScheduled(ctx context.Context, d dueTask) bool {
 	return err == nil && t.Enabled && t.Schedule == d.Schedule && t.Action == d.Action && t.Command == d.Command
 }
 
+// A scheduled restart succeeds once the server answers again; a modded
+// server may take minutes to start (the health check allows 5).
+const (
+	restartPollEvery = 10 * time.Second
+	restartPolls     = 90 // 15 minutes
+)
+
+var errNotBack = errors.New("servers: server did not come back after a scheduled restart")
+
+// backOnline waits for the restart job to finish, then for the server to be
+// online. It gives up after 15 minutes, or when Warden stops.
+func (s *Service) backOnline(stop context.Context, id string) bool {
+	s.mu.Lock()
+	j := s.ops[id]
+	s.mu.Unlock()
+	if j != nil {
+		select {
+		case <-j.done:
+		case <-stop.Done():
+			return false
+		}
+	}
+	for range restartPolls {
+		if _, ok := s.isOnline(stop, id); ok {
+			return true
+		}
+		select {
+		case <-stop.Done():
+			return false
+		case <-s.delay(restartPollEvery):
+		}
+	}
+	_, ok := s.isOnline(stop, id)
+	return ok
+}
+
 func (s *Service) isOnline(ctx context.Context, id string) (string, bool) {
 	sv, err := s.load(ctx, id)
 	if err != nil {
@@ -339,6 +375,12 @@ func (s *Service) runTask(ctx, stop context.Context, d dueTask, slot time.Time) 
 	var err error
 	if d.Action == "restart" {
 		err = s.restart(ctx, d.serverID, false)
+		if err == nil && !s.backOnline(stop, d.serverID) {
+			if stop.Err() != nil {
+				return
+			}
+			err = errNotBack
+		}
 	} else {
 		out, err = s.rcon(ctx, d.serverID, d.Command)
 	}
@@ -349,6 +391,8 @@ func (s *Service) runTask(ctx, stop context.Context, d dueTask, slot time.Time) 
 			code = "server_busy"
 		case errors.Is(err, ErrNotFound):
 			code = "not_found"
+		case errors.Is(err, errNotBack):
+			code = "not_back"
 		}
 		s.event(ctx, d.serverID, EventTaskFailed, map[string]any{"taskId": d.ID, "action": d.Action, "error": code})
 		return

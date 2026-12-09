@@ -89,6 +89,16 @@ func TestScheduledRestartWarnsThenRestarts(t *testing.T) {
 	}
 	at(clock, time.Date(2026, 12, 4, 3, 55, 30, 0, time.UTC))
 	stopsBefore := e.eng.CallCount("stop warden-survie")
+	startsBefore := e.eng.CallCount("start warden-survie")
+	// The server is healthy again once restarted.
+	e.svc.Delay = func(time.Duration) <-chan time.Time {
+		if e.eng.CallCount("start warden-survie") > startsBefore {
+			e.eng.SetHealth("warden-survie", "healthy")
+		}
+		ch := make(chan time.Time, 1)
+		ch <- time.Time{}
+		return ch
+	}
 	e.tick(t)
 	var says []string
 	for _, c := range got() {
@@ -244,5 +254,23 @@ func TestDeleteForgetsTasks(t *testing.T) {
 	_ = e.svc.DB.QueryRow(`SELECT COUNT(*) FROM scheduled_tasks`).Scan(&n)
 	if n != 0 {
 		t.Fatalf("%d tasks left", n)
+	}
+}
+
+// A scheduled restart whose server never comes back is a failure, not a success.
+func TestScheduledRestartFailsWhenServerDoesNotReturn(t *testing.T) {
+	e, clock, _ := tasked(t)
+	if _, err := e.svc.SaveTask(ctx(), "survie", restartTask()); err != nil {
+		t.Fatal(err)
+	}
+	at(clock, time.Date(2026, 12, 4, 3, 59, 50, 0, time.UTC))
+	e.tick(t) // the fake container stays "starting" after the restart
+	if n := e.events(t, "task_done"); n != 0 {
+		t.Fatalf("task_done = %d for a server that did not come back", n)
+	}
+	var details string
+	_ = e.svc.DB.QueryRow(`SELECT details FROM events WHERE kind = 'task_failed'`).Scan(&details)
+	if !strings.Contains(details, `"error":"not_back"`) {
+		t.Fatalf("task_failed details = %q", details)
 	}
 }
