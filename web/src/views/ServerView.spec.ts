@@ -131,6 +131,24 @@ describe('ServerView', () => {
     }
   })
 
+  it('console : champ bloqué tant que la console n’est pas connectée (rien de perdu)', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const w = await mountAt('/servers/survie')
+      const input = w.get('[data-test="console-input"]')
+      expect(input.attributes('disabled')).toBeUndefined()
+      consoleWs().at(-1)!.close(1006)
+      await flushPromises()
+      // Between two connections a command would be dropped: the field waits.
+      expect(input.attributes('disabled')).toBeDefined()
+      await vi.advanceTimersByTimeAsync(1100)
+      await flushPromises()
+      expect(input.attributes('disabled')).toBeUndefined()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('console : session terminée (4401) → retour à la connexion', async () => {
     const { apiEvents } = await import('@/api/client')
     const seen = vi.fn<() => void>()
