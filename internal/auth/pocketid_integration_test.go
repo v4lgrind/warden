@@ -5,6 +5,7 @@ package auth_test
 import (
 	"encoding/base64"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -55,16 +56,18 @@ func TestPocketIDDiscoveryAndLogin(t *testing.T) {
 	var tok struct {
 		IDToken string `json:"id_token"`
 	}
-	_ = json.NewDecoder(resp.Body).Decode(&tok)
+	raw, _ := io.ReadAll(resp.Body)
 	_ = resp.Body.Close()
+	_ = json.Unmarshal(raw, &tok)
 	parts := strings.Split(tok.IDToken, ".")
 	if len(parts) != 3 {
-		t.Fatalf("token status %d, no id_token", resp.StatusCode)
+		// Seen once in CI (401), never locally: say why next time.
+		t.Fatalf("token status %d, no id_token: %s\npocket-id logs:\n%s", resp.StatusCode, raw, pid.Logs())
 	}
 	payload, _ := base64.RawURLEncoding.DecodeString(parts[1])
-	var raw map[string]any
-	_ = json.Unmarshal(payload, &raw)
-	if raw["sub"] != alex.ID || raw["nonce"] != "nonce-12345678" || raw["iss"] != pid.Issuer || raw["preferred_username"] != "alex" {
-		t.Fatalf("claims = %v", raw)
+	var claims map[string]any
+	_ = json.Unmarshal(payload, &claims)
+	if claims["sub"] != alex.ID || claims["nonce"] != "nonce-12345678" || claims["iss"] != pid.Issuer || claims["preferred_username"] != "alex" {
+		t.Fatalf("claims = %v", claims)
 	}
 }

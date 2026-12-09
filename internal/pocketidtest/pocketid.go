@@ -29,6 +29,13 @@ type Server struct {
 	ClientID string
 	Secret   string
 	apiKey   string
+	name     string
+}
+
+// Logs returns the container's logs, to explain a failure.
+func (s *Server) Logs() string {
+	out, _ := exec.Command("docker", "logs", "--tail", "40", s.name).CombinedOutput()
+	return string(out)
 }
 
 // User is a Pocket ID account.
@@ -58,7 +65,7 @@ func Start(t *testing.T, callbackURLs ...string) *Server {
 	t.Helper()
 	port := freePort(t)
 	name := "warden-test-pocketid-" + random(4)
-	s := &Server{Issuer: fmt.Sprintf("http://localhost:%d", port), apiKey: random(16)}
+	s := &Server{Issuer: fmt.Sprintf("http://localhost:%d", port), apiKey: random(16), name: name}
 	out, err := exec.Command("docker", "run", "-d", "--name", name,
 		"-p", fmt.Sprintf("127.0.0.1:%d:1411", port),
 		"-e", "APP_URL="+s.Issuer, "-e", "ENCRYPTION_KEY="+random(16), "-e", "STATIC_API_KEY="+s.apiKey,
