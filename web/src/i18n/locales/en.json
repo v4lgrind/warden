@@ -642,7 +642,8 @@
     "task_error": {
       "rcon_failed": "the console does not answer",
       "server_busy": "the server was busy",
-      "not_found": "server not found"
+      "not_found": "server not found",
+      "not_back": "the server did not come back online"
     }
   },
   "mods": {
@@ -904,7 +905,8 @@
         "retention_invalid": "The number of kept backups is not valid."
       },
       "server": {
-        "listen_invalid": "The listen address is not valid."
+        "listen_invalid": "The listen address is not valid.",
+        "public_url_invalid": "The public address must start with https:// (or http://), for example https://warden.example.org."
       },
       "data": {
         "id_negative": "UID and GID cannot be negative."

@@ -199,6 +199,8 @@ func TestValidationOfOtherValues(t *testing.T) {
 		{"defaults:\n  backup_retention: 0\n", "defaults.backup_retention", "defaults.retention_invalid", 2},
 		{"monitoring:\n  mod_update_interval: -1h\n", "monitoring.mod_update_interval", "monitoring.interval_invalid", 2},
 		{"journal:\n  retention_days: 0\n", "journal.retention_days", "journal.retention_invalid", 2},
+		// Without a scheme, every link Warden builds (SSO return, notifications) breaks.
+		{"server:\n  public_url: warden.example.org\n", "server.public_url", "server.public_url_invalid", 2},
 	}
 	for _, c := range cases {
 		t.Run(c.path, func(t *testing.T) {
@@ -232,5 +234,23 @@ func TestDefaultModpackMemory(t *testing.T) {
 	_, err = config.Load(writeFile(t, "defaults:\n  memory_mb:\n    modpack: 0\n"), nil)
 	if ve := asValidation(t, err); ve.Path != "defaults.memory_mb.modpack" || ve.Code != "defaults.memory_invalid" {
 		t.Fatalf("ve = %+v", ve)
+	}
+}
+
+// A hand edit that breaks the YAML points to its line, like a bad value does.
+func TestYAMLErrorsCarryTheirLine(t *testing.T) {
+	cases := map[string]int{
+		"server:\n  public_url: https://a.example\nports:\n  min: 25565\n   max: 25600\n": 5,
+		"ports:\n  min: abc\n": 2,
+	}
+	for yml, line := range cases {
+		_, err := config.Load(writeFile(t, yml), nil)
+		ve := asValidation(t, err)
+		if ve.Code != "config.yaml_invalid" || ve.Line != line {
+			t.Errorf("%q: ve = %+v, want line %d", yml, ve, line)
+		}
+		if !strings.Contains(err.Error(), "warden.yaml") {
+			t.Errorf("error lost its file name: %v", err)
+		}
 	}
 }

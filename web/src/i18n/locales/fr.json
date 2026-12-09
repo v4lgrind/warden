@@ -642,7 +642,8 @@
     "task_error": {
       "rcon_failed": "la console ne répond pas",
       "server_busy": "le serveur était occupé",
-      "not_found": "serveur introuvable"
+      "not_found": "serveur introuvable",
+      "not_back": "le serveur n’est pas revenu en ligne"
     }
   },
   "mods": {
@@ -904,7 +905,8 @@
         "retention_invalid": "Le nombre de sauvegardes gardées n’est pas valide."
       },
       "server": {
-        "listen_invalid": "L’adresse d’écoute n’est pas valide."
+        "listen_invalid": "L’adresse d’écoute n’est pas valide.",
+        "public_url_invalid": "L’adresse publique doit commencer par https:// (ou http://), par exemple https://warden.example.org."
       },
       "data": {
         "id_negative": "UID et GID ne peuvent pas être négatifs."

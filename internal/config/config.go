@@ -143,9 +143,27 @@ type ValidationError struct {
 	Line int
 	Code string
 	Env  string
+	// Err is the YAML parser's own message, for a file that does not parse.
+	Err error
+}
+
+func (e *ValidationError) Unwrap() error { return e.Err }
+
+var yamlLine = regexp.MustCompile(`line (\d+):`)
+
+// yamlError turns a parser error into a ValidationError carrying its line.
+func yamlError(err error) error {
+	ve := &ValidationError{Code: "config.yaml_invalid", Err: err}
+	if m := yamlLine.FindStringSubmatch(err.Error()); m != nil {
+		ve.Line, _ = strconv.Atoi(m[1])
+	}
+	return ve
 }
 
 func (e *ValidationError) Error() string {
+	if e.Err != nil {
+		return fmt.Sprintf("%s: %v", fileName, e.Err)
+	}
 	if e.Env != "" {
 		return fmt.Sprintf("%s: %s: %s", e.Env, e.Path, e.Code)
 	}
@@ -181,11 +199,11 @@ func parse(raw []byte, environ []string) (Config, map[string]bool, error) {
 	}
 	var doc yaml.Node
 	if err := yaml.Unmarshal(raw, &doc); err != nil {
-		return cfg, nil, fmt.Errorf("%s: %w", fileName, err)
+		return cfg, nil, yamlError(err)
 	}
 	if doc.Kind != 0 {
 		if err := doc.Decode(&cfg); err != nil {
-			return cfg, nil, fmt.Errorf("%s: %w", fileName, err)
+			return cfg, nil, yamlError(err)
 		}
 	}
 	locked, err := applyEnv(&cfg, environ)
@@ -234,6 +252,9 @@ func validate(cfg *Config, doc *yaml.Node, locked map[string]bool) error {
 	}
 	if _, _, err := net.SplitHostPort(cfg.Server.Listen); err != nil {
 		return fail("server.listen", "server.listen_invalid")
+	}
+	if cfg.Server.PublicURL != "" && !validURL(cfg.Server.PublicURL) {
+		return fail("server.public_url", "server.public_url_invalid")
 	}
 	if cfg.Data.UID < 0 {
 		return fail("data.uid", "data.id_negative")
