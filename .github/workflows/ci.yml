@@ -27,6 +27,7 @@ jobs:
   integration:
     needs: [go]
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-go@v6
@@ -34,7 +35,7 @@ jobs:
           go-version-file: go.mod
       # Real Docker: busybox lifecycle and a real Minecraft server (pulls itzg/minecraft-server).
       - name: Integration tests
-        run: go test -tags integration -timeout 15m ./internal/...
+        run: go test -tags integration -timeout 30m ./internal/...
 
   web:
     runs-on: ubuntu-latest
