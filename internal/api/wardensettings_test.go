@@ -237,3 +237,16 @@ func TestSettingsShowsConfigError(t *testing.T) {
 		time.Sleep(30 * time.Millisecond)
 	}
 }
+
+// The legacy webhook forced by WARDEN_DISCORD_WEBHOOK_URL cannot be cleared:
+// saving the destination list must not try to.
+func TestPatchDestinationsWithEnvLockedLegacyWebhook(t *testing.T) {
+	e := newSettingsEnv(t, "WARDEN_DISCORD_WEBHOOK_URL=https://discord.com/api/webhooks/1/env-token")
+	code, b := e.patch(t, `{"notifications.destinations":[{"name":"Téléphone","type":"ntfy","url":"https://ntfy.sh","topic":"warden","token":"","events":["crash"]}]}`)
+	if code != 200 {
+		t.Fatalf("PATCH %d %s", code, b)
+	}
+	if strings.Contains(b, "env-token") || !strings.Contains(b, `"name":"Téléphone"`) || !strings.Contains(b, `"id":"discord"`) {
+		t.Fatalf("GET after PATCH: %s", b)
+	}
+}

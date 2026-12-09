@@ -233,8 +233,9 @@ func (d Deps) handlePatchWardenSettings(w http.ResponseWriter, r *http.Request) 
 				dests = append(dests, mergeDestination(x, stored))
 			}
 			changes[key] = dests
-			// The J0 single webhook now lives in the list (id "discord").
-			if d.Settings.Get().Discord.WebhookURL != "" {
+			// The J0 single webhook now lives in the list (id "discord"). One
+			// forced by the environment stays: the list shows it under that id.
+			if _, forced := d.Settings.Locked()["discord.webhook_url"]; d.Settings.Get().Discord.WebhookURL != "" && !forced {
 				changes["discord.webhook_url"] = ""
 			}
 			continue
