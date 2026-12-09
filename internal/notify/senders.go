@@ -51,6 +51,13 @@ func Sign(secret, body []byte) string {
 
 var colors = map[string]int{"critical": 0xb23a2e, "warning": 0x946012, "info": 0x276b43}
 
+// markdownChars are what Discord reads as formatting or a masked link.
+var markdownChars = strings.NewReplacer(`\`, `\\`, `*`, `\*`, `_`, `\_`, `~`, `\~`, "`", "\\`",
+	`|`, `\|`, `[`, `\[`, `]`, `\]`, `(`, `\(`, `)`, `\)`, `>`, `\>`, `#`, `\#`)
+
+// escapeMarkdown keeps text from the game (chat, log lines) literal in Discord.
+func escapeMarkdown(s string) string { return markdownChars.Replace(s) }
+
 // Send delivers m to d.
 func Send(ctx context.Context, c *http.Client, d config.Destination, m Message) error {
 	url := d.URL
@@ -58,7 +65,7 @@ func Send(ctx context.Context, c *http.Client, d config.Destination, m Message) 
 	var payload any
 	switch d.Type {
 	case "discord":
-		embed := map[string]any{"title": m.Title, "description": m.Body, "color": colors[m.Severity],
+		embed := map[string]any{"title": m.Title, "description": escapeMarkdown(m.Body), "color": colors[m.Severity],
 			"timestamp": m.Event.At.UTC().Format(time.RFC3339)}
 		if m.URL != "" {
 			embed["url"] = m.URL

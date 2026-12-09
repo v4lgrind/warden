@@ -154,6 +154,21 @@ func TestDiscordNeverMentions(t *testing.T) {
 	}
 }
 
+// A player's chat line in an alert cannot become a clickable masked link.
+func TestDiscordEscapesMarkdownFromTheGame(t *testing.T) {
+	c := newCapture(t)
+	ev := notify.Event{Kind: "log_pattern", ServerID: "s", ServerName: "Survie", At: at,
+		Details: map[string]any{"name": "op", "line": "<bob> [free op](https://evil.example) **now**"}}
+	if err := send(t, config.Destination{Type: "discord", URL: c.srv.URL}, notify.Render(ev, "fr", "")); err != nil {
+		t.Fatal(err)
+	}
+	desc := c.json(t)["embeds"].([]any)[0].(map[string]any)["description"].(string)
+	if strings.Contains(desc, "[free op](") || strings.Contains(desc, "**now**") ||
+		!strings.Contains(desc, `\[free op\]\(https://evil.example\)`) {
+		t.Fatalf("description = %q", desc)
+	}
+}
+
 func TestNtfyPayload(t *testing.T) {
 	c := newCapture(t)
 	m := notify.Render(crashEvent(), "fr", "https://mc.example.org")
