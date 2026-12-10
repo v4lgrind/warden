@@ -49,4 +49,14 @@ import UserMenu from './UserMenu.vue'
     display: none;
   }
 }
+/* Small phones (360-400 px): brand, theme, language and account must fit on one line. */
+@media (max-width: 400px) {
+  .topbar {
+    gap: var(--s-2);
+    padding-inline: var(--s-4);
+  }
+  .brand {
+    font-size: 1.125rem;
+  }
+}
 </style>
