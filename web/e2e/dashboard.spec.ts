@@ -23,9 +23,8 @@ test('rafraîchir une route profonde garde la page (repli SPA)', async ({ page }
 })
 
 test('pas de défilement horizontal, en FR et en EN', async ({ page }) => {
-  // The project's own width, then the smallest common phone (360 px) on the mobile project.
-  const sizes = [page.viewportSize()!]
-  if (sizes[0].width < 720) sizes.push({ width: 360, height: sizes[0].height })
+  // The project's own width, then the smallest common phone (360 px).
+  const sizes = [page.viewportSize()!, { width: 360, height: 780 }]
   for (const size of sizes) {
     await page.setViewportSize(size)
     for (const path of ['/', '/servers/new', '/backups']) {
