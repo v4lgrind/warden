@@ -1,28 +1,27 @@
-# Warden — configuration de l'instance / instance configuration
+# Warden — instance configuration
 #
-# FR : Ce fichier est lu au démarrage. Toute clé peut être surchargée par une
-#      variable d'environnement WARDEN_<CHEMIN> (ex. WARDEN_PORTS_MIN=26000).
-# EN : This file is read at startup. Any key can be overridden by an
-#      environment variable WARDEN_<PATH> (e.g. WARDEN_PORTS_MIN=26000).
+# This file is read at startup and watched: most changes apply without a restart.
+# Any key can be overridden by an environment variable WARDEN_<PATH>
+# (e.g. WARDEN_PORTS_MIN=26000); the Settings page then shows it as locked.
+# Reference: docs/configuration.md
 
-# FR : Interface web de Warden.
-# EN : Warden's web interface.
+# Warden's web interface.
 server:
   listen: ":8080"
-  # FR : URL publique (nécessaire pour le SSO OIDC). / EN : Public URL (required for OIDC SSO).
+  # Public URL, as players' browsers see it (required for SSO and notification links).
   public_url: ""
 
-# FR : UID/GID des fichiers des serveurs Minecraft. / EN : UID/GID owning Minecraft server files.
+# UID/GID owning the Minecraft server files.
 data:
   uid: 1000
   gid: 1000
 
-# FR : Plage de ports attribués aux serveurs Minecraft. / EN : Port range assigned to Minecraft servers.
+# Port range assigned to Minecraft servers.
 ports:
   min: 25565
   max: 25664
 
-# FR : Valeurs proposées à la création d'un serveur. / EN : Defaults offered when creating a server.
+# Defaults offered when creating a server.
 defaults:
   memory_mb:
     vanilla: 2048
@@ -32,41 +31,39 @@ defaults:
     modpack: 6144
   backup_retention: 7
 
-# FR : Clé API CurseForge (gratuite, console.curseforge.com). / EN : CurseForge API key (free, console.curseforge.com).
+# CurseForge API key (free, console.curseforge.com). Not used yet: CurseForge goes through the image.
 curseforge:
   api_key: ""
 
-# FR : Connexion SSO OpenID Connect (ex. Pocket ID). / EN : OpenID Connect SSO login (e.g. Pocket ID).
+# OpenID Connect SSO sign-in (e.g. Pocket ID). Guide: docs/sso.md
 oidc:
   enabled: false
   issuer: ""
   client_id: ""
   client_secret: ""
-  # FR : Seul ce `sub` est accepté comme admin (sinon : bouton « Lier » de la page Réglages).
-  # EN : Only this `sub` is accepted as admin (otherwise: the "Link" button on the Settings page).
+  # Only this `sub` is accepted as admin (otherwise: the "Link" button on the Settings page).
   allowed_subject: ""
-  # FR : Nom du fournisseur sur la page de connexion. / EN : Provider name on the login page.
+  # Provider name on the sign-in page.
   display_name: Pocket ID
 
-# FR : Notifications (Discord, ntfy, Gotify, webhook JSON signé) ; réglables dans la page Réglages.
-# EN : Notifications (Discord, ntfy, Gotify, signed JSON webhook); editable on the Settings page.
-# FR : Format du webhook : docs/webhooks.md. / EN : Webhook format: docs/webhooks.md.
+# Notifications (Discord, ntfy, Gotify, signed JSON webhook); editable on the Settings page.
+# Guide: docs/notifications.md. Webhook format: docs/webhooks.md
 notifications:
-  # FR : Langue des messages (fr, en). / EN : Message language (fr, en).
+  # Message language (fr, en).
   language: fr
-  # FR : Exemple / EN : Example
-  #   - id: amis
-  #     name: Discord des amis
+  # Example:
+  #   - id: friends
+  #     name: Friends Discord
   #     type: discord          # discord | ntfy | gotify | webhook
   #     url: https://discord.com/api/webhooks/…
   #     events: [crash, gave_up, image_failed, backup_failed, restore_failed, version_failed, log_pattern]
   destinations: []
 
-# FR : Surveillance. / EN : Monitoring.
+# Monitoring.
 monitoring:
   mod_update_interval: 6h
 
-# FR : Journal (actions et événements des serveurs). / EN : Journal (actions and server events).
+# Activity log (your actions and server events).
 journal:
-  # FR : Durée de conservation, en jours. / EN : How long entries are kept, in days.
+  # How long entries are kept, in days.
   retention_days: 30
