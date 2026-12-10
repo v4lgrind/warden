@@ -73,3 +73,12 @@ The full picture is in the [specification](spec.md); the visual system (colours,
 - No secret (passwords, tokens, webhook addresses) in logs, API responses, events or error messages.
 - Code, comments and commit messages in English. Commits follow [Conventional Commits](https://www.conventionalcommits.org) (`feat(scope): …`, `fix(scope): …`).
 - Web code style: single quotes, no semicolons (Prettier and ESLint configs in `web/`).
+
+## Releasing
+
+Pushing a tag `vX.Y.Z` runs `.github/workflows/release.yml`: it builds the image for `linux/amd64` and `linux/arm64` (Go cross-compiles, no emulation), pushes it to `ghcr.io/v4lgrind/warden` as `X.Y.Z`, `X.Y` and `latest`, then creates a GitHub release with generated notes.
+
+```sh
+git tag v0.1.0
+git push origin v0.1.0
+```

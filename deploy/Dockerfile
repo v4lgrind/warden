@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1
 
 # 1. Build the web app.
-FROM node:22-alpine AS web
+# Both build stages run on the builder's own platform; Go cross-compiles for the target.
+FROM --platform=$BUILDPLATFORM node:22-alpine AS web
 WORKDIR /src/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
@@ -9,7 +10,7 @@ COPY web/ ./
 RUN npm run build-only
 
 # 2. Build the Go binary with the app embedded (no cgo: static binary).
-FROM golang:1.27-alpine AS go
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS go
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
@@ -18,7 +19,8 @@ COPY internal/ internal/
 COPY web/embed.go web/embed.go
 COPY --from=web /src/web/dist web/dist
 ARG VERSION=0.1.0-dev
-RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /out/warden ./cmd/warden
+ARG TARGETOS TARGETARCH
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /out/warden ./cmd/warden
 
 # 3. Minimal runtime image.
 FROM gcr.io/distroless/static-debian12
