@@ -23,12 +23,18 @@ test('rafraîchir une route profonde garde la page (repli SPA)', async ({ page }
 })
 
 test('pas de défilement horizontal, en FR et en EN', async ({ page }) => {
-  for (const path of ['/', '/servers/new', '/backups']) {
-    for (const lang of ['fr', 'en']) {
-      await page.goto(path)
-      await page.getByTestId(`locale-${lang}`).click()
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
-      expect(overflow, `${path} (${lang})`).toBeLessThanOrEqual(0)
+  // The project's own width, then the smallest common phone (360 px).
+  const sizes = [page.viewportSize()!, { width: 360, height: 780 }]
+  for (const size of sizes) {
+    await page.setViewportSize(size)
+    for (const path of ['/', '/servers/new', '/backups']) {
+      for (const lang of ['fr', 'en']) {
+        await page.goto(path)
+        await page.getByTestId(`locale-${lang}`).click()
+        // A phone widens its layout to fit wide content (innerWidth grows with it): compare to the screen.
+        const width = await page.evaluate(() => document.documentElement.scrollWidth)
+        expect(width, `${path} (${lang}) at ${size.width} px`).toBeLessThanOrEqual(size.width)
+      }
     }
   }
 })
