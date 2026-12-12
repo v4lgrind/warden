@@ -98,6 +98,18 @@ func Start(t *testing.T, callbackURLs ...string) *Server {
 	}
 	s.api(t, "POST", "/api/oidc/clients", map[string]any{"name": "Warden", "callbackURLs": callbackURLs, "isPublic": false}, &client)
 	s.ClientID, s.Secret = client.ID, client.CreatedSecret.Secret
+	// Right after start, Pocket ID can read its settings before they are loaded
+	// and create the client without its automatic secret: add one explicitly.
+	if s.Secret == "" {
+		var created struct {
+			Secret string `json:"secret"`
+		}
+		s.api(t, "POST", "/api/oidc/clients/"+s.ClientID+"/secrets", map[string]any{}, &created)
+		if created.Secret == "" {
+			t.Fatalf("pocket-id gave client %s no secret", s.ClientID)
+		}
+		s.Secret = created.Secret
+	}
 	return s
 }
 

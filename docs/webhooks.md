@@ -1,40 +1,39 @@
-# Webhook JSON de Warden / Warden's JSON webhook
+# Warden's JSON webhook
 
-Une destination de type `webhook` reçoit un `POST` JSON pour chaque événement coché.
-A `webhook` destination receives a JSON `POST` for each ticked event.
+A `webhook` destination receives a JSON `POST` for each ticked event. Set it up in **Settings › Notifications** (see [notifications.md](notifications.md)).
 
-## Corps / Body
+## Body
 
 ```json
 {
   "version": 1,
   "event": "crash",
   "category": "crash",
-  "serverId": "survie",
-  "serverName": "Survie",
-  "title": "Survie a planté",
-  "message": "Le serveur a manqué de mémoire.\nRelance 1 sur 3.",
+  "serverId": "survival",
+  "serverName": "Survival",
+  "title": "Survival crashed",
+  "message": "The server ran out of memory.\nRestart 1 of 3.",
   "severity": "critical",
   "at": "2026-12-07T03:12:00Z",
-  "url": "https://warden.example.org/servers/survie",
+  "url": "https://warden.example.org/servers/survival",
   "details": { "cause": "oom", "attempt": 1, "maxAttempts": 3 }
 }
 ```
 
-- `version` : format du corps ; un changement incompatible l'augmente. / body format; bumped on breaking changes.
-- `event` : le type d'événement du journal (`crash`, `gave_up`, `image_failed`, `backup_failed`, `backup_done`, `restore_failed`, `version_failed`, `log_pattern`, `autostart`, `task_done`, `stopped_ingame`, `lag`, `log_error`, `crash_report`, `task_failed`, ou `test` pour le bouton « Envoyer un test »). / the journal event kind.
-- `category` : la case cochée dans Réglages qui l'a fait partir. / the ticked category that sent it.
-- `severity` : `critical`, `warning` ou `info`.
-- `title`, `message` : texte prêt à afficher, dans la langue réglée (`notifications.language`). / ready-to-show text.
-- `url` : page du serveur, vide sans `server.public_url`. / server page, empty without a public URL.
-- `details` : les données brutes de l'événement ; leur forme peut évoluer. / raw event data; may change.
+- `version`: body format; bumped on breaking changes.
+- `event`: the activity log event kind (`crash`, `gave_up`, `image_failed`, `backup_failed`, `backup_done`, `restore_failed`, `version_failed`, `log_pattern`, `autostart`, `task_done`, `stopped_ingame`, `lag`, `log_error`, `crash_report`, `task_failed`, or `test` for the "Send a test" button).
+- `category`: the ticked category that sent it.
+- `severity`: `critical`, `warning` or `info`.
+- `title`, `message`: ready-to-show text, in the configured language (`notifications.language`).
+- `url`: the server's page; empty without `server.public_url`.
+- `details`: the raw event data; its shape may change.
 
-## En-têtes / Headers
+## Headers
 
-- `X-Warden-Event` : comme `event`.
-- `X-Warden-Signature: sha256=<hex>` : HMAC-SHA256 du corps brut avec le `secret` de la destination, seulement si un secret est réglé. / HMAC-SHA256 of the raw body with the destination's `secret`, only when one is set.
+- `X-Warden-Event`: same as `event`.
+- `X-Warden-Signature: sha256=<hex>`: HMAC-SHA256 of the raw body with the destination's `secret`, only when a secret is set.
 
-## Vérifier la signature / Verify the signature
+## Verify the signature
 
 ```python
 import hashlib, hmac
@@ -44,7 +43,10 @@ def valid(secret: bytes, body: bytes, header: str) -> bool:
     return hmac.compare_digest(expected, header)
 ```
 
-## Livraison / Delivery
+The signature covers the body only, not the time it was sent: a captured request could be replayed. Check `at` and ignore old events if that matters to you.
 
-Warden envoie les événements dans l'ordre, une fois chacun. Une réponse 2xx vaut réception. Une erreur réseau, un 5xx, un 408 ou un 429 (avec `Retry-After`) sont retentés pendant une heure ; un autre 4xx abandonne tout de suite. Un abandon est noté au journal (`notify_failed`).
-Warden sends events in order, once each. A 2xx answer means received. Network errors, 5xx, 408 and 429 (honouring `Retry-After`) are retried for an hour; any other 4xx gives up at once. Giving up is logged in the journal (`notify_failed`).
+## Delivery
+
+Warden sends events in order, **at least once** each. A 2xx answer means received. Network errors, 5xx, 408 and 429 (honouring `Retry-After`) are retried for an hour; any other 4xx gives up at once. Giving up is recorded in the activity log (`notify_failed`).
+
+In rare cases (your endpoint accepted the request but Warden timed out, or Warden restarted mid-send) the same event arrives twice. To ignore duplicates, key on `event` + `serverId` + `at` + `details`.

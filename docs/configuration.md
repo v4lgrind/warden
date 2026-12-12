@@ -1,0 +1,61 @@
+# Configuration
+
+Most settings live in the interface: each server's settings in its **Configuration** tab, and Warden's own settings in the **Settings** page. Behind the Settings page is a plain YAML file you can also edit by hand.
+
+## `warden.yaml`
+
+Warden creates `$WARDEN_DATA_DIR/warden.yaml` on first start from a commented template ([`internal/config/warden.example.yaml`](../internal/config/warden.example.yaml)). It is readable by its owner only (`0600`), since it can hold secrets.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `server.listen` | `:8080` | Address Warden listens on inside its container (restart needed) |
+| `server.public_url` | empty | Public URL, e.g. `https://warden.example.org`. Needed for SSO and for links in notifications. Must start with `http://` or `https://` |
+| `data.uid`, `data.gid` | `1000` | Owner of the Minecraft server files (restart needed) |
+| `ports.min`, `ports.max` | `25565`, `25664` | Port range handed to new servers |
+| `defaults.memory_mb.<type>` | 2048 / 2048 / 3072 / 4096 / 6144 | Memory offered when creating a Vanilla / Paper / Fabric / NeoForge / modpack server |
+| `defaults.backup_retention` | `7` | Scheduled backups kept per server |
+| `oidc.*` | off | Sign-in with an OpenID Connect provider: see [sso.md](sso.md) |
+| `notifications.language` | `fr` | Language of notification messages: `fr` or `en` |
+| `notifications.destinations` | `[]` | Where notifications go: see [notifications.md](notifications.md) |
+| `journal.retention_days` | `30` | How long the activity log is kept |
+| `curseforge.api_key`, `monitoring.mod_update_interval` | — | Reserved for a later version; CurseForge downloads currently go through the image |
+
+### Editing by hand
+
+Warden watches the file. When you save it:
+
+- a valid change applies right away, without a restart, except `server.listen` and `data.*`: the Settings page then says Warden must be restarted;
+- an invalid file is **rejected**: Warden keeps the previous settings and the Settings page shows the error and its line.
+
+When the Settings page saves, it changes only the lines concerned. Your comments, key order and any keys Warden does not know stay as they are.
+
+## Environment variables
+
+Any single value can be forced with an environment variable named `WARDEN_` + its path in capitals, dots replaced by underscores:
+
+| Key | Variable |
+|---|---|
+| `ports.min` | `WARDEN_PORTS_MIN` |
+| `server.public_url` | `WARDEN_SERVER_PUBLIC_URL` |
+| `oidc.client_secret` | `WARDEN_OIDC_CLIENT_SECRET` |
+| `defaults.memory_mb.paper` | `WARDEN_DEFAULTS_MEMORY_MB_PAPER` |
+
+Precedence: built-in defaults < `warden.yaml` < environment. A value forced by the environment shows as locked in the Settings page. Lists (notification destinations) can only be set in the file or the page.
+
+One variable is not a key: `WARDEN_DATA_DIR` says where `warden.yaml` and everything else live, and must be set. The compose file sets it for you.
+
+To pass a variable with compose, add it under `environment:` of the `warden` service in `deploy/compose.yaml`:
+
+```yaml
+    environment:
+      WARDEN_DATA_DIR: ${WARDEN_DATA_DIR:-/srv/warden}
+      WARDEN_OIDC_CLIENT_SECRET: ${OIDC_SECRET}
+```
+
+## Time zone
+
+Scheduled backups and tasks follow the machine's local time, through `/etc/localtime` mounted into the container. To use another zone, add `TZ: Europe/Paris` (for example) under `environment:`.
+
+## Secrets
+
+The OIDC client secret, Discord webhook URLs, ntfy and Gotify tokens and webhook signing secrets are stored in `warden.yaml` (or come from the environment). The interface never sends them back to the browser: it only shows that one is saved. Leave the field empty to keep it; use **Clear** to remove it.
