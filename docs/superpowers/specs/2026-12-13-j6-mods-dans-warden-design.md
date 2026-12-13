@@ -105,7 +105,7 @@ L'utilisateur a maintenant sa propre clé API CurseForge. Il veut que Warden gè
 ### 3.10 Tests
 - Fixtures HTTP enregistrées pour Modrinth et CurseForge (recherche, fichiers, dépendances, empreintes, erreurs 403/429) ; empreinte murmur2 testée sur des vecteurs connus.
 - Unitaires : résolution (stable / bêta, dépendances transitives, conflit de versions, dépendance devenue inutile), `modEnv` figé, migration par empreinte, masquage de la clé (vue compose, fichier compose, erreurs, journal).
-- Intégration vrai Docker : un serveur Fabric avec un mod Modrinth et un mod CurseForge figés, redémarré : les jars installés sont exactement les versions affichées ; mise à jour d'un mod ; changement de version avec un mod désactivé. Les tests CurseForge réels lisent la clé dans `WARDEN_TEST_CURSEFORGE_API_KEY` et sont **ignorés sans elle** (la clé n'est jamais écrite dans le dépôt ni dans un log de test).
+- Intégration vrai Docker : un serveur Fabric avec un mod Modrinth et un mod CurseForge figés, redémarré : les jars installés sont exactement les versions affichées ; mise à jour d'un mod ; changement de version avec un mod désactivé. Les tests CurseForge réels lisent la clé dans `WARDEN_TEST_CURSEFORGE_API_KEY` et sont **ignorés sans elle** (la clé n'est jamais écrite dans le dépôt ni dans un log de test). **Pas de clé en CI** (choix de l'utilisateur) : ils tournent en local seulement, la CI s'appuie sur les fixtures.
 - E2E (bureau + téléphone) : ajouter par la recherche, badge et mise à jour, rapport de version.
 
 ## 4. Laissé au builder
