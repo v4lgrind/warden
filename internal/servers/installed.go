@@ -251,9 +251,11 @@ func classify(sv Server, entries []ModEntry, files []jarFile) []InstalledMod {
 		out[i] = InstalledMod{File: f.name, Enabled: f.enabled, Unreadable: f.err != nil, HasIcon: hasIcon, Meta: m, DependencyOf: []string{}, sha1: f.sum.SHA1}
 	}
 	// The mod id says it best; the file name is the fallback (unreadable jar,
-	// or a Modrinth slug that differs from the mod id).
+	// or a Modrinth slug that differs from the mod id). Warden never renames
+	// an entry's jar: a .jar.disabled one was copied by hand (maybe handed
+	// over to Warden since) and stays with those.
 	for i := range out {
-		if out[i].ID == "" {
+		if out[i].ID == "" || !out[i].Enabled {
 			continue
 		}
 		for _, e := range entries {
@@ -264,7 +266,7 @@ func classify(sv Server, entries []ModEntry, files []jarFile) []InstalledMod {
 		}
 	}
 	for i := range out {
-		if out[i].Origin != "" {
+		if out[i].Origin != "" || !out[i].Enabled {
 			continue
 		}
 		for _, e := range entries {
@@ -278,7 +280,7 @@ func classify(sv Server, entries []ModEntry, files []jarFile) []InstalledMod {
 	for changed := true; changed; {
 		changed = false
 		for i := range out {
-			if out[i].Origin != "" || out[i].ID == "" {
+			if out[i].Origin != "" || out[i].ID == "" || !out[i].Enabled {
 				continue
 			}
 			for _, o := range out {

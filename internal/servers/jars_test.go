@@ -145,3 +145,20 @@ func TestDependencyRowsJarsAreDependencies(t *testing.T) {
 		}
 	}
 }
+
+// A jar copied by hand and handed over to Warden is renamed .disabled: it
+// stays with the jars added by hand, not next to the entry that replaced it.
+func TestDisabledHandJarOfAnEntryStaysManual(t *testing.T) {
+	e := newEnv(t)
+	fabric(t, e)
+	w := added(t, e, "waystones")
+	putJar(t, e, "waystones.jar", fabricJar(t, "waystones", "Waystones", ""))
+	putJar(t, e, "Waystones-old.jar.disabled", fabricJar(t, "waystones", "Waystones", ""))
+	got := installed(t, e)
+	if got["waystones.jar"].Origin != "entry" || got["waystones.jar"].EntryID != w.ID {
+		t.Fatalf("waystones = %+v", got["waystones.jar"])
+	}
+	if m := got["Waystones-old.jar.disabled"]; m.Origin != "manual" || m.EntryID != 0 || m.Pinned != "" {
+		t.Fatalf("old jar = %+v", m)
+	}
+}
