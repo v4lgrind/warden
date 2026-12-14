@@ -344,3 +344,84 @@ func TestDeleteForgetsModsAndVersionHistory(t *testing.T) {
 		}
 	}
 }
+
+func TestModEntryRoundTrip(t *testing.T) {
+	e := versionsEnv(t)
+	list, _ := e.svc.ModEntries(ctx(), "survie")
+	id := list[0].ID
+	if _, err := e.svc.DB.Exec(`UPDATE mod_entries SET project_id = 'AANobbMI', version_id = 'WpLMZKBh', version_label = '0.9.4',
+		version_type = 'beta', incompatible_for = '26.4', update_version_id = 'NEW', update_label = '0.9.5', update_date = '2026-12-01T00:00:00Z' WHERE id = ?`, id); err != nil {
+		t.Fatal(err)
+	}
+	res, _ := e.svc.DB.Exec(`INSERT INTO mod_entries(server_id, source, ref, kind, version_id, added_at) VALUES ('survie', 'modrinth', 'fabric-api:X', 'dependency', 'X', '2026-01-01T00:00:00Z')`)
+	dep, _ := res.LastInsertId()
+	_, _ = e.svc.DB.Exec(`INSERT INTO mod_requires(dependency_id, entry_id) VALUES (?, ?)`, dep, id)
+	list, err := e.svc.ModEntries(ctx(), "survie")
+	if err != nil || len(list) != 2 {
+		t.Fatalf("list = %+v, %v", list, err)
+	}
+	m, d := list[0], list[1]
+	if m.Kind != "entry" || m.ProjectID != "AANobbMI" || m.VersionID != "WpLMZKBh" || m.VersionLabel != "0.9.4" || m.VersionType != "beta" ||
+		m.IncompatibleFor != "26.4" || m.Update == nil || m.Update.VersionID != "NEW" || m.Update.Label != "0.9.5" || m.Update.Date.IsZero() {
+		t.Fatalf("entry = %+v", m)
+	}
+	if d.Kind != "dependency" || len(d.RequiredBy) != 1 || d.RequiredBy[0] != id || len(m.RequiredBy) != 0 {
+		t.Fatalf("dep = %+v", d)
+	}
+}
+
+func TestModsBeforeIncludesPins(t *testing.T) {
+	e := versionsEnv(t)
+	list, _ := e.svc.ModEntries(ctx(), "survie")
+	id := list[0].ID
+	_, _ = e.svc.DB.Exec(`UPDATE mod_entries SET ref = 'sodium:OLD', version_id = 'OLD', version_label = '0.9.3' WHERE id = ?`, id)
+	res, _ := e.svc.DB.Exec(`INSERT INTO mod_entries(server_id, source, ref, kind, version_id, added_at) VALUES ('survie', 'modrinth', 'fabric-api:D', 'dependency', 'D', '2026-01-01T00:00:00Z')`)
+	dep, _ := res.LastInsertId()
+	_, _ = e.svc.DB.Exec(`INSERT INTO mod_requires(dependency_id, entry_id) VALUES (?, ?)`, dep, id)
+	if err := e.svc.ChangeVersion(ctx(), "survie", target("26.3")); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	e.eng.SetHealth("warden-survie", "healthy")
+	// After the change the pins moved and the dependency went away.
+	_, _ = e.svc.DB.Exec(`UPDATE mod_entries SET ref = 'sodium:NEW', version_id = 'NEW' WHERE id = ?`, id)
+	_, _ = e.svc.DB.Exec(`DELETE FROM mod_requires`)
+	_, _ = e.svc.DB.Exec(`DELETE FROM mod_entries WHERE id = ?`, dep)
+	if err := e.svc.Rollback(ctx(), "survie"); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	list, _ = e.svc.ModEntries(ctx(), "survie")
+	if len(list) != 2 || list[0].VersionID != "OLD" || list[0].VersionLabel != "0.9.3" || list[0].Ref != "sodium:OLD" ||
+		list[1].Kind != "dependency" || len(list[1].RequiredBy) != 1 || list[1].RequiredBy[0] != list[0].ID {
+		t.Fatalf("restored = %+v", list)
+	}
+}
+
+func TestDeleteAndRemoveForgetPins(t *testing.T) {
+	e := versionsEnv(t)
+	list, _ := e.svc.ModEntries(ctx(), "survie")
+	id := list[0].ID
+	res, _ := e.svc.DB.Exec(`INSERT INTO mod_entries(server_id, source, ref, kind, added_at) VALUES ('survie', 'modrinth', 'fabric-api:D', 'dependency', 'x')`)
+	dep, _ := res.LastInsertId()
+	_, _ = e.svc.DB.Exec(`INSERT INTO mod_requires(dependency_id, entry_id) VALUES (?, ?)`, dep, id)
+	_, _ = e.svc.DB.Exec(`INSERT INTO jar_ids(server_id, sha1, checked_at) VALUES ('survie', 'abc', 'x')`)
+	if err := e.svc.RemoveMod(ctx(), "survie", id); err != nil {
+		t.Fatal(err)
+	}
+	count := func(q string) (n int) { _ = e.svc.DB.QueryRow(q).Scan(&n); return }
+	if n := count(`SELECT COUNT(*) FROM mod_requires`); n != 0 {
+		t.Fatalf("mod_requires after remove: %d", n)
+	}
+	e.svc.Wait()
+	if err := e.svc.Stop(ctx(), "survie"); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	if err := e.svc.Delete(ctx(), "survie", "Survie"); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(`SELECT COUNT(*) FROM jar_ids`) + count(`SELECT COUNT(*) FROM mod_entries`); n != 0 {
+		t.Fatalf("rows left after delete: %d", n)
+	}
+}

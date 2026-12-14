@@ -52,7 +52,7 @@ func TestOpenAppliesMigrations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v != 8 {
+	if v != 9 {
 		t.Fatalf("version = %d", v)
 	}
 	if _, err := db.Exec(`INSERT INTO audit_events(at, action, target) VALUES ('2026-12-02T10:00:00Z', 'server.start', 'survie')`); err != nil {
@@ -67,7 +67,7 @@ func TestOpenIsIdempotent(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = db.Close() }()
-	if v, _ := goose.GetDBVersion(db); v != 8 {
+	if v, _ := goose.GetDBVersion(db); v != 9 {
 		t.Fatalf("version = %d", v)
 	}
 }
@@ -172,5 +172,34 @@ func TestMigration00008UpDown(t *testing.T) {
 	}
 	if _, err := db.Exec(`SELECT 1 FROM notify_cursors`); err == nil {
 		t.Fatal("notify_cursors still there after down")
+	}
+}
+
+func TestMigration00009UpAndDown(t *testing.T) {
+	db, err := store.Open(filepath.Join(t.TempDir(), "w.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	if _, err := db.Exec(`INSERT INTO mod_entries(server_id, source, ref, added_at, kind, version_id) VALUES ('s', 'modrinth', 'sodium:abc', 'x', 'dependency', 'abc')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO mod_requires(dependency_id, entry_id) VALUES (1, 2)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO mod_entries(server_id, source, ref, added_at, kind) VALUES ('s', 'modrinth', 'x', 'x', 'other')`); err == nil {
+		t.Fatal("kind must be entry or dependency")
+	}
+	if err := goose.DownTo(db, "migrations", 8); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{`SELECT 1 FROM mod_requires`, `SELECT 1 FROM jar_ids`, `SELECT kind FROM mod_entries`, `SELECT mods_pinned FROM servers`, `SELECT kind FROM version_changes`} {
+		if _, err := db.Exec(q); err == nil {
+			t.Fatalf("%q still works after down", q)
+		}
+	}
+	var ref string
+	if err := db.QueryRow(`SELECT ref FROM mod_entries`).Scan(&ref); err != nil || ref != "sodium:abc" {
+		t.Fatalf("row lost on down: %q %v", ref, err)
 	}
 }

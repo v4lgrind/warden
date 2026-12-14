@@ -24,21 +24,101 @@ type ModEntry struct {
 	Fixed   bool      `json:"fixed"`
 	Enabled bool      `json:"enabled"`
 	AddedAt time.Time `json:"addedAt"`
+	// Kind is "entry" (asked for) or "dependency" (added for an entry).
+	Kind string `json:"kind"`
+	// ProjectID and VersionID pin the exact version ("" = not pinned yet).
+	ProjectID    string `json:"projectId"`
+	VersionID    string `json:"versionId"`
+	VersionLabel string `json:"versionLabel"`
+	VersionType  string `json:"versionType"` // release | beta
+	FileName     string `json:"fileName"`
+	// IncompatibleFor is the Minecraft version that disabled the mod ("" = none).
+	IncompatibleFor string `json:"incompatibleFor"`
+	// Update is the newer version found by the last check (nil: none).
+	Update *ModUpdate `json:"update"`
+	// RequiredBy lists the entries that need this dependency.
+	RequiredBy []int64 `json:"requiredBy"`
+}
+
+// ModUpdate is a newer compatible version of a mod.
+type ModUpdate struct {
+	VersionID string    `json:"versionId"`
+	Label     string    `json:"label"`
+	Date      time.Time `json:"date"`
 }
 
 // ErrNotModdable: vanilla servers take no mods (code not_moddable).
 var ErrNotModdable = errors.New("servers: vanilla servers take no mods")
 
-const selectModEntry = `SELECT id, source, ref, label, page_url, fixed, enabled, added_at FROM mod_entries`
+const selectModEntry = `SELECT id, source, ref, label, page_url, fixed, enabled, added_at, kind, project_id, version_id,
+	version_label, version_type, file_name, incompatible_for, update_version_id, update_label, update_date FROM mod_entries`
 
 func scanModEntry(row interface{ Scan(...any) error }) (ModEntry, error) {
 	var m ModEntry
-	var added string
-	if err := row.Scan(&m.ID, &m.Source, &m.Ref, &m.Label, &m.PageURL, &m.Fixed, &m.Enabled, &added); err != nil {
+	var added, upID, upLabel, upDate string
+	if err := row.Scan(&m.ID, &m.Source, &m.Ref, &m.Label, &m.PageURL, &m.Fixed, &m.Enabled, &added, &m.Kind, &m.ProjectID,
+		&m.VersionID, &m.VersionLabel, &m.VersionType, &m.FileName, &m.IncompatibleFor, &upID, &upLabel, &upDate); err != nil {
 		return ModEntry{}, err
 	}
 	m.AddedAt, _ = time.Parse(time.RFC3339Nano, added)
+	if upID != "" {
+		m.Update = &ModUpdate{VersionID: upID, Label: upLabel}
+		m.Update.Date, _ = time.Parse(time.RFC3339Nano, upDate)
+	}
+	m.RequiredBy = []int64{}
 	return m, nil
+}
+
+// insertModEntry writes an entry with its id (when set) and its pins.
+func insertModEntry(ctx context.Context, tx *sql.Tx, server string, m ModEntry) (int64, error) {
+	var id any
+	if m.ID != 0 {
+		id = m.ID
+	}
+	kind := m.Kind
+	if kind == "" {
+		kind = "entry"
+	}
+	var upID, upLabel, upDate string
+	if m.Update != nil {
+		upID, upLabel = m.Update.VersionID, m.Update.Label
+		if !m.Update.Date.IsZero() {
+			upDate = m.Update.Date.UTC().Format(time.RFC3339Nano)
+		}
+	}
+	res, err := tx.ExecContext(ctx, `INSERT INTO mod_entries(id, server_id, source, ref, label, page_url, fixed, enabled, added_at,
+		kind, project_id, version_id, version_label, version_type, file_name, incompatible_for, update_version_id, update_label, update_date)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		id, server, m.Source, m.Ref, m.Label, m.PageURL, m.Fixed, m.Enabled, m.AddedAt.UTC().Format(time.RFC3339Nano),
+		kind, m.ProjectID, m.VersionID, m.VersionLabel, m.VersionType, m.FileName, m.IncompatibleFor, upID, upLabel, upDate)
+	if err != nil {
+		return 0, err
+	}
+	return res.LastInsertId()
+}
+
+// replaceModEntries swaps a server's whole mod list (entries, pins and who requires what).
+func replaceModEntries(ctx context.Context, tx *sql.Tx, server string, entries []ModEntry) error {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM mod_requires WHERE entry_id IN (SELECT id FROM mod_entries WHERE server_id = ?)
+		OR dependency_id IN (SELECT id FROM mod_entries WHERE server_id = ?)`, server, server); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM mod_entries WHERE server_id = ?`, server); err != nil {
+		return err
+	}
+	for _, m := range entries {
+		if _, err := insertModEntry(ctx, tx, server, m); err != nil {
+			return err
+		}
+	}
+	for _, m := range entries {
+		for _, by := range m.RequiredBy {
+			if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO mod_requires(dependency_id, entry_id) VALUES (?, ?)`, m.ID, by); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // ModEntries returns the requested mods, in the order they were added.
@@ -63,7 +143,30 @@ func (s *Service) modEntries(ctx context.Context, id string) ([]ModEntry, error)
 		}
 		out = append(out, m)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	_ = rows.Close()
+	req, err := s.DB.QueryContext(ctx, `SELECT r.dependency_id, r.entry_id FROM mod_requires r
+		JOIN mod_entries e ON e.id = r.dependency_id WHERE e.server_id = ? ORDER BY r.entry_id`, id)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = req.Close() }()
+	byID := make(map[int64]int, len(out))
+	for i, m := range out {
+		byID[m.ID] = i
+	}
+	for req.Next() {
+		var dep, entry int64
+		if err := req.Scan(&dep, &entry); err != nil {
+			return nil, err
+		}
+		if i, ok := byID[dep]; ok {
+			out[i].RequiredBy = append(out[i].RequiredBy, entry)
+		}
+	}
+	return out, req.Err()
 }
 
 // AddMod asks for a mod. Asking again for the same one returns the existing entry.
@@ -134,6 +237,9 @@ func (s *Service) SetModEnabled(ctx context.Context, id string, entryID int64, e
 func (s *Service) RemoveMod(ctx context.Context, id string, entryID int64) error {
 	m, err := s.modEntry(ctx, id, entryID)
 	if err != nil {
+		return err
+	}
+	if _, err := s.DB.ExecContext(ctx, `DELETE FROM mod_requires WHERE entry_id = ? OR dependency_id = ?`, entryID, entryID); err != nil {
 		return err
 	}
 	if _, err := s.DB.ExecContext(ctx, `DELETE FROM mod_entries WHERE id = ?`, entryID); err != nil {

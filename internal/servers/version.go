@@ -389,14 +389,8 @@ func (s *Service) rollback(ctx context.Context, sv Server, c *VersionChange, arc
 		return relaunch(err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.ExecContext(ctx, `DELETE FROM mod_entries WHERE server_id = ?`, id); err != nil {
+	if err := replaceModEntries(ctx, tx, id, entries); err != nil {
 		return relaunch(err)
-	}
-	for _, m := range entries {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO mod_entries(server_id, source, ref, label, page_url, fixed, enabled, added_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-			id, m.Source, m.Ref, m.Label, m.PageURL, m.Fixed, m.Enabled, m.AddedAt.UTC().Format(time.RFC3339Nano)); err != nil {
-			return relaunch(err)
-		}
 	}
 	var pack any
 	if c.fromPack.Valid {
