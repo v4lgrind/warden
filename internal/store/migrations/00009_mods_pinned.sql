@@ -24,7 +24,9 @@ CREATE TABLE jar_ids (
     sha1              TEXT NOT NULL,
     source            TEXT NOT NULL DEFAULT '',
     project_id        TEXT NOT NULL DEFAULT '',
-    version_id        TEXT NOT NULL DEFAULT '',
+    version_id        TEXT NOT NULL DEFAULT '',   -- '' when linked by hand (version unknown)
+    title             TEXT NOT NULL DEFAULT '',
+    version_label     TEXT NOT NULL DEFAULT '',
     linked            INTEGER NOT NULL DEFAULT 0,
     update_version_id TEXT NOT NULL DEFAULT '',
     update_label      TEXT NOT NULL DEFAULT '',

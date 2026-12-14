@@ -37,7 +37,24 @@ type InstalledMod struct {
 	DependencyOf []string `json:"dependencyOf"`
 	Unreadable   bool     `json:"unreadable"`
 	HasIcon      bool     `json:"hasIcon"`
+	// Project: what a hand-copied jar is, recognised by its fingerprint or linked by hand.
+	Project *JarProject `json:"project"`
+	// Pinned is the version Warden pinned for an entry's jar; PinDiffers when
+	// the file on disk is not that version's file (it changes at the next start).
+	Pinned     string `json:"pinned,omitempty"`
+	PinDiffers bool   `json:"pinDiffers"`
 	modmeta.Meta
+	sha1 string
+}
+
+// JarProject is the project a hand-copied jar belongs to.
+type JarProject struct {
+	Source       string     `json:"source"`
+	ProjectID    string     `json:"projectId"`
+	Title        string     `json:"title"`
+	VersionLabel string     `json:"versionLabel"` // "" when linked by hand
+	Linked       bool       `json:"linked"`
+	Update       *ModUpdate `json:"update"`
 }
 
 // ModsView is the Mods tab: what was asked for and what is on disk.
@@ -107,6 +124,9 @@ func (s *Service) Mods(ctx context.Context, id string) (ModsView, error) {
 		return ModsView{}, err
 	}
 	v := ModsView{Entries: entries, Installed: classify(sv, entries, files), Folder: modsFolder(sv)}
+	if err := s.attachJarProjects(ctx, id, v.Installed); err != nil {
+		return ModsView{}, err
+	}
 	var last sql.NullString
 	_ = s.DB.QueryRowContext(ctx, `SELECT last_start_at FROM servers WHERE id = ?`, id).Scan(&last)
 	since := time.Time{}
@@ -220,7 +240,7 @@ func classify(sv Server, entries []ModEntry, files []jarFile) []InstalledMod {
 		m := f.meta
 		hasIcon := m.Icon != nil
 		m.Icon = nil
-		out[i] = InstalledMod{File: f.name, Enabled: f.enabled, Unreadable: f.err != nil, HasIcon: hasIcon, Meta: m, DependencyOf: []string{}}
+		out[i] = InstalledMod{File: f.name, Enabled: f.enabled, Unreadable: f.err != nil, HasIcon: hasIcon, Meta: m, DependencyOf: []string{}, sha1: f.sum.SHA1}
 	}
 	// The mod id says it best; the file name is the fallback (unreadable jar,
 	// or a Modrinth slug that differs from the mod id).
@@ -258,6 +278,17 @@ func classify(sv Server, entries []ModEntry, files []jarFile) []InstalledMod {
 					out[i].Origin, changed = OriginDependency, true
 					break
 				}
+			}
+		}
+	}
+	for i := range out {
+		if out[i].Origin != OriginEntry {
+			continue
+		}
+		for _, e := range entries {
+			if e.ID == out[i].EntryID && e.VersionID != "" {
+				out[i].Pinned = e.VersionLabel
+				out[i].PinDiffers = e.FileName != "" && strings.TrimSuffix(out[i].File, disabledSuffix) != e.FileName
 			}
 		}
 	}

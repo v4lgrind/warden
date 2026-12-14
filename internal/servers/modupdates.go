@@ -93,6 +93,12 @@ func (s *Service) CheckModUpdates(ctx context.Context, id string, manual bool) e
 			entryUpdates[e.ID] = newer(cands, e.VersionID, e.VersionType, e.IncompatibleFor != "")
 		}
 	}
+	if err := s.recognizeJars(ctx, sv); err != nil {
+		if !errors.Is(err, ErrModsUnreachable) {
+			return err
+		}
+		failed["jars"] = true
+	}
 	type jarRow struct{ sha1, source, project, version string }
 	var jarRows []jarRow
 	rows, err := s.DB.QueryContext(ctx, `SELECT sha1, source, project_id, version_id FROM jar_ids WHERE server_id = ? AND project_id != ''`, id)
