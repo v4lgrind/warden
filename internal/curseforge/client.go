@@ -49,6 +49,7 @@ type Mod struct {
 	Slug              string `json:"slug"`
 	Name              string `json:"name"`
 	Summary           string `json:"summary"`
+	Author            string `json:"author"`
 	LogoURL           string `json:"logoUrl"`
 	PageURL           string `json:"pageUrl"`
 	Downloads         int64  `json:"downloads"`
@@ -99,6 +100,9 @@ type apiMod struct {
 	Logo *struct {
 		ThumbnailURL string `json:"thumbnailUrl"`
 	} `json:"logo"`
+	Authors []struct {
+		Name string `json:"name"`
+	} `json:"authors"`
 }
 
 func (m apiMod) mod() Mod {
@@ -106,6 +110,9 @@ func (m apiMod) mod() Mod {
 		ClassID: m.ClassID, PageURL: m.Links.WebsiteURL, AllowDistribution: m.AllowModDistribution == nil || *m.AllowModDistribution}
 	if m.Logo != nil {
 		out.LogoURL = m.Logo.ThumbnailURL
+	}
+	if len(m.Authors) > 0 {
+		out.Author = m.Authors[0].Name
 	}
 	return out
 }

@@ -63,7 +63,9 @@ type ModsView struct {
 	Installed []InstalledMod `json:"installed"`
 	Pending   int            `json:"pending"` // requested since the last start: not running yet
 	LastStart *time.Time     `json:"lastStart"`
-	Folder    string         `json:"folder"` // mods | plugins
+	Folder    string         `json:"folder"`    // mods | plugins
+	CheckedAt *time.Time     `json:"checkedAt"` // last update check (nil: never)
+	CFKey     bool           `json:"cfKey"`     // a CurseForge key is set
 }
 
 // ErrNotManual: the image manages this file; change the request instead (code mod_managed).
@@ -126,6 +128,12 @@ func (s *Service) Mods(ctx context.Context, id string) (ModsView, error) {
 	v := ModsView{Entries: entries, Installed: classify(sv, entries, files), Folder: modsFolder(sv)}
 	if err := s.attachJarProjects(ctx, id, v.Installed); err != nil {
 		return ModsView{}, err
+	}
+	v.CFKey = s.CurseForgeClient() != nil
+	var checked sql.NullString
+	_ = s.DB.QueryRowContext(ctx, `SELECT mods_checked_at FROM servers WHERE id = ?`, id).Scan(&checked)
+	if t, err := time.Parse(time.RFC3339Nano, checked.String); err == nil {
+		v.CheckedAt = &t
 	}
 	var last sql.NullString
 	_ = s.DB.QueryRowContext(ctx, `SELECT last_start_at FROM servers WHERE id = ?`, id).Scan(&last)

@@ -217,6 +217,8 @@
     "mods_distribution_forbidden": "L'auteur de ce mod interdit son téléchargement par d'autres outils que CurseForge : ajoute le jar à la main.",
     "curseforge_key_missing": "Ajoute ta clé CurseForge dans Paramètres pour utiliser CurseForge.",
     "curseforge_key_refused": "CurseForge refuse la clé. Vérifie-la dans Paramètres.",
+    "mods_check_too_soon": "Vérification faite il y a moins d'une minute. Réessaie dans un instant.",
+    "mods_not_recognized": "Warden ne sait pas quel mod est ce jar. Lie-le d'abord à un projet.",
     "pack_required": "Indique le lien ou l’identifiant du modpack.",
     "pack_ref_invalid": "Ce lien n’est pas celui d’un modpack Modrinth ou CurseForge.",
     "pack_not_found": "Modpack introuvable : vérifie le lien.",

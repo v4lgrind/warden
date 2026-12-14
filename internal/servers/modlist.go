@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -428,15 +429,18 @@ func entryKey(m ModEntry, i int) int64 {
 	return int64(-1 - i)
 }
 
-// SearchHit is a Modrinth search result, marked when already asked for.
+// SearchHit is a search result from either site, marked when already asked for.
 type SearchHit struct {
+	Source string `json:"source"`
 	modrinth.Hit
-	Added bool `json:"added"`
+	// Distributable: false when the author forbids other tools to download it (CurseForge).
+	Distributable bool `json:"distributable"`
+	Added         bool `json:"added"`
 }
 
-// SearchMods searches Modrinth for mods (or plugins) that fit the server's
-// loader and Minecraft version.
-func (s *Service) SearchMods(ctx context.Context, id, query string, limit int) ([]SearchHit, error) {
+// SearchMods searches Modrinth or CurseForge for mods (or plugins) that fit
+// the server's loader and Minecraft version.
+func (s *Service) SearchMods(ctx context.Context, id, source, query string, limit int) ([]SearchHit, error) {
 	sv, err := s.load(ctx, id)
 	if err != nil {
 		return nil, err
@@ -445,29 +449,51 @@ func (s *Service) SearchMods(ctx context.Context, id, query string, limit int) (
 	if loader == "" {
 		return nil, ErrNotModdable
 	}
-	projectType := "mod"
-	if loader == "paper" {
-		projectType = "plugin"
-	}
 	if limit <= 0 || limit > 50 {
 		limit = 20
 	}
-	hits, err := s.modrinthClient().Search(ctx, query, loader, sv.MCVersion, projectType, limit)
-	if err != nil {
-		return nil, err
+	var out []SearchHit
+	switch source {
+	case mods.CurseForge:
+		cf := s.CurseForgeClient()
+		if cf == nil {
+			return nil, curseforge.ErrKeyMissing
+		}
+		found, err := cf.Search(ctx, query, loader, sv.MCVersion, loader == "paper", limit)
+		if err != nil {
+			return nil, err
+		}
+		for _, m := range found {
+			out = append(out, SearchHit{Source: mods.CurseForge, Distributable: m.AllowDistribution, Hit: modrinth.Hit{
+				Slug: m.Slug, ProjectID: strconv.FormatInt(m.ID, 10), Title: m.Name, Author: m.Author, Description: m.Summary,
+				IconURL: m.LogoURL, Downloads: m.Downloads}})
+		}
+	default:
+		projectType := "mod"
+		if loader == "paper" {
+			projectType = "plugin"
+		}
+		hits, err := s.modrinthClient().Search(ctx, query, loader, sv.MCVersion, projectType, limit)
+		if err != nil {
+			return nil, err
+		}
+		for _, h := range hits {
+			out = append(out, SearchHit{Source: mods.Modrinth, Hit: h, Distributable: true})
+		}
 	}
 	entries, err := s.modEntries(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]SearchHit, len(hits))
-	for i, h := range hits {
-		out[i] = SearchHit{Hit: h}
+	for i, h := range out {
 		for _, m := range entries {
-			if m.Source == mods.Modrinth && (entrySlug(m) == looseName(h.Slug) || strings.HasPrefix(m.Ref, h.ProjectID)) {
+			if m.Source == h.Source && (m.ProjectID == h.ProjectID || entrySlug(m) == looseName(h.Slug) || strings.HasPrefix(m.Ref, h.ProjectID)) {
 				out[i].Added = true
 			}
 		}
+	}
+	if out == nil {
+		out = []SearchHit{}
 	}
 	return out, nil
 }

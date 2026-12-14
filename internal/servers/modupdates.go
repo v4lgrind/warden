@@ -56,6 +56,7 @@ func (s *Service) CheckModUpdates(ctx context.Context, id string, manual bool) e
 		if t, err := time.Parse(time.RFC3339Nano, at.String); err == nil && s.now().Sub(t) < manualCheckGap {
 			return ErrCheckTooSoon
 		}
+		s.record(ctx, "server.mods", id, map[string]any{"action": "check"})
 	}
 	loader := modLoader(sv)
 	srcs := s.Sources(ctx)

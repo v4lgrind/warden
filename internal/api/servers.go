@@ -104,7 +104,11 @@ func writeServiceError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.As(err, &fe):
 		writeFieldError(w, http.StatusUnprocessableEntity, fe.Code, fe.Field)
-	case errors.Is(err, servers.ErrModsUnreachable):
+	case errors.Is(err, servers.ErrCheckTooSoon):
+		writeError(w, http.StatusTooManyRequests, "mods_check_too_soon")
+	case errors.Is(err, servers.ErrNotRecognized):
+		writeError(w, http.StatusUnprocessableEntity, "mods_not_recognized")
+	case errors.Is(err, servers.ErrModsUnreachable), errors.Is(err, curseforge.ErrUnavailable):
 		writeError(w, http.StatusBadGateway, "mods_api_unreachable")
 	case errors.Is(err, curseforge.ErrKeyRefused):
 		writeError(w, http.StatusBadGateway, "curseforge_key_refused")

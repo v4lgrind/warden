@@ -217,6 +217,8 @@
     "mods_distribution_forbidden": "This mod's author forbids downloads by tools other than CurseForge: add the jar by hand.",
     "curseforge_key_missing": "Add your CurseForge key in Settings to use CurseForge.",
     "curseforge_key_refused": "CurseForge refuses the key. Check it in Settings.",
+    "mods_check_too_soon": "Checked less than a minute ago. Try again in a moment.",
+    "mods_not_recognized": "Warden does not know which mod this jar is. Link it to a project first.",
     "pack_required": "Give the link or id of the modpack.",
     "pack_ref_invalid": "This is not the link of a Modrinth or CurseForge modpack.",
     "pack_not_found": "Modpack not found: check the link.",
