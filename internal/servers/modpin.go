@@ -54,6 +54,18 @@ func projectKey(m ModEntry) string {
 	return m.Source + ":" + entrySlug(m)
 }
 
+// installedDeps are the dependency rows, for ResolveWith: one another source
+// already provides is reused rather than installed twice.
+func installedDeps(entries []ModEntry) []modres.Candidate {
+	out := []modres.Candidate{}
+	for _, e := range entries {
+		if e.Kind == "dependency" {
+			out = append(out, asCandidate(e))
+		}
+	}
+	return out
+}
+
 // asCandidate describes an entry the resolution keeps as it is.
 func asCandidate(m ModEntry) modres.Candidate {
 	slug := m.Ref
@@ -101,7 +113,7 @@ func (s *Service) AddMod(ctx context.Context, id string, ref mods.Ref, label str
 		}
 	}
 	w := wantOf(ref)
-	plan, err := modres.Resolve(ctx, srcs, []modres.Want{w}, have, modLoader(sv), sv.MCVersion)
+	plan, err := modres.ResolveWith(ctx, srcs, []modres.Want{w}, have, installedDeps(entries), modLoader(sv), sv.MCVersion)
 	if err != nil {
 		return ModEntry{}, resolveErr(err, w.Project)
 	}

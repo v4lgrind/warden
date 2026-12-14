@@ -232,3 +232,34 @@ func TestResolveUnknownSource(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+// A dependency already installed from another source (a dependency row, not
+// kept in have) is reused: two Fabric API jars crash the server.
+func TestResolveReusesInstalledDepFromOtherSource(t *testing.T) {
+	mr := source("modrinth", ver("P7dR8mSH", "fapi-mr-new", "release", 0), ver("P7dR8mSH", "fapi-mr-old", "release", 9),
+		ver("lith", "lith-1", "release", 0, "P7dR8mSH"))
+	mr.versions["P7dR8mSH"][0].Slug = "fabric-api"
+	mr.versions["P7dR8mSH"][1].Slug = "fabric-api"
+	way := ver("245755", "10031505", "release", 0, "306612")
+	way.Slug = "waystones"
+	fapi := ver("306612", "fapi-cf", "release", 0)
+	fapi.Slug = "fabric-api"
+	cf := source("curseforge", way, fapi)
+	srcs := map[string]modres.Source{"modrinth": mr, "curseforge": cf}
+	installed := []modres.Candidate{mr.versions["P7dR8mSH"][1]}
+	p, err := modres.ResolveWith(context.Background(), srcs, []modres.Want{{Source: "curseforge", Project: "245755"}}, nil, installed, "fabric", "26.3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Deps) != 0 || !slices.Equal(p.RequiredBy["modrinth:P7dR8mSH"], []string{"curseforge:245755"}) {
+		t.Fatalf("plan = %v %v", ids(p.Deps), p.RequiredBy)
+	}
+	// From the same source, an installed dependency is still re-resolved (newest).
+	p, err = modres.ResolveWith(context.Background(), srcs, []modres.Want{{Source: "modrinth", Project: "lith"}}, nil, installed, "fabric", "26.3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := ids(p.Deps); !slices.Equal(got, []string{"fapi-mr-new"}) {
+		t.Fatalf("deps = %v", got)
+	}
+}

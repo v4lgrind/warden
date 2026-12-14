@@ -122,7 +122,7 @@ func (s *Service) modsCompat(ctx context.Context, sv Server, mc string) (compatP
 				have = append(have, asCandidate(e))
 			}
 		}
-		c.plan, err = modres.Resolve(ctx, srcs, wants, have, loader, mc)
+		c.plan, err = modres.ResolveWith(ctx, srcs, wants, have, installedDeps(entries), loader, mc)
 		if err != nil {
 			return c, resolveErr(err, "")
 		}

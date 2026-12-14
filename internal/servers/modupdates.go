@@ -300,7 +300,7 @@ func (s *Service) planModUpdate(ctx context.Context, id string, entryIDs []int64
 			have = append(have, asCandidate(e))
 		}
 	}
-	u.plan, err = modres.Resolve(ctx, s.Sources(ctx), wants, have, modLoader(sv), sv.MCVersion)
+	u.plan, err = modres.ResolveWith(ctx, s.Sources(ctx), wants, have, installedDeps(u.entries), modLoader(sv), sv.MCVersion)
 	if err != nil {
 		return u, resolveErr(err, "")
 	}

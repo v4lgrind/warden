@@ -105,7 +105,21 @@ type Plan struct {
 // (kept as it is) or in the plan, from any source with the same slug, is not
 // added again.
 func Resolve(ctx context.Context, srcs map[string]Source, want []Want, have []Candidate, loader, mc string) (Plan, error) {
+	return ResolveWith(ctx, srcs, want, have, nil, loader, mc)
+}
+
+// ResolveWith is Resolve, knowing the dependencies already installed. One of
+// them from another source, with the same slug, is reused as it is: the same
+// mod from Modrinth and CurseForge would be two jars, and a crash. From the
+// same source it is resolved again (newest compatible).
+func ResolveWith(ctx context.Context, srcs map[string]Source, want []Want, have, installed []Candidate, loader, mc string) (Plan, error) {
 	p := Plan{RequiredBy: map[string][]string{}}
+	installedSlug := map[string]Candidate{} // lower slug → installed dependency
+	for _, c := range installed {
+		if c.Slug != "" {
+			installedSlug[strings.ToLower(c.Slug)] = c
+		}
+	}
 	byKey := map[string]Candidate{}
 	bySlug := map[string]string{} // lower slug → key
 	known := func(c Candidate) {
@@ -177,8 +191,13 @@ func Resolve(ctx context.Context, srcs map[string]Source, want []Want, have []Ca
 				if err != nil {
 					return Plan{}, err
 				}
+				other, isOther := installedSlug[strings.ToLower(id.Slug)]
+				isOther = isOther && id.Slug != "" && other.Source != c.Source
 				if k, ok := bySlug[strings.ToLower(id.Slug)]; ok && id.Slug != "" {
 					key = k
+				} else if isOther {
+					key = other.Key()
+					known(other)
 				} else {
 					cands, err := src.Candidates(ctx, dep, loader, mc)
 					if err != nil {

@@ -179,7 +179,7 @@ func (s *Service) AdoptJar(ctx context.Context, id, file string) error {
 			have = append(have, asCandidate(e))
 		}
 	}
-	plan, err := modres.Resolve(ctx, s.Sources(ctx), []modres.Want{w}, have, modLoader(sv), sv.MCVersion)
+	plan, err := modres.ResolveWith(ctx, s.Sources(ctx), []modres.Want{w}, have, installedDeps(entries), modLoader(sv), sv.MCVersion)
 	if err != nil {
 		return resolveErr(err, w.Project)
 	}
