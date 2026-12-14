@@ -637,7 +637,7 @@ func (s *Service) insert(ctx context.Context, sv Server, rcon string) (string, e
 		}
 		_, err := s.DB.ExecContext(ctx,
 			`INSERT INTO servers(id, name, type, mc_version, port, memory_mb, rcon_password, created_at, desired_state,
-				backup_schedule, backup_keep, backup_last_slot) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'running', ?, ?, ?)`,
+				backup_schedule, backup_keep, backup_last_slot, mods_pinned) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'running', ?, ?, ?, 1)`,
 			id, sv.Name, sv.Type, sv.MCVersion, sv.Port, sv.MemoryMB, rcon, sv.CreatedAt.Format(time.RFC3339Nano),
 			sv.BackupSchedule, sv.BackupKeep, sv.CreatedAt.Format(time.RFC3339Nano))
 		if err == nil {

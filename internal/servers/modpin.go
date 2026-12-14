@@ -114,7 +114,7 @@ func (s *Service) AddMod(ctx context.Context, id string, ref mods.Ref, label str
 	if label == "" {
 		label = c.Title
 	}
-	eid, err := s.writePlan(ctx, id, entries, plan, map[string]ModEntry{c.Key(): {Label: label, Fixed: ref.Fixed, Kind: "entry"}})
+	eid, err := s.writePlan(ctx, id, entries, plan, map[string]ModEntry{c.Key(): {Label: label, Fixed: ref.Fixed, Kind: "entry"}}, nil)
 	if err != nil {
 		return ModEntry{}, err
 	}
@@ -130,7 +130,8 @@ func (s *Service) AddMod(ctx context.Context, id string, ref mods.Ref, label str
 // listed, and the requirement links are added. extra carries what the plan
 // does not know for an entry (label, lock, kind). It returns the row id of
 // every project key.
-func (s *Service) writePlan(ctx context.Context, id string, entries []ModEntry, plan modres.Plan, extra map[string]ModEntry) (map[string]int64, error) {
+func (s *Service) writePlan(ctx context.Context, id string, entries []ModEntry, plan modres.Plan, extra map[string]ModEntry,
+	also func(*sql.Tx) error) (map[string]int64, error) {
 	rowOf := map[string]int64{}
 	existing := map[string]ModEntry{}
 	for _, e := range entries {
@@ -188,6 +189,11 @@ func (s *Service) writePlan(ctx context.Context, id string, entries []ModEntry, 
 	}
 	for _, c := range plan.Entries {
 		if err := addSourceTx(ctx, tx, id, c.Source); err != nil {
+			return nil, err
+		}
+	}
+	if also != nil {
+		if err := also(tx); err != nil {
 			return nil, err
 		}
 	}

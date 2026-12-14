@@ -1,11 +1,14 @@
 package servers_test
 
 import (
+	"crypto/sha1"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -33,6 +36,8 @@ type modCatalog struct {
 	projects []fakeProject
 	down     atomic.Pointer[[]string]
 	calls    atomic.Int32
+	mu       sync.Mutex
+	hashes   map[string]string // sha1 → version id
 }
 
 var bothMC = []string{"26.2", "26.3"}
@@ -84,7 +89,17 @@ func (c *modCatalog) project(idOrSlug string) (fakeProject, bool) {
 
 func (c *modCatalog) isDown(p fakeProject) bool {
 	d := c.down.Load()
-	return d != nil && (slices.Contains(*d, p.ID) || slices.Contains(*d, p.Slug))
+	return d != nil && (slices.Contains(*d, "*") || slices.Contains(*d, p.ID) || slices.Contains(*d, p.Slug))
+}
+
+// jar writes a mod's jar and makes the catalog recognise its SHA-1 as versionID.
+func (c *modCatalog) jar(t *testing.T, e *env, file, versionID string, content []byte) {
+	t.Helper()
+	putJar(t, e, file, content)
+	sum := sha1.Sum(content)
+	c.mu.Lock()
+	c.hashes[hex.EncodeToString(sum[:])] = versionID
+	c.mu.Unlock()
 }
 
 func apiVersion(p fakeProject, v fakeVersion) map[string]any {
@@ -105,7 +120,7 @@ func jsonList(q string) []string {
 
 func newModCatalog(t *testing.T) *modCatalog {
 	t.Helper()
-	c := &modCatalog{projects: defaultCatalog()}
+	c := &modCatalog{projects: defaultCatalog(), hashes: map[string]string{}}
 	c.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		c.calls.Add(1)
 		parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
@@ -144,6 +159,28 @@ func newModCatalog(t *testing.T) *modCatalog {
 				}
 			}
 			http.NotFound(w, r)
+		case len(parts) == 2 && parts[1] == "version_files" && r.Method == http.MethodPost:
+			if d := c.down.Load(); d != nil && slices.Contains(*d, "*") {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			var in struct{ Hashes []string }
+			_ = json.NewDecoder(r.Body).Decode(&in)
+			out := map[string]any{}
+			c.mu.Lock()
+			for _, h := range in.Hashes {
+				if vid, ok := c.hashes[h]; ok {
+					for _, p := range c.projects {
+						for _, v := range p.Versions {
+							if v.ID == vid {
+								out[h] = apiVersion(p, v)
+							}
+						}
+					}
+				}
+			}
+			c.mu.Unlock()
+			reply(out)
 		case len(parts) == 2 && parts[1] == "projects":
 			out := []map[string]any{}
 			for _, id := range jsonList(r.URL.Query().Get("ids")) {

@@ -93,6 +93,8 @@ type Want struct {
 // Plan is the exact set to install. RequiredBy maps a project key to the
 // keys of the projects that require it (entries and dependencies alike).
 type Plan struct {
+	// Picked holds the version chosen for each Want, in order.
+	Picked     []Candidate
 	Entries    []Candidate
 	Deps       []Candidate
 	RequiredBy map[string][]string
@@ -142,6 +144,7 @@ func Resolve(ctx context.Context, srcs map[string]Source, want []Want, have []Ca
 		if !c.Distributable {
 			return Plan{}, ErrDistribution{Project: c.ProjectID}
 		}
+		p.Picked = append(p.Picked, c)
 		if i, dup := entryAt[c.Key()]; dup {
 			if c.Date.After(p.Entries[i].Date) {
 				p.Entries[i] = c

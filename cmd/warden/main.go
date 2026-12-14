@@ -87,6 +87,7 @@ func run(ctx context.Context, environ []string, stderr io.Writer) error {
 		}
 		go svc.Supervise(ctx)
 		go svc.RunScheduler(ctx)
+		go svc.RunMods(ctx)
 	}
 
 	ln, err := net.Listen("tcp", cfg.Config.Server.Listen)

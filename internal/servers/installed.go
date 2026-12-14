@@ -1,10 +1,14 @@
 package servers
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha1"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"slices"
@@ -12,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"warden/internal/curseforge"
 	"warden/internal/modmeta"
 )
 
@@ -58,7 +63,17 @@ type metaCache struct {
 type cachedMeta struct {
 	meta modmeta.Meta
 	err  error
+	sum  jarSums
 }
+
+// jarSums are the fingerprints mod sites know a file by.
+type jarSums struct {
+	SHA1        string // Modrinth
+	Fingerprint uint32 // CurseForge (murmur2)
+}
+
+// maxHashed: larger files are not fingerprinted (no mod is that big).
+const maxHashed = 256 << 20
 
 var jarMetas = &metaCache{m: map[string]cachedMeta{}}
 
@@ -111,6 +126,7 @@ type jarFile struct {
 	enabled bool
 	meta    modmeta.Meta
 	err     error
+	sum     jarSums
 }
 
 // scanJars reads the regular jar files of the mods folder; links and
@@ -149,7 +165,7 @@ func (s *Service) scanJars(sv Server) ([]jarFile, error) {
 		jf := jarFile{name: name, enabled: strings.HasSuffix(name, ".jar")}
 		key := metaKey(sv.ID, folder+"/"+name, info)
 		seen[key] = true
-		jf.meta, jf.err = s.jarMeta(root, key, folder+"/"+name, info)
+		jf.meta, jf.sum, jf.err = s.jarMeta(root, key, folder+"/"+name, info)
 		out = append(out, jf)
 	}
 	return out, nil
@@ -170,23 +186,30 @@ func (c *metaCache) keep(id string, seen map[string]bool) {
 	}
 }
 
-func (s *Service) jarMeta(root *os.Root, key, rel string, info fs.FileInfo) (modmeta.Meta, error) {
+func (s *Service) jarMeta(root *os.Root, key, rel string, info fs.FileInfo) (modmeta.Meta, jarSums, error) {
 	jarMetas.mu.Lock()
 	c, ok := jarMetas.m[key]
 	jarMetas.mu.Unlock()
 	if ok {
-		return c.meta, c.err
+		return c.meta, c.sum, c.err
 	}
 	f, err := root.Open(rel)
 	if err != nil {
-		return modmeta.Meta{}, err
+		return modmeta.Meta{}, jarSums{}, err
 	}
 	defer func() { _ = f.Close() }()
 	c.meta, c.err = modmeta.Read(f, info.Size(), modmeta.DefaultLimits)
+	if info.Size() <= maxHashed {
+		if b, err := io.ReadAll(io.NewSectionReader(f, 0, info.Size())); err == nil {
+			h := sha1.Sum(b)
+			c.sum.SHA1 = hex.EncodeToString(h[:])
+			c.sum.Fingerprint, _ = curseforge.Fingerprint(bytes.NewReader(b))
+		}
+	}
 	jarMetas.mu.Lock()
 	jarMetas.m[key] = c
 	jarMetas.mu.Unlock()
-	return c.meta, c.err
+	return c.meta, c.sum, c.err
 }
 
 // classify decides where each jar comes from: asked for, a dependency of
@@ -364,7 +387,7 @@ func (s *Service) ModIcon(ctx context.Context, id, file string) ([]byte, error) 
 	if err != nil {
 		return nil, ErrNotFound
 	}
-	meta, err := s.jarMeta(root, metaKey(id, rel, info), rel, info)
+	meta, _, err := s.jarMeta(root, metaKey(id, rel, info), rel, info)
 	if err != nil || meta.Icon == nil {
 		return nil, ErrNotFound
 	}

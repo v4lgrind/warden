@@ -152,8 +152,8 @@ func TestResolveNewestWinsOnConflict(t *testing.T) {
 	m := source("modrinth", ver("A", "a2", "release", 0), ver("A", "a1", "release", 5))
 	p := resolve(t, map[string]modres.Source{"modrinth": m}, []modres.Want{
 		{Source: "modrinth", Project: "A", VersionID: "a1"}, {Source: "modrinth", Project: "A", VersionID: "a2"}})
-	if !slices.Equal(ids(p.Entries), []string{"a2"}) {
-		t.Fatalf("entries = %v", ids(p.Entries))
+	if !slices.Equal(ids(p.Entries), []string{"a2"}) || !slices.Equal(ids(p.Picked), []string{"a1", "a2"}) {
+		t.Fatalf("entries = %v, picked = %v", ids(p.Entries), ids(p.Picked))
 	}
 }
 
