@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api } from '@/api/client'
-import { changeVersion, previewVersion, rollbackVersion, type CompatStatus, type VersionPreview, type VersionTarget } from '@/api/versions'
+import { changeVersion, previewVersion, rollbackVersion, type VersionPreview, type VersionTarget } from '@/api/versions'
 import type { ServerSummary } from '@/domain/server'
 import { useErrorText } from '@/composables/errors'
 import { useFormat } from '@/composables/format'
@@ -100,8 +100,8 @@ const rollback = () =>
   })
 
 const list = (names: string[]) => new Intl.ListFormat(locale.value, { type: 'conjunction' }).format(names)
-// Names of the mods in one compatibility status.
-const named = (status: CompatStatus) => (preview.value?.mods ?? []).filter((m) => m.status === status).map((m) => m.name)
+// Mods the change switches off for lack of a version: the confirm button says how many.
+const disabled = computed(() => (preview.value?.mods ?? []).filter((m) => m.status === 'none').length)
 const rollbackQuestion = computed(() => {
   const c = props.server.versionChange
   return c ? t('version.rollback_question', { when: dateTime(c.at), version: c.from }) : ''
@@ -164,8 +164,17 @@ const rollbackQuestion = computed(() => {
       <div class="summary" data-test="version-summary">
         <p class="lead">{{ $t('version.from_to', { from: preview.from, to: preview.to }) }}</p>
         <p>{{ $t('version.backup_first') }}</p>
-        <p v-if="named('locked').length">{{ $t('version.fixed', { list: list(named('locked')) }, named('locked').length) }}</p>
-        <p v-if="named('unchecked').length">{{ $t('version.manual', { list: list(named('unchecked')) }, named('unchecked').length) }}</p>
+      </div>
+      <div v-if="preview.mods.length" class="compat" data-test="version-mods">
+        <p class="compat-title">{{ $t('version.mods_title') }}</p>
+        <ul>
+          <li v-for="m in preview.mods" :key="m.entryId ?? m.file" :class="`is-${m.status}`" data-test="compat-line">
+            {{ $t(`version.compat.${m.status}`, { name: m.name, from: m.from, to: m.to }) }}
+          </li>
+        </ul>
+        <p v-if="preview.unreachable.length" class="hint" data-test="compat-unreachable">
+          {{ $t('version.unreachable', { list: list(preview.unreachable.map((s) => $t(`mods.source.${s}`))) }, preview.unreachable.length) }}
+        </p>
       </div>
       <div v-if="preview.downgrade" class="downgrade" role="alert" data-test="version-downgrade">
         <p><strong>{{ $t('version.downgrade') }}</strong></p>
@@ -177,7 +186,11 @@ const rollbackQuestion = computed(() => {
           {{ $t('version.rollback', { version: preview.rollbackTo }) }}
         </BaseButton>
         <BaseButton variant="primary" data-test="version-confirm" :loading="busy" @click="confirm">
-          {{ $t('version.confirm', { version: preview.to }) }}
+          {{
+            disabled
+              ? $t('version.confirm_disable', { version: preview.to, n: disabled }, disabled)
+              : $t('version.confirm', { version: preview.to })
+          }}
         </BaseButton>
       </div>
     </div>
@@ -255,6 +268,30 @@ const rollbackQuestion = computed(() => {
 .hint {
   color: var(--ink-2);
   font-size: var(--fs-sm);
+}
+.compat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.compat-title {
+  font-weight: 800;
+}
+.compat ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  margin: 0;
+  padding-left: var(--s-5);
+}
+.compat .is-none {
+  color: var(--bad);
+  font-weight: 700;
+}
+.compat .is-unchecked,
+.compat .is-unreachable,
+.compat .is-locked {
+  color: var(--ink-2);
 }
 .error {
   color: var(--bad);

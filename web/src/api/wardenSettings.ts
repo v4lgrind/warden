@@ -42,6 +42,10 @@ export const getSettings = () => api<WardenSettings>('GET', '/api/settings')
 export const patchSettings = (changes: Record<string, unknown>) => api<WardenSettings>('PATCH', '/api/settings', changes)
 export const testDestination = (destination: DestinationInput) =>
   api<TestResult>('POST', '/api/settings/notifications/test', { destination })
+export type CurseForgeKeyStatus = 'ok' | 'refused' | 'unreachable' | 'missing'
+/** Tests the typed key, or the stored one when key is left out. */
+export const testCurseForgeKey = (key?: string) =>
+  api<{ status: CurseForgeKeyStatus }>('POST', '/api/settings/curseforge/test', key ? { key } : {})
 export const linkSso = () => api<{ url: string }>('POST', '/api/auth/oidc/link')
 export const unlinkSso = () => api('DELETE', '/api/auth/oidc/link')
 export const authMethods = () => api<{ sso: { enabled: boolean; name: string } }>('GET', '/api/auth/methods')

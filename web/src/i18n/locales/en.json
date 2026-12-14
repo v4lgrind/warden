@@ -759,8 +759,6 @@
     "see": "See what changes",
     "from_to": "From {from} to {to}.",
     "backup_first": "Warden stops the server and backs the world up before changing version. You can go back.",
-    "fixed": "{list} is pinned to one version: it will not follow, remove it or change its link. | {list} are pinned to one version: they will not follow, remove them or change their links.",
-    "manual": "{list} was copied by hand: Warden cannot check it works with the new version. | {list} were copied by hand: Warden cannot check they work with the new version.",
     "downgrade": "This is an older version: Minecraft cannot read a world opened by a newer version, it may be damaged.",
     "downgrade_rollback": "To get the world back as it was in {version}, use “Go back to {version}” instead.",
     "confirm": "Move to {version}",
@@ -768,7 +766,17 @@
     "rollback_question": "Go back to {version}? Everything played since {when} will be lost.",
     "pack_target_hint_cf": "The file id: the number at the end of its page address on CurseForge.",
     "pack_mc": "Minecraft version of this pack version",
-    "pack_mc_hint": "CurseForge does not give it without a key: it is written on the file’s page."
+    "pack_mc_hint": "CurseForge does not give it without a key: it is written on the file’s page.",
+    "mods_title": "The mods",
+    "compat": {
+      "follows": "{name}: moves to {to}",
+      "none": "{name}: no compatible version, will be disabled",
+      "locked": "{name}: stays on {from} (locked)",
+      "unchecked": "{name}: cannot be checked",
+      "unreachable": "{name}: site unreachable, keeps its version"
+    },
+    "unreachable": "{list} did not answer: its mods keep their version. | {list} did not answer: their mods keep their version.",
+    "confirm_disable": "Move to {version} and disable {n} mod | Move to {version} and disable {n} mods"
   },
   "compose": {
     "title": "compose.yaml file",
@@ -935,6 +943,20 @@
         "fabric": "Fabric",
         "neoforge": "NeoForge",
         "modpack": "Modpack"
+      },
+      "curseforge": {
+        "title": "CurseForge",
+        "key": "CurseForge API key",
+        "hint": "To search and install CurseForge mods. You create it on the CurseForge console.",
+        "console": "Open the CurseForge console",
+        "stored": "Key saved — leave empty to keep it.",
+        "test": "Test the key",
+        "result": {
+          "ok": "The key works.",
+          "refused": "CurseForge refuses this key.",
+          "unreachable": "CurseForge does not answer. Try again later.",
+          "missing": "No key to test."
+        }
       }
     },
     "errors": {

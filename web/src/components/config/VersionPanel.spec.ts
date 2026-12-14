@@ -47,8 +47,9 @@ describe('VersionPanel', () => {
     expect(calls.find((c) => c.path.endsWith('/version/preview'))?.body).toEqual({ mcVersion: '1.20.4' })
     const text = w.get('[data-test="version-summary"]').text()
     expect(text).toContain('sauvegarde')
-    expect(text).toContain('Lithium')
-    expect(text).toContain('handmade.jar')
+    const mods = w.get('[data-test="version-mods"]').text()
+    expect(mods).toContain('Lithium : reste en 0.15.0 (verrouillé)')
+    expect(mods).toContain('handmade.jar : non vérifiable')
     expect(w.get('[data-test="version-downgrade"]').text()).toContain('plus ancienne')
     expect(w.find('[data-test="version-rollback-instead"]').exists()).toBe(false)
     await w.get('[data-test="version-confirm"]').trigger('click')
@@ -129,5 +130,49 @@ describe('VersionPanel', () => {
     i18n.global.locale.value = 'en'
     const { w } = panel(fabric)
     expect(w.get('[data-test="version-line"]').text()).toBe('Version: 1.21.10')
+  })
+
+  it('une ligne par mod avec son statut, et le bouton dit combien seront désactivés', async () => {
+    const mods = [
+      { name: 'Sodium', entryId: 1, from: '0.9.1', to: '0.9.4', status: 'follows' },
+      { name: 'Only 26.2', entryId: 2, from: '1.0', to: '', status: 'none' },
+      { name: 'Lithium', entryId: 3, from: '0.15.0', to: '', status: 'locked' },
+      { name: 'mystery.jar', file: 'mystery.jar', from: '', to: '', status: 'unchecked' },
+      { name: 'Jei', entryId: 4, from: '19.1', to: '', status: 'unreachable' },
+    ]
+    const { w } = panel(fabric, {
+      'POST /api/servers/test-fabric/version/preview': () => [200, { from: '1.21.10', to: '26.3', downgrade: false, mods, unreachable: ['curseforge'] }],
+    })
+    await w.get('[data-test="version-change"]').trigger('click')
+    await flushPromises()
+    await w.get('select[name="target-version"]').setValue('26.3')
+    await w.get('[data-test="version-preview"]').trigger('click')
+    await flushPromises()
+    const lines = w.findAll('[data-test="compat-line"]').map((l) => l.text())
+    expect(lines).toEqual([
+      'Sodium : passera en 0.9.4',
+      'Only 26.2 : pas de version compatible, sera désactivé',
+      'Lithium : reste en 0.15.0 (verrouillé)',
+      'mystery.jar : non vérifiable',
+      'Jei : site injoignable, garde sa version',
+    ])
+    expect(w.get('[data-test="compat-unreachable"]').text()).toContain('CurseForge')
+    expect(w.get('[data-test="version-confirm"]').text()).toBe('Passer en 26.3 et désactiver 1 mod')
+  })
+
+  it('sans mod désactivé, le bouton reste simple', async () => {
+    const { w } = panel(fabric, {
+      'POST /api/servers/test-fabric/version/preview': () => [
+        200,
+        { from: '1.21.10', to: '26.3', downgrade: false, mods: [{ name: 'Sodium', entryId: 1, from: '0.9.1', to: '0.9.4', status: 'follows' }], unreachable: [] },
+      ],
+    })
+    await w.get('[data-test="version-change"]').trigger('click')
+    await flushPromises()
+    await w.get('select[name="target-version"]').setValue('26.3')
+    await w.get('[data-test="version-preview"]').trigger('click')
+    await flushPromises()
+    expect(w.get('[data-test="version-confirm"]').text()).toBe('Passer en 26.3')
+    expect(w.find('[data-test="compat-unreachable"]').exists()).toBe(false)
   })
 })
