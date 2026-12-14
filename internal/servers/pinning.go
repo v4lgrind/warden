@@ -146,6 +146,7 @@ func linkInstalledDeps(plan *modres.Plan, installed map[string]modres.Candidate)
 			queue = append(queue, k)
 		}
 	}
+	slices.Sort(queue) // a stable order for the rows, hence for the image's list
 	added := map[string]bool{}
 	for len(queue) > 0 {
 		k := queue[0]

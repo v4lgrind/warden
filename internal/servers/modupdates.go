@@ -308,34 +308,57 @@ func (s *Service) planModUpdate(ctx context.Context, id string, entryIDs []int64
 		u.view.Changes = append(u.view.Changes, ModChange{Name: modName(t), From: t.VersionLabel, To: u.plan.Picked[i].Label})
 		u.rebuilt = append(u.rebuilt, t.ID)
 	}
+	rl := relink(u.entries, u.targets, u.plan)
+	u.view.Changes = append(u.view.Changes, rl.changes...)
+	u.view.AddedDeps, u.view.RemovedDeps = rl.added, rl.removedNames
+	u.rebuilt, u.removed = append(u.rebuilt, rl.rebuilt...), rl.removed
+	return u, nil
+}
+
+// relinked is what writing a plan does to the dependencies.
+type relinked struct {
+	rebuilt      []int64 // dependency rows re-resolved: their links are written again
+	removed      []int64 // dependency rows nobody needs any more
+	changes      []ModChange
+	added        []string
+	removedNames []string
+}
+
+// relink compares a plan for the targets with the current list: which
+// dependencies change version, are new, or are left needed by nobody.
+func relink(entries []ModEntry, targets map[int64]bool, plan modres.Plan) relinked {
+	rl := relinked{changes: []ModChange{}, added: []string{}, removedNames: []string{}}
+	byKey := map[string]ModEntry{}
+	keyOf := map[int64]string{}
+	for _, e := range entries {
+		byKey[projectKey(e)] = e
+		keyOf[e.ID] = projectKey(e)
+	}
 	planned := map[string]bool{}
-	for _, c := range u.plan.Deps {
+	for _, c := range plan.Deps {
 		planned[c.Key()] = true
 		old, ok := byKey[c.Key()]
 		switch {
 		case !ok:
-			u.view.AddedDeps = append(u.view.AddedDeps, c.Title)
+			rl.added = append(rl.added, c.Title)
 		case old.VersionID != c.VersionID:
-			u.view.Changes = append(u.view.Changes, ModChange{Name: modName(old), From: old.VersionLabel, To: c.Label})
+			rl.changes = append(rl.changes, ModChange{Name: modName(old), From: old.VersionLabel, To: c.Label})
 		}
 		if ok {
-			u.rebuilt = append(u.rebuilt, old.ID)
+			rl.rebuilt = append(rl.rebuilt, old.ID)
 		}
 	}
+	rebuilt := func(id int64) bool { return targets[id] || slices.Contains(rl.rebuilt, id) }
 	// Who will still need each dependency once the links are rebuilt.
 	needs := map[string]map[string]bool{}
-	keyOf := map[int64]string{}
-	for _, e := range u.entries {
-		keyOf[e.ID] = projectKey(e)
-	}
-	for _, e := range u.entries {
+	for _, e := range entries {
 		for _, by := range e.RequiredBy {
-			if !slices.Contains(u.rebuilt, by) {
+			if !rebuilt(by) {
 				addNeed(needs, keyOf[e.ID], keyOf[by])
 			}
 		}
 	}
-	for dep, by := range u.plan.RequiredBy {
+	for dep, by := range plan.RequiredBy {
 		for _, b := range by {
 			addNeed(needs, dep, b)
 		}
@@ -343,7 +366,7 @@ func (s *Service) planModUpdate(ctx context.Context, id string, entryIDs []int64
 	gone := map[string]bool{}
 	for changed := true; changed; {
 		changed = false
-		for _, e := range u.entries {
+		for _, e := range entries {
 			k := keyOf[e.ID]
 			if e.Kind != "dependency" || gone[k] || planned[k] {
 				continue
@@ -356,12 +379,12 @@ func (s *Service) planModUpdate(ctx context.Context, id string, entryIDs []int64
 			}
 			if !left {
 				gone[k], changed = true, true
-				u.removed = append(u.removed, e.ID)
-				u.view.RemovedDeps = append(u.view.RemovedDeps, modName(e))
+				rl.removed = append(rl.removed, e.ID)
+				rl.removedNames = append(rl.removedNames, modName(e))
 			}
 		}
 	}
-	return u, nil
+	return rl
 }
 
 func addNeed(needs map[string]map[string]bool, dep, by string) {

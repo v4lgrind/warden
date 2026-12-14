@@ -7,7 +7,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -66,8 +65,12 @@ func TestPreviewListsFixedAndManualMods(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.From != "26.2" || p.To != "26.3" || p.Downgrade || !slices.Equal(p.FixedMods, []string{"Lithium"}) ||
-		!slices.Equal(p.ManualMods, []string{"Warden Manual"}) || p.RollbackTo != "" {
+	got := map[string]string{}
+	for _, m := range p.Mods {
+		got[m.Name] = m.Status
+	}
+	if p.From != "26.2" || p.To != "26.3" || p.Downgrade || got["Lithium"] != "locked" || got["Warden Manual"] != "unchecked" ||
+		got["Sodium"] != "follows" || p.RollbackTo != "" {
 		t.Fatalf("preview = %+v", p)
 	}
 	for _, bad := range []struct{ v, code string }{{"26.2", "version_same"}, {"9.9", "version_unknown"}, {"", "version_unknown"}} {
@@ -89,8 +92,7 @@ func TestChangeVersionBacksUpAndRecreates(t *testing.T) {
 	}
 	v := e.state(t, "survie")
 	c, _ := e.eng.Container("warden-survie")
-	// Task 13 re-pins mods on a version change; here sodium only has to stay listed.
-	if v.MCVersion != "26.3" || c.Spec.Env["VERSION"] != "26.3" || !c.State.Running || !strings.HasPrefix(c.Spec.Env["MODRINTH_PROJECTS"], "sodium:") {
+	if v.MCVersion != "26.3" || c.Spec.Env["VERSION"] != "26.3" || !c.State.Running || c.Spec.Env["MODRINTH_PROJECTS"] != "sodium:sod-263" {
 		t.Fatalf("version=%s env=%v running=%v", v.MCVersion, c.Spec.Env, c.State.Running)
 	}
 	if v.VersionChange == nil || v.VersionChange.From != "26.2" || v.VersionChange.To != "26.3" {

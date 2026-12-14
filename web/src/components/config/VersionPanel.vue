@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api } from '@/api/client'
-import { changeVersion, previewVersion, rollbackVersion, type VersionPreview, type VersionTarget } from '@/api/versions'
+import { changeVersion, previewVersion, rollbackVersion, type CompatStatus, type VersionPreview, type VersionTarget } from '@/api/versions'
 import type { ServerSummary } from '@/domain/server'
 import { useErrorText } from '@/composables/errors'
 import { useFormat } from '@/composables/format'
@@ -100,6 +100,8 @@ const rollback = () =>
   })
 
 const list = (names: string[]) => new Intl.ListFormat(locale.value, { type: 'conjunction' }).format(names)
+// Names of the mods in one compatibility status.
+const named = (status: CompatStatus) => (preview.value?.mods ?? []).filter((m) => m.status === status).map((m) => m.name)
 const rollbackQuestion = computed(() => {
   const c = props.server.versionChange
   return c ? t('version.rollback_question', { when: dateTime(c.at), version: c.from }) : ''
@@ -162,8 +164,8 @@ const rollbackQuestion = computed(() => {
       <div class="summary" data-test="version-summary">
         <p class="lead">{{ $t('version.from_to', { from: preview.from, to: preview.to }) }}</p>
         <p>{{ $t('version.backup_first') }}</p>
-        <p v-if="preview.fixedMods.length">{{ $t('version.fixed', { list: list(preview.fixedMods) }, preview.fixedMods.length) }}</p>
-        <p v-if="preview.manualMods.length">{{ $t('version.manual', { list: list(preview.manualMods) }, preview.manualMods.length) }}</p>
+        <p v-if="named('locked').length">{{ $t('version.fixed', { list: list(named('locked')) }, named('locked').length) }}</p>
+        <p v-if="named('unchecked').length">{{ $t('version.manual', { list: list(named('unchecked')) }, named('unchecked').length) }}</p>
       </div>
       <div v-if="preview.downgrade" class="downgrade" role="alert" data-test="version-downgrade">
         <p><strong>{{ $t('version.downgrade') }}</strong></p>

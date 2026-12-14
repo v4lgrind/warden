@@ -1,0 +1,132 @@
+package servers_test
+
+import (
+	"slices"
+	"testing"
+
+	"warden/internal/servers"
+)
+
+// compatEnv: Fabric 26.2 with sodium (follows to 26.3) and only262 (none on 26.3).
+func compatEnv(t *testing.T) (*env, servers.ModEntry, servers.ModEntry) {
+	t.Helper()
+	e := versionsEnv(t)
+	list, _ := e.svc.ModEntries(ctx(), "survie")
+	only := added(t, e, "only262")
+	return e, list[0], only
+}
+
+func byName(mods []servers.ModCompat) map[string]servers.ModCompat {
+	out := map[string]servers.ModCompat{}
+	for _, m := range mods {
+		out[m.Name] = m
+	}
+	return out
+}
+
+func TestPreviewReportsFollowsAndNone(t *testing.T) {
+	e, sod, only := compatEnv(t)
+	e.mods.jar(t, e, "lithium-by-hand.jar", "lit-262", fabricJar(t, "lithium", "Lithium", ""))
+	putJar(t, e, "mystery.jar", fabricJar(t, "mystery", "Mystery", ""))
+	check(t, e)
+	p, err := e.svc.PreviewVersion(ctx(), "survie", target("26.3"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := byName(p.Mods)
+	if m := got["Sodium"]; m.Status != "follows" || m.EntryID != sod.ID || m.From != "0.9.1" || m.To != "0.9.4" {
+		t.Fatalf("sodium = %+v", m)
+	}
+	if m := got["Only 26.2"]; m.Status != "none" || m.EntryID != only.ID {
+		t.Fatalf("only262 = %+v", m)
+	}
+	if m := got["Lithium"]; m.Status != "follows" || m.File != "lithium-by-hand.jar" || m.To != "0.15.2" {
+		t.Fatalf("hand-copied lithium = %+v", m)
+	}
+	if m := got["Mystery"]; m.Status != "unchecked" || m.File != "mystery.jar" {
+		t.Fatalf("mystery = %+v", m)
+	}
+	if len(p.Unreachable) != 0 {
+		t.Fatalf("unreachable = %v", p.Unreachable)
+	}
+}
+
+func TestPreviewLockedStays(t *testing.T) {
+	e := versionsEnv(t)
+	l := added(t, e, "https://modrinth.com/mod/lithium/version/lit-262")
+	p, err := e.svc.PreviewVersion(ctx(), "survie", target("26.3"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := byName(p.Mods)["Lithium"]; m.Status != "locked" || m.EntryID != l.ID || m.From != "0.15.0" {
+		t.Fatalf("lithium = %+v", m)
+	}
+}
+
+func TestPreviewMarksUnreachableSource(t *testing.T) {
+	e, sod, _ := compatEnv(t)
+	e.mods.setDown("*")
+	e.svc.Modrinth = e.mods.client()
+	p, err := e.svc.PreviewVersion(ctx(), "survie", target("26.3"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := byName(p.Mods)["Sodium"]; m.Status != "unreachable" || !slices.Equal(p.Unreachable, []string{"modrinth"}) {
+		t.Fatalf("preview = %+v", p)
+	}
+	// The change still goes through; the mods keep their version.
+	if err := e.svc.ChangeVersion(ctx(), "survie", target("26.3")); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	if v := e.state(t, "survie"); v.MCVersion != "26.3" || entry(t, e, sod.ID).VersionID != "sod-262" {
+		t.Fatalf("version %s, sodium %s", v.MCVersion, entry(t, e, sod.ID).VersionID)
+	}
+}
+
+func TestChangeVersionDisablesIncompatible(t *testing.T) {
+	e, _, only := compatEnv(t)
+	if err := e.svc.ChangeVersion(ctx(), "survie", target("26.3")); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	m := entry(t, e, only.ID)
+	if m.Enabled || m.IncompatibleFor != "26.3" || m.VersionID != "only-1" {
+		t.Fatalf("only262 = %+v", m)
+	}
+	c, _ := e.eng.Container("warden-survie")
+	if c.Spec.Env["MODRINTH_PROJECTS"] != "sodium:sod-263" {
+		t.Fatalf("env = %v", c.Spec.Env)
+	}
+}
+
+func TestChangeVersionRepinsFollowers(t *testing.T) {
+	e := versionsEnv(t)
+	w := added(t, e, "waystones")
+	if err := e.svc.ChangeVersion(ctx(), "survie", target("26.3")); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	got := entriesByRef(t, e)
+	if got["sodium:sod-263"].Kind != "entry" || got["fabric-api:fapi-263"].Kind != "dependency" ||
+		!slices.Equal(got["fabric-api:fapi-263"].RequiredBy, []int64{w.ID}) || len(got) != 4 {
+		t.Fatalf("entries = %+v", got)
+	}
+}
+
+func TestRollbackRestoresIncompatibleMods(t *testing.T) {
+	e, sod, only := compatEnv(t)
+	if err := e.svc.ChangeVersion(ctx(), "survie", target("26.3")); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	e.eng.SetHealth("warden-survie", "healthy")
+	if err := e.svc.Rollback(ctx(), "survie"); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	m := entry(t, e, only.ID)
+	if !m.Enabled || m.IncompatibleFor != "" || entry(t, e, sod.ID).VersionID != "sod-262" {
+		t.Fatalf("only262 = %+v, sodium = %s", m, entry(t, e, sod.ID).VersionID)
+	}
+}

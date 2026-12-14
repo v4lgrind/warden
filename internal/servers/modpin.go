@@ -132,12 +132,6 @@ func (s *Service) AddMod(ctx context.Context, id string, ref mods.Ref, label str
 // every project key.
 func (s *Service) writePlan(ctx context.Context, id string, entries []ModEntry, plan modres.Plan, extra map[string]ModEntry,
 	before, also func(*sql.Tx) error) (map[string]int64, error) {
-	rowOf := map[string]int64{}
-	existing := map[string]ModEntry{}
-	for _, e := range entries {
-		rowOf[projectKey(e)] = e.ID
-		existing[projectKey(e)] = e
-	}
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
@@ -147,6 +141,26 @@ func (s *Service) writePlan(ctx context.Context, id string, entries []ModEntry, 
 		if err := before(tx); err != nil {
 			return nil, err
 		}
+	}
+	rowOf, err := s.writePlanTx(ctx, tx, id, entries, plan, extra)
+	if err != nil {
+		return nil, err
+	}
+	if also != nil {
+		if err := also(tx); err != nil {
+			return nil, err
+		}
+	}
+	return rowOf, tx.Commit()
+}
+
+// writePlanTx is writePlan inside the caller's transaction.
+func (s *Service) writePlanTx(ctx context.Context, tx *sql.Tx, id string, entries []ModEntry, plan modres.Plan, extra map[string]ModEntry) (map[string]int64, error) {
+	rowOf := map[string]int64{}
+	existing := map[string]ModEntry{}
+	for _, e := range entries {
+		rowOf[projectKey(e)] = e.ID
+		existing[projectKey(e)] = e
 	}
 	now := s.now().UTC()
 	write := func(c modres.Candidate, kind string) error {
@@ -197,12 +211,7 @@ func (s *Service) writePlan(ctx context.Context, id string, entries []ModEntry, 
 			return nil, err
 		}
 	}
-	if also != nil {
-		if err := also(tx); err != nil {
-			return nil, err
-		}
-	}
-	return rowOf, tx.Commit()
+	return rowOf, nil
 }
 
 func addSourceTx(ctx context.Context, tx *sql.Tx, id, source string) error {

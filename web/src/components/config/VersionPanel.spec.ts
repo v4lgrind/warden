@@ -33,7 +33,7 @@ describe('VersionPanel', () => {
     const { w, calls } = panel(fabric, {
       'POST /api/servers/test-fabric/version/preview': () => [
         200,
-        { from: '1.21.10', to: '1.20.4', downgrade: true, fixedMods: ['Lithium'], manualMods: ['handmade.jar'] },
+        { from: '1.21.10', to: '1.20.4', downgrade: true, mods: [{ name: 'Lithium', entryId: 1, from: '0.15.0', to: '', status: 'locked' }, { name: 'handmade.jar', file: 'handmade.jar', from: '', to: '', status: 'unchecked' }], unreachable: [] },
       ],
       'POST /api/servers/test-fabric/version': () => [202, fabric],
     })
@@ -61,7 +61,7 @@ describe('VersionPanel', () => {
     const { w } = panel(fabric, {
       'POST /api/servers/test-fabric/version/preview': () => [
         200,
-        { from: '1.21.10', to: '1.20.4', downgrade: true, fixedMods: [], manualMods: [], rollbackTo: '1.20.4' },
+        { from: '1.21.10', to: '1.20.4', downgrade: true, mods: [], unreachable: [], rollbackTo: '1.20.4' },
       ],
     })
     await w.get('[data-test="version-change"]').trigger('click')
@@ -91,7 +91,7 @@ describe('VersionPanel', () => {
       pack: { source: 'modrinth', ref: 'cobblemon', name: 'Cobblemon', versionLabel: '1.6.1', loader: 'fabric', pageUrl: '' },
     }
     const { w, calls } = panel(server, {
-      'POST /api/servers/test-fabric/version/preview': () => [200, { from: '1.6.1', to: '1.6.2', downgrade: false, fixedMods: [], manualMods: [] }],
+      'POST /api/servers/test-fabric/version/preview': () => [200, { from: '1.6.1', to: '1.6.2', downgrade: false, mods: [], unreachable: [] }],
     })
     expect(w.get('[data-test="version-line"]').text()).toBe('Modpack : Cobblemon 1.6.1')
     await w.get('[data-test="version-change"]').trigger('click')
@@ -111,7 +111,7 @@ describe('VersionPanel', () => {
     }
     const { w, calls } = panel(server, {
       'GET /api/versions': () => [200, { latest: '26.3', versions: [{ id: '26.3', type: 'release' }, { id: '1.21.10', type: 'release' }] }],
-      'POST /api/servers/test-fabric/version/preview': () => [200, { from: '5120', to: '5200', downgrade: false, fixedMods: [], manualMods: [] }],
+      'POST /api/servers/test-fabric/version/preview': () => [200, { from: '5120', to: '5200', downgrade: false, mods: [], unreachable: [] }],
     })
     await w.get('[data-test="version-change"]').trigger('click')
     await flushPromises()

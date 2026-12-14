@@ -37,12 +37,13 @@ type VersionTarget struct {
 
 // VersionPreview tells the admin what a version change will do.
 type VersionPreview struct {
-	From       string   `json:"from"`
-	To         string   `json:"to"`
-	Downgrade  bool     `json:"downgrade"`
-	FixedMods  []string `json:"fixedMods"`  // pinned versions: will not follow
-	ManualMods []string `json:"manualMods"` // copied by hand: not checked
-	RollbackTo string   `json:"rollbackTo,omitempty"`
+	From       string `json:"from"`
+	To         string `json:"to"`
+	Downgrade  bool   `json:"downgrade"`
+	RollbackTo string `json:"rollbackTo,omitempty"`
+	// Mods: what happens to each mod; Unreachable: mod sites that did not answer.
+	Mods        []ModCompat `json:"mods"`
+	Unreachable []string    `json:"unreachable"`
 }
 
 // VersionChange is the last change that can be undone.
@@ -67,6 +68,7 @@ type versionPlan struct {
 	pack  *PackInfo // new pack (modpack servers)
 	label string    // what the admin sees: "26.3" or the pack version
 	from  string
+	mods  compatPlan // what happens to the mods (ChangeVersion only)
 }
 
 func (s *Service) planVersion(ctx context.Context, sv Server, t VersionTarget) (versionPlan, error) {
@@ -152,23 +154,12 @@ func (s *Service) PreviewVersion(ctx context.Context, id string, t VersionTarget
 	if err != nil {
 		return VersionPreview{}, err
 	}
-	p := VersionPreview{From: plan.from, To: plan.label, Downgrade: s.older(ctx, plan.to, sv.MCVersion), FixedMods: []string{}, ManualMods: []string{}}
-	entries, err := s.modEntries(ctx, id)
+	p := VersionPreview{From: plan.from, To: plan.label, Downgrade: s.older(ctx, plan.to, sv.MCVersion)}
+	c, err := s.modsCompat(ctx, sv, plan.to)
 	if err != nil {
 		return VersionPreview{}, err
 	}
-	for _, m := range entries {
-		if m.Fixed && m.Enabled {
-			p.FixedMods = append(p.FixedMods, modName(m))
-		}
-	}
-	if files, err := s.scanJars(sv); err == nil {
-		for _, m := range classify(sv, entries, files) {
-			if m.Origin == OriginManual && m.Enabled {
-				p.ManualMods = append(p.ManualMods, displayName(m))
-			}
-		}
-	}
+	p.Mods, p.Unreachable = c.report, c.unreachable
 	if last, err := s.LastVersionChange(ctx, id); err == nil && last != nil && last.From == plan.label {
 		p.RollbackTo = last.From
 	}
@@ -190,6 +181,10 @@ func (s *Service) ChangeVersion(ctx context.Context, id string, t VersionTarget)
 		return err
 	}
 	if err := s.readyForVersionWork(ctx, sv); err != nil {
+		s.unlockBackup(id)
+		return err
+	}
+	if plan.mods, err = s.modsCompat(ctx, sv, plan.to); err != nil {
 		s.unlockBackup(id)
 		return err
 	}
@@ -290,7 +285,13 @@ func (s *Service) changeVersion(ctx context.Context, sv Server, plan versionPlan
 		plan.to, plan.image, toPack, id); err != nil {
 		return relaunch(err)
 	}
-	if err := tx.Commit(); err != nil {
+	s.modsMu.Lock()
+	err = s.applyCompat(ctx, tx, id, plan.mods)
+	if err == nil {
+		err = tx.Commit()
+	}
+	s.modsMu.Unlock()
+	if err != nil {
 		return relaunch(err)
 	}
 	s.event(ctx, id, EventVersionChanged, map[string]any{"from": plan.from, "to": plan.label, "backupId": backupID})

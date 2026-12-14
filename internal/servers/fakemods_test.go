@@ -69,6 +69,8 @@ func defaultCatalog() []fakeProject {
 			{ID: "trav-1", Number: "10.0", Type: "release", Age: 3, Games: bothMC, Loaders: fab, Deps: []string{"BALM0001"}}}},
 		{ID: "LNmOgSWi", Slug: "create", Title: "Create", Versions: []fakeVersion{
 			{ID: "cre-263", Number: "6.0.8", Type: "release", Age: 4, Games: bothMC, Loaders: fab}}},
+		{ID: "ONLY0001", Slug: "only262", Title: "Only 26.2", Versions: []fakeVersion{
+			{ID: "only-1", Number: "1.0", Type: "release", Age: 40, Games: []string{"26.2"}, Loaders: fab}}},
 		{ID: "NOCO0001", Slug: "oldmod", Title: "Old Mod", Versions: []fakeVersion{
 			{ID: "old-1204", Number: "1.0", Type: "release", Age: 400, Games: []string{"1.20.4"}, Loaders: fab}}},
 		{ID: "BROK0001", Slug: "broken", Title: "Broken", Versions: []fakeVersion{
