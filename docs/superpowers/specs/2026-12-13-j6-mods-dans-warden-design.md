@@ -113,10 +113,13 @@ L'utilisateur a maintenant sa propre clé API CurseForge. Il veut que Warden gè
 - Découpage du client CurseForge (`internal/curseforge`) et extension du client Modrinth.
 - Ordre des tâches, à condition que la migration des serveurs existants (§3.3) soit en place avant que `modEnv` passe au mode figé.
 
-### Hypothèses à vérifier en premier *(relecture)*
-- **`CURSEFORGE_FILES` et les dépendances :** vérifier si l'image résout elle-même les dépendances requises des fichiers CurseForge et si on peut l'en empêcher. Si elle le fait sans option pour l'arrêter, les dépendances listées explicitement par Warden doivent l'emporter (vérifier sur vrai Docker qu'aucune autre version n'est ajoutée) ; sinon, le signaler avant d'aller plus loin, car « ce qui est affiché est ce qui sera installé » en dépend.
-- **`slug:versionId` / `slug:fileId`** acceptés tels quels par l'image pour Modrinth et CurseForge (déjà vrai pour les liens épinglés, à confirmer avec `MODRINTH_DOWNLOAD_DEPENDENCIES=none`).
-- **Empreinte CurseForge :** murmur2 (graine 1) sur le fichier privé des octets d'espacement (9, 10, 13, 32), comme l'API l'attend ; vérifier sur un vrai jar.
+### Hypothèses vérifiées sur vrai Docker (2026-12-14, `itzg/minecraft-server:java25`, Fabric 26.3)
+- **Modrinth figé :** `MODRINTH_PROJECTS=fabric-api:<versionId>,sodium:<versionId>` + `MODRINTH_DOWNLOAD_DEPENDENCIES=none` installe exactement ces versions (une ancienne `fabric-api` reste ancienne), rien d'autre.
+- **`CURSEFORGE_FILES` ne résout pas les dépendances :** l'image installe exactement les fichiers listés (`slug:fileId`) et se contente d'un avertissement « depends on … but it is not listed ». Warden liste donc lui-même les dépendances CurseForge ; aucune variable à couper.
+- **Contraintes de version invisibles :** l'API CurseForge ne donne pas la version minimale d'une dépendance (waystones 26.3.0.4 exige balm ≥ 26.3.0.3, une balm plus ancienne fait échouer Fabric). Une dépendance est donc toujours résolue à **la plus récente compatible**, et re-résolue quand le mod qui la demande est mis à jour.
+- **Même mod sur les deux sites :** waystones (CurseForge) demande « Fabric API » (CurseForge) alors que `fabric-api` vient déjà de Modrinth. Une dépendance est considérée satisfaite par une entrée de **même slug, quelle que soit la source** ; sinon deux copies du même mod empêcheraient le démarrage.
+- **Clé avec `$` :** passée par l'API Docker, elle arrive intacte (empreinte comparée sans l'afficher).
+- **Empreinte CurseForge :** murmur2 (graine 1, sans les octets 9, 10, 13, 32) == `fileFingerprint` de l'API sur deux vrais jars.
 
 ## 5. Écarts avec `docs/spec.md`
 - §2.5 : `curseforge.api_key` n'est plus réservé ; il est utilisé (API + `CF_API_KEY`).
