@@ -1,0 +1,72 @@
+{
+ "data": {
+  "isCacheBuilt": true,
+  "exactMatches": [
+   {
+    "id": 531761,
+    "file": {
+     "id": 8969710,
+     "gameId": 432,
+     "modId": 531761,
+     "isAvailable": true,
+     "displayName": "balm-fabric-26.3-26.3.0.2.jar",
+     "fileName": "balm-fabric-26.3-26.3.0.2.jar",
+     "releaseType": 1,
+     "fileDate": "2026-09-25T05:56:04.41Z",
+     "dependencies": [
+      {
+       "modId": 306612,
+       "relationType": 3
+      }
+     ],
+     "fileFingerprint": 712361016,
+     "gameVersions": [
+      "Client",
+      "Fabric",
+      "Server",
+      "26.3"
+     ]
+    }
+   },
+   {
+    "id": 245755,
+    "file": {
+     "id": 10031505,
+     "gameId": 432,
+     "modId": 245755,
+     "isAvailable": true,
+     "displayName": "waystones-fabric-26.3-26.3.0.4.jar",
+     "fileName": "waystones-fabric-26.3-26.3.0.4.jar",
+     "releaseType": 1,
+     "fileDate": "2026-12-04T10:25:49.2Z",
+     "dependencies": [
+      {
+       "modId": 1475746,
+       "relationType": 3
+      },
+      {
+       "modId": 531761,
+       "relationType": 3
+      },
+      {
+       "modId": 306612,
+       "relationType": 3
+      }
+     ],
+     "fileFingerprint": 4288084198,
+     "gameVersions": [
+      "Client",
+      "Fabric",
+      "Server",
+      "26.3"
+     ]
+    }
+   }
+  ],
+  "exactFingerprints": [
+   712361016,
+   4288084198
+  ],
+  "unmatchedFingerprints": null
+ }
+}

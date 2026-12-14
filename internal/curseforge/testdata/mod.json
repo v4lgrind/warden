@@ -1,0 +1,37 @@
+{
+ "data": {
+  "id": 531761,
+  "gameId": 432,
+  "name": "Balm",
+  "slug": "balm",
+  "links": {
+   "websiteUrl": "https://www.curseforge.com/minecraft/mc-mods/balm"
+  },
+  "summary": "Abstraction Layer for Multi-Loader Mods",
+  "downloadCount": 278874897,
+  "classId": 6,
+  "logo": {
+   "thumbnailUrl": "https://media.forgecdn.net/avatars/thumbnails/1107/117/256/256/638657111836546584.png",
+   "url": "https://media.forgecdn.net/avatars/1107/117/638657111836546584.png"
+  },
+  "allowModDistribution": true,
+  "latestFilesIndexes": [
+   {
+    "gameVersion": "26.4",
+    "fileId": 10227872,
+    "filename": "balm-forge-26.4-26.4.0.3.jar",
+    "releaseType": 1,
+    "gameVersionTypeId": 90730,
+    "modLoader": 1
+   },
+   {
+    "gameVersion": "26.4",
+    "fileId": 10227847,
+    "filename": "balm-fabric-26.4-26.4.0.3.jar",
+    "releaseType": 1,
+    "gameVersionTypeId": 90730,
+    "modLoader": 4
+   }
+  ]
+ }
+}
