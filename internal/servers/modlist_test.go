@@ -33,7 +33,7 @@ func TestAddModMarksRecreateAndPending(t *testing.T) {
 	fabric(t, e)
 	e.eng.SetHealth("warden-survie", "healthy")
 	m, err := e.svc.AddMod(ctx(), "survie", ref(t, "https://modrinth.com/mod/sodium"), "Sodium")
-	if err != nil || m.ID == 0 || m.Ref != "sodium" || m.Source != "modrinth" || !m.Enabled || m.Label != "Sodium" ||
+	if err != nil || m.ID == 0 || m.Ref != "sodium:sod-263" || m.Source != "modrinth" || !m.Enabled || m.Label != "Sodium" ||
 		m.PageURL != "https://modrinth.com/mod/sodium" || m.AddedAt.IsZero() {
 		t.Fatalf("m = %+v, err = %v", m, err)
 	}
@@ -107,7 +107,7 @@ func TestSpecCarriesModEnv(t *testing.T) {
 	}
 	e.svc.Wait()
 	c, _ := e.eng.Container("warden-survie")
-	if c.Spec.Env["MODRINTH_PROJECTS"] != "sodium" || c.Spec.Env["MODRINTH_DOWNLOAD_DEPENDENCIES"] != "required" ||
+	if c.Spec.Env["MODRINTH_PROJECTS"] != "sodium:sod-263" || c.Spec.Env["MODRINTH_DOWNLOAD_DEPENDENCIES"] != "none" ||
 		c.Spec.Env["CURSEFORGE_FILES"] != "jei" {
 		t.Fatalf("env = %v", c.Spec.Env)
 	}

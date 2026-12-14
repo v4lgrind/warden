@@ -62,6 +62,10 @@ func TestSourcesMapClients(t *testing.T) {
 	if ex, err := mr.Exact(ctx, "AANobbMI", "WpLMZKBh"); err != nil || ex.VersionID != "WpLMZKBh" || ex.Slug != "sodium" {
 		t.Fatalf("modrinth exact = %+v, %v", ex, err)
 	}
+	// A link may name the version by its number instead of its id.
+	if ex, err := mr.Exact(ctx, "sodium", "mc26.3-0.9.4-fabric"); err != nil || ex.VersionID != "WpLMZKBh" {
+		t.Fatalf("modrinth exact by number = %+v, %v", ex, err)
+	}
 	if id, err := mr.Identify(ctx, "P7dR8mSH"); err != nil || id.Slug != "fabric-api" || id.ProjectID != "P7dR8mSH" {
 		t.Fatalf("modrinth identify = %+v, %v", id, err)
 	}

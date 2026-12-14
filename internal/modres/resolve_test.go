@@ -163,7 +163,7 @@ func TestResolveNoCompatible(t *testing.T) {
 	for _, want := range []string{"X", "A"} {
 		_, err := modres.Resolve(context.Background(), srcs, []modres.Want{{Source: "modrinth", Project: want}}, nil, "fabric", "26.3")
 		var nc modres.ErrNoCompatible
-		if !errors.As(err, &nc) || nc.Code() != "mods.no_compatible_version" {
+		if !errors.As(err, &nc) || nc.Code() != "mods_no_compatible_version" {
 			t.Fatalf("%s: err = %v", want, err)
 		}
 		if want == "A" && nc.Project != "B" {
@@ -220,7 +220,7 @@ func TestResolveDistributionForbidden(t *testing.T) {
 	for _, want := range []string{"123", "200"} {
 		_, err := modres.Resolve(context.Background(), srcs, []modres.Want{{Source: "curseforge", Project: want}}, nil, "fabric", "26.3")
 		var df modres.ErrDistribution
-		if !errors.As(err, &df) || df.Code() != "mods.distribution_forbidden" || df.Project != "123" {
+		if !errors.As(err, &df) || df.Code() != "mods_distribution_forbidden" || df.Project != "123" {
 			t.Fatalf("%s: err = %v", want, err)
 		}
 	}

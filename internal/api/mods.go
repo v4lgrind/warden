@@ -111,6 +111,23 @@ func (d Deps) handleDeleteModEntry(w http.ResponseWriter, r *http.Request) {
 	d.noContent(w, d.Servers.RemoveMod(r.Context(), r.PathValue("id"), eid))
 }
 
+// handleRemovePreview: GET …/mods/entries/{eid}/remove-preview → the dependencies that would go with it.
+func (d Deps) handleRemovePreview(w http.ResponseWriter, r *http.Request) {
+	if !d.serversAvailable(w) {
+		return
+	}
+	eid, ok := entryID(w, r)
+	if !ok {
+		return
+	}
+	names, err := d.Servers.PreviewRemove(r.Context(), r.PathValue("id"), eid)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string][]string{"dependencies": names})
+}
+
 func (d Deps) handlePatchModFile(w http.ResponseWriter, r *http.Request) {
 	if !d.serversAvailable(w) {
 		return

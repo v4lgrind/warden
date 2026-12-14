@@ -89,7 +89,8 @@ func TestChangeVersionBacksUpAndRecreates(t *testing.T) {
 	}
 	v := e.state(t, "survie")
 	c, _ := e.eng.Container("warden-survie")
-	if v.MCVersion != "26.3" || c.Spec.Env["VERSION"] != "26.3" || !c.State.Running || c.Spec.Env["MODRINTH_PROJECTS"] != "sodium" {
+	// Task 13 re-pins mods on a version change; here sodium only has to stay listed.
+	if v.MCVersion != "26.3" || c.Spec.Env["VERSION"] != "26.3" || !c.State.Running || !strings.HasPrefix(c.Spec.Env["MODRINTH_PROJECTS"], "sodium:") {
 		t.Fatalf("version=%s env=%v running=%v", v.MCVersion, c.Spec.Env, c.State.Running)
 	}
 	if v.VersionChange == nil || v.VersionChange.From != "26.2" || v.VersionChange.To != "26.3" {
@@ -168,13 +169,13 @@ func TestRollbackRestoresWorldVersionAndMods(t *testing.T) {
 	e.svc.Wait()
 	v := e.state(t, "survie")
 	c, _ := e.eng.Container("warden-survie")
-	if v.MCVersion != "26.2" || c.Spec.Env["VERSION"] != "26.2" || !c.State.Running || c.Spec.Env["MODRINTH_PROJECTS"] != "sodium" {
+	if v.MCVersion != "26.2" || c.Spec.Env["VERSION"] != "26.2" || !c.State.Running || c.Spec.Env["MODRINTH_PROJECTS"] != "sodium:sod-262" {
 		t.Fatalf("version=%s env=%v running=%v", v.MCVersion, c.Spec.Env, c.State.Running)
 	}
 	if _, err := os.Stat(marker); !os.IsNotExist(err) {
 		t.Fatalf("world not restored: %v", err)
 	}
-	if list, _ := e.svc.ModEntries(ctx(), "survie"); len(list) != 1 || list[0].Ref != "sodium" {
+	if list, _ := e.svc.ModEntries(ctx(), "survie"); len(list) != 1 || list[0].Ref != "sodium:sod-262" {
 		t.Fatalf("mods = %+v", list)
 	}
 	var n int

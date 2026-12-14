@@ -154,6 +154,7 @@ type Service struct {
 	DiskUsage func(path string) (free, total uint64, err error)
 
 	mu          sync.Mutex
+	modsMu      sync.Mutex // one change of a mod list at a time
 	transitions map[string]string
 	players     map[string]cachedPlayers
 	online      map[string]cachedOnline

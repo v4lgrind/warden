@@ -50,7 +50,7 @@ func (e ErrNoCompatible) Error() string {
 }
 
 // Code is the API error code.
-func (ErrNoCompatible) Code() string { return "mods.no_compatible_version" }
+func (ErrNoCompatible) Code() string { return "mods_no_compatible_version" }
 
 // ErrDistribution: the author forbids third-party downloads of Project (CurseForge).
 type ErrDistribution struct{ Project string }
@@ -58,7 +58,7 @@ type ErrDistribution struct{ Project string }
 func (e ErrDistribution) Error() string { return "modres: distribution forbidden for " + e.Project }
 
 // Code is the API error code.
-func (ErrDistribution) Code() string { return "mods.distribution_forbidden" }
+func (ErrDistribution) Code() string { return "mods_distribution_forbidden" }
 
 // Pick chooses the newest release, else the newest beta; never an alpha.
 // With allowBeta (the current version is a beta) the newest of both wins.

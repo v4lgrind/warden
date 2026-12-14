@@ -23,6 +23,29 @@ func moddedAPI(t *testing.T) *serversEnv {
 	}
 	e.svc.Wait()
 	mr := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v2/project/lithium/version":
+			_, _ = w.Write([]byte(`[{"id":"lit-263","project_id":"gvQqBUqZ","version_number":"0.15.2","version_type":"release",
+				"date_published":"2026-11-01T00:00:00Z","game_versions":["26.3"],"loaders":["fabric"],
+				"dependencies":[{"project_id":"P7dR8mSH","dependency_type":"required"}],
+				"files":[{"filename":"lithium-0.15.2.jar","primary":true,"hashes":{"sha1":"aa"}}]}]`))
+			return
+		case "/v2/project/P7dR8mSH/version", "/v2/project/fabric-api/version":
+			_, _ = w.Write([]byte(`[{"id":"fapi-263","project_id":"P7dR8mSH","version_number":"0.140.0","version_type":"release",
+				"date_published":"2026-11-01T00:00:00Z","game_versions":["26.3"],"loaders":["fabric"],"dependencies":[],
+				"files":[{"filename":"fabric-api-0.140.0.jar","primary":true,"hashes":{"sha1":"bb"}}]}]`))
+			return
+		case "/v2/project/down/version":
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		case "/v2/project/oldmod/version":
+			_, _ = w.Write([]byte(`[]`))
+			return
+		case "/v2/projects":
+			_, _ = w.Write([]byte(`[{"id":"gvQqBUqZ","slug":"lithium","title":"Lithium","project_type":"mod"},
+				{"id":"P7dR8mSH","slug":"fabric-api","title":"Fabric API","project_type":"mod"}]`))
+			return
+		}
 		_, _ = w.Write([]byte(`{"hits":[
 			{"slug":"lithium","project_id":"gvQqBUqZ","title":"Lithium","author":"jellysquid","description":"Fast","icon_url":"https://cdn.modrinth.com/l.png","downloads":10,"server_side":"optional"},
 			{"slug":"chunky","project_id":"fALzjamp","title":"Chunky","author":"pop4959","description":"Pregen","icon_url":"","downloads":5,"server_side":"required"}]}`))
@@ -45,13 +68,13 @@ func moddedAPI(t *testing.T) *serversEnv {
 func TestModsAPIRoundTrip(t *testing.T) {
 	e := moddedAPI(t)
 	code, out := raw(t, e, "POST", "/api/servers/survie/mods", "application/json", `{"input":"https://modrinth.com/mod/lithium","label":"Lithium"}`)
-	if code != 201 || !strings.Contains(out, `"ref":"lithium"`) || !strings.Contains(out, `"label":"Lithium"`) {
+	if code != 201 || !strings.Contains(out, `"ref":"lithium:lit-263"`) || !strings.Contains(out, `"label":"Lithium"`) || !strings.Contains(out, `"versionLabel":"0.15.2"`) {
 		t.Fatalf("add %d %s", code, out)
 	}
 	code, obj, _ := e.do(t, "GET", "/api/servers/survie/mods", "")
 	entries, _ := obj["entries"].([]any)
 	installed, _ := obj["installed"].([]any)
-	if code != 200 || len(entries) != 1 || len(installed) != 1 || obj["folder"] != "mods" || obj["pending"] != 1.0 {
+	if code != 200 || len(entries) != 2 || len(installed) != 1 || obj["folder"] != "mods" || obj["pending"] != 2.0 {
 		t.Fatalf("mods %d %v", code, obj)
 	}
 	jar := installed[0].(map[string]any)
@@ -60,6 +83,9 @@ func TestModsAPIRoundTrip(t *testing.T) {
 	}
 	eid := entries[0].(map[string]any)["id"].(float64)
 	path := fmt.Sprintf("/api/servers/survie/mods/entries/%d", int64(eid))
+	if code, out := raw(t, e, "GET", path+"/remove-preview", "", ""); code != 200 || out != `{"dependencies":["Fabric API"]}` {
+		t.Fatalf("remove preview %d %s", code, out)
+	}
 	if code, out := raw(t, e, "PATCH", path, "application/json", `{"enabled":false}`); code != 204 {
 		t.Fatalf("disable entry %d %s", code, out)
 	}
@@ -100,6 +126,14 @@ func TestModsSearchMarksAdded(t *testing.T) {
 
 func TestModsAPIErrors(t *testing.T) {
 	e := moddedAPI(t)
+	if code, out := raw(t, e, "POST", "/api/servers/survie/mods", "application/json", `{"input":"down"}`); code != 502 ||
+		out != `{"error":{"code":"mods_api_unreachable"}}` {
+		t.Fatalf("unreachable %d %s", code, out)
+	}
+	if code, out := raw(t, e, "POST", "/api/servers/survie/mods", "application/json", `{"input":"oldmod"}`); code != 422 ||
+		out != `{"error":{"code":"mods_no_compatible_version","field":"oldmod"}}` {
+		t.Fatalf("no compatible %d %s", code, out)
+	}
 	if code, out := raw(t, e, "POST", "/api/servers/survie/mods", "application/json", `{"input":"https://evil.example/mod/x"}`); code != 422 ||
 		out != `{"error":{"code":"mod_ref_invalid","field":"input"}}` {
 		t.Fatalf("bad ref %d %s", code, out)

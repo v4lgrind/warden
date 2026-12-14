@@ -2,6 +2,7 @@ package modres
 
 import (
 	"context"
+	"errors"
 	"strconv"
 
 	"warden/internal/curseforge"
@@ -52,8 +53,21 @@ func (s modrinthSource) Candidates(ctx context.Context, project, loader, mc stri
 	return out, nil
 }
 
-func (s modrinthSource) Exact(ctx context.Context, _, versionID string) (Candidate, error) {
+func (s modrinthSource) Exact(ctx context.Context, project, versionID string) (Candidate, error) {
 	v, err := s.c.Version(ctx, versionID)
+	if errors.Is(err, modrinth.ErrNotFound) {
+		// A link may name the version by its number.
+		vs, lerr := s.c.Versions(ctx, project, "", "")
+		if lerr != nil {
+			return Candidate{}, lerr
+		}
+		for _, cand := range vs {
+			if cand.Number == versionID {
+				v, err = cand, nil
+				break
+			}
+		}
+	}
 	if err != nil {
 		return Candidate{}, err
 	}

@@ -169,23 +169,9 @@ func (s *Service) modEntries(ctx context.Context, id string) ([]ModEntry, error)
 	return out, req.Err()
 }
 
-// AddMod asks for a mod. Asking again for the same one returns the existing entry.
-func (s *Service) AddMod(ctx context.Context, id string, ref mods.Ref, label string) (ModEntry, error) {
-	sv, err := s.load(ctx, id)
-	if err != nil {
-		return ModEntry{}, err
-	}
-	if sv.Type == "vanilla" {
-		return ModEntry{}, ErrNotModdable
-	}
-	m, err := scanModEntry(s.DB.QueryRowContext(ctx, selectModEntry+` WHERE server_id = ? AND source = ? AND ref = ?`,
-		id, ref.Source, ref.Value))
-	if err == nil {
-		return m, nil
-	}
-	if !errors.Is(err, sql.ErrNoRows) {
-		return ModEntry{}, err
-	}
+// addUnpinned asks for a mod without pinning it (CurseForge without a key):
+// the image picks the version at each start, as before J6.
+func (s *Service) addUnpinned(ctx context.Context, id string, ref mods.Ref, label string) (ModEntry, error) {
 	now := s.now().UTC().Format(time.RFC3339Nano)
 	// Two adds at once: the second finds the first's row instead of failing.
 	res, err := s.DB.ExecContext(ctx,
@@ -200,18 +186,25 @@ func (s *Service) AddMod(ctx context.Context, id string, ref mods.Ref, label str
 			id, ref.Source, ref.Value))
 	}
 	eid, _ := res.LastInsertId()
-	sources := s.modSources(ctx, id)
-	if !slices.Contains(sources, ref.Source) {
-		sources = append(sources, ref.Source)
-		if _, err := s.DB.ExecContext(ctx, `UPDATE servers SET mod_sources = ? WHERE id = ?`, strings.Join(sources, ","), id); err != nil {
-			return ModEntry{}, err
-		}
+	if err := s.addSource(ctx, id, ref.Source); err != nil {
+		return ModEntry{}, err
 	}
-	m, err = scanModEntry(s.DB.QueryRowContext(ctx, selectModEntry+` WHERE id = ?`, eid))
+	m, err := scanModEntry(s.DB.QueryRowContext(ctx, selectModEntry+` WHERE id = ?`, eid))
 	if err != nil {
 		return ModEntry{}, err
 	}
 	return m, s.modsChanged(ctx, id, m, "add")
+}
+
+// addSource remembers that the image was given mods from this source.
+func (s *Service) addSource(ctx context.Context, id, source string) error {
+	sources := s.modSources(ctx, id)
+	if slices.Contains(sources, source) {
+		return nil
+	}
+	sources = append(sources, source)
+	_, err := s.DB.ExecContext(ctx, `UPDATE servers SET mod_sources = ? WHERE id = ?`, strings.Join(sources, ","), id)
+	return err
 }
 
 // SetModEnabled turns a requested mod on or off without forgetting it.
@@ -233,19 +226,85 @@ func (s *Service) SetModEnabled(ctx context.Context, id string, entryID int64, e
 	return s.modsChanged(ctx, id, m, action)
 }
 
-// RemoveMod forgets a requested mod; the image removes its file at the next start.
+// RemoveMod forgets a requested mod, and the dependencies nobody else needs;
+// the image removes their files at the next start.
 func (s *Service) RemoveMod(ctx context.Context, id string, entryID int64) error {
+	s.modsMu.Lock()
+	defer s.modsMu.Unlock()
 	m, err := s.modEntry(ctx, id, entryID)
 	if err != nil {
 		return err
 	}
-	if _, err := s.DB.ExecContext(ctx, `DELETE FROM mod_requires WHERE entry_id = ? OR dependency_id = ?`, entryID, entryID); err != nil {
+	entries, err := s.modEntries(ctx, id)
+	if err != nil {
 		return err
 	}
-	if _, err := s.DB.ExecContext(ctx, `DELETE FROM mod_entries WHERE id = ?`, entryID); err != nil {
+	gone := append([]int64{entryID}, entryIDs(orphans(entries, entryID))...)
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	for _, g := range gone {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM mod_requires WHERE entry_id = ? OR dependency_id = ?`, g, g); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM mod_entries WHERE id = ? AND server_id = ?`, g, id); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
 		return err
 	}
 	return s.modsChanged(ctx, id, m, "remove")
+}
+
+// PreviewRemove names the dependencies that would go with this entry.
+func (s *Service) PreviewRemove(ctx context.Context, id string, entryID int64) ([]string, error) {
+	if _, err := s.modEntry(ctx, id, entryID); err != nil {
+		return nil, err
+	}
+	entries, err := s.modEntries(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	names := []string{}
+	for _, m := range orphans(entries, entryID) {
+		names = append(names, modName(m))
+	}
+	slices.Sort(names)
+	return names, nil
+}
+
+// orphans are the dependencies left needed by nobody once removed is gone.
+func orphans(entries []ModEntry, removed int64) []ModEntry {
+	gone := map[int64]bool{removed: true}
+	for changed := true; changed; {
+		changed = false
+		for _, m := range entries {
+			if gone[m.ID] || m.Kind != "dependency" || len(m.RequiredBy) == 0 {
+				continue
+			}
+			if !slices.ContainsFunc(m.RequiredBy, func(by int64) bool { return !gone[by] }) {
+				gone[m.ID], changed = true, true
+			}
+		}
+	}
+	out := []ModEntry{}
+	for _, m := range entries {
+		if gone[m.ID] && m.ID != removed {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+func entryIDs(list []ModEntry) []int64 {
+	out := make([]int64, 0, len(list))
+	for _, m := range list {
+		out = append(out, m.ID)
+	}
+	return out
 }
 
 func (s *Service) modEntry(ctx context.Context, id string, entryID int64) (ModEntry, error) {
@@ -308,10 +367,15 @@ func (s *Service) modEnvFor(ctx context.Context, id string) (map[string]string, 
 // was used before but has no active entry left is passed empty, so the image
 // removes the files it had downloaded.
 func modEnv(entries []ModEntry, everUsed []string) map[string]string {
+	active := activeEntries(entries)
 	lists := map[string][]string{}
-	for _, m := range entries {
-		if m.Enabled {
+	pinned := true
+	for i, m := range entries {
+		if active[entryKey(m, i)] {
 			lists[m.Source] = append(lists[m.Source], m.Ref)
+			if m.Source == mods.Modrinth && m.VersionID == "" {
+				pinned = false
+			}
 		}
 	}
 	env := map[string]string{}
@@ -323,9 +387,45 @@ func modEnv(entries []ModEntry, everUsed []string) map[string]string {
 		}
 	}
 	if len(lists[mods.Modrinth]) > 0 {
+		// Pinned: Warden already listed every dependency, at an exact version.
 		env["MODRINTH_DOWNLOAD_DEPENDENCIES"] = "required"
+		if pinned {
+			env["MODRINTH_DOWNLOAD_DEPENDENCIES"] = "none"
+		}
 	}
 	return env
+}
+
+// activeEntries: enabled entries, and the enabled dependencies one of them
+// (directly or through another dependency) still needs.
+func activeEntries(entries []ModEntry) map[int64]bool {
+	active := map[int64]bool{}
+	for i, m := range entries {
+		if m.Enabled && m.Kind != "dependency" {
+			active[entryKey(m, i)] = true
+		}
+	}
+	for changed := true; changed; {
+		changed = false
+		for i, m := range entries {
+			k := entryKey(m, i)
+			if active[k] || !m.Enabled || m.Kind != "dependency" {
+				continue
+			}
+			if len(m.RequiredBy) == 0 || slices.ContainsFunc(m.RequiredBy, func(by int64) bool { return active[by] }) {
+				active[k], changed = true, true
+			}
+		}
+	}
+	return active
+}
+
+// entryKey: the entry's id, or a stand-in for entries built without one.
+func entryKey(m ModEntry, i int) int64 {
+	if m.ID != 0 {
+		return m.ID
+	}
+	return int64(-1 - i)
 }
 
 // SearchHit is a Modrinth search result, marked when already asked for.
