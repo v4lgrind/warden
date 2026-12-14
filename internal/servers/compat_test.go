@@ -130,3 +130,17 @@ func TestRollbackRestoresIncompatibleMods(t *testing.T) {
 		t.Fatalf("only262 = %+v, sodium = %s", m, entry(t, e, sod.ID).VersionID)
 	}
 }
+
+func TestReenableClearsIncompatible(t *testing.T) {
+	e, _, only := compatEnv(t)
+	if err := e.svc.ChangeVersion(ctx(), "survie", target("26.3")); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	if err := e.svc.SetModEnabled(ctx(), "survie", only.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	if m := entry(t, e, only.ID); !m.Enabled || m.IncompatibleFor != "" {
+		t.Fatalf("only262 = %+v", m)
+	}
+}

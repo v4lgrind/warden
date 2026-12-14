@@ -66,4 +66,15 @@ describe('ServerCard — mods', () => {
       'Modpack Cobblemon 26.3 · port 25641',
     )
   })
+
+  it('counts the mod updates and offers a new pack version', () => {
+    const card = (mods: NonNullable<typeof survie.mods>) =>
+      mount(ServerCard, { props: { server: { ...survie, type: 'fabric', mods } }, global: { plugins: [i18n, router] } })
+    expect(card({ loader: 'fabric', count: 42, updates: 3, pack: null }).get('[data-test="badge-updates"]').text()).toBe('3 MAJ')
+    expect(card({ loader: 'fabric', count: 42, updates: 0, pack: null }).find('[data-test="badge-updates"]').exists()).toBe(false)
+    const pack = card({ loader: 'fabric', count: 9, updates: 0, pack: { name: 'Cobblemon', version: '1.6.1', newVersion: '1.6.2' } })
+    const badge = pack.get('[data-test="badge-pack"]')
+    expect(badge.text()).toBe('Nouvelle version du pack : 1.6.2')
+    expect(badge.attributes('href')).toBe(`/servers/${survie.id}/config?tab=warden`)
+  })
 })

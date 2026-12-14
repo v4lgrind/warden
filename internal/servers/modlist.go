@@ -217,7 +217,8 @@ func (s *Service) SetModEnabled(ctx context.Context, id string, entryID int64, e
 	if m.Enabled == enabled {
 		return nil
 	}
-	if _, err := s.DB.ExecContext(ctx, `UPDATE mod_entries SET enabled = ? WHERE id = ?`, enabled, entryID); err != nil {
+	if _, err := s.DB.ExecContext(ctx, `UPDATE mod_entries SET enabled = ?,
+		incompatible_for = CASE WHEN ? THEN '' ELSE incompatible_for END WHERE id = ?`, enabled, enabled, entryID); err != nil {
 		return err
 	}
 	action := "disable"

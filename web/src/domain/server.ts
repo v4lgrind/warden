@@ -38,7 +38,13 @@ export interface ServerSummary {
   /** A crash the admin has not marked seen; cause uses the crash reason codes. */
   lastCrash?: { eventId: number; at: string; cause: string } | null
   /** Loader, active jars at the last start (null until counted) and modpack; null for vanilla. */
-  mods?: { loader: string; count: number | null; pack: { name: string; version: string } | null } | null
+  mods?: {
+    loader: string
+    count: number | null
+    /** Mods asked for (not locked) with a newer version. */
+    updates?: number
+    pack: { name: string; version: string; newVersion?: string } | null
+  } | null
   /** The image could not get a mod: the server is not relaunched (null: none). */
   imageFailure?: { code: string; subject: string; needs?: string; files?: { mod: string; file: string; url: string }[] } | null
   /** The last version change, while "Revenir à" can undo it. */

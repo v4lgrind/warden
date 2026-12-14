@@ -1,15 +1,47 @@
 import { api } from './client'
 
+export type ModSource = 'modrinth' | 'curseforge'
+
+/** A newer compatible version, found by the last check. */
+export interface ModUpdate {
+  versionId: string
+  label: string
+  date: string
+}
+
 export interface ModEntry {
   id: number
-  source: 'modrinth' | 'curseforge'
+  source: ModSource
   ref: string
   label: string
   pageUrl: string
-  /** A precise version: does not follow Minecraft version changes. */
+  /** Locked by the admin on one version: no update offered, kept on a Minecraft version change. */
   fixed: boolean
   enabled: boolean
   addedAt: string
+  /** entry: asked for; dependency: added by Warden for an entry. */
+  kind: 'entry' | 'dependency'
+  projectId: string
+  /** The pinned version ("" = not pinned yet). */
+  versionId: string
+  versionLabel: string
+  versionType: '' | 'release' | 'beta'
+  fileName: string
+  /** The Minecraft version that disabled it, for lack of a compatible version ("" = none). */
+  incompatibleFor: string
+  update: ModUpdate | null
+  requiredBy: number[] | null
+}
+
+/** What a jar copied by hand is: recognised by its fingerprint, or linked by the admin. */
+export interface JarProject {
+  source: ModSource
+  projectId: string
+  title: string
+  /** "" when linked by hand: the version is unknown. */
+  versionLabel: string
+  linked: boolean
+  update: ModUpdate | null
 }
 
 export type ModOrigin = 'entry' | 'dependency' | 'pack' | 'manual'
@@ -30,6 +62,11 @@ export interface InstalledMod {
   authors: string[] | null
   homepage: string
   depends: string[] | null
+  /** Hand-copied jars Warden knows. */
+  project: JarProject | null
+  /** An entry's jar: the pinned version, and whether the file on disk differs (changes at the next start). */
+  pinned?: string
+  pinDiffers: boolean
 }
 
 export interface ModsView {
@@ -39,9 +76,14 @@ export interface ModsView {
   pending: number
   lastStart: string | null
   folder: 'mods' | 'plugins'
+  /** Last update check (null: never). */
+  checkedAt: string | null
+  /** A CurseForge key is set in the settings. */
+  cfKey: boolean
 }
 
 export interface SearchHit {
+  source: ModSource
   slug: string
   projectId: string
   title: string
@@ -50,13 +92,28 @@ export interface SearchHit {
   iconUrl: string
   downloads: number
   serverSide: string
+  /** false: the author forbids other tools to download it (CurseForge). */
+  distributable: boolean
   added: boolean
+}
+
+export interface ModChange {
+  name: string
+  from: string
+  to: string
+}
+
+export interface UpdatePlan {
+  changes: ModChange[]
+  addedDeps: string[]
+  removedDeps: string[]
 }
 
 const base = (id: string) => `/api/servers/${id}/mods`
 
 export const getMods = (id: string) => api<ModsView>('GET', base(id))
-export const searchMods = (id: string, q: string) => api<SearchHit[]>('GET', `${base(id)}/search?q=${encodeURIComponent(q)}&limit=12`)
+export const searchMods = (id: string, q: string, source: ModSource = 'modrinth') =>
+  api<SearchHit[]>('GET', `${base(id)}/search?q=${encodeURIComponent(q)}&source=${source}&limit=12`)
 export const addMod = (id: string, input: string, label = '') => api<ModEntry>('POST', base(id), { input, label })
 export const setEntryEnabled = (id: string, entryId: number, enabled: boolean) =>
   api<void>('PATCH', `${base(id)}/entries/${entryId}`, { enabled })
@@ -65,3 +122,17 @@ export const setFileEnabled = (id: string, file: string, enabled: boolean) =>
   api<void>('PATCH', `${base(id)}/files/${encodeURIComponent(file)}`, { enabled })
 export const deleteFile = (id: string, file: string) => api<void>('DELETE', `${base(id)}/files/${encodeURIComponent(file)}`)
 export const iconUrl = (id: string, file: string) => `${base(id)}/files/${encodeURIComponent(file)}/icon`
+export const removePreview = (id: string, entryId: number) =>
+  api<{ dependencies: string[] }>('GET', `${base(id)}/entries/${entryId}/remove-preview`)
+export const checkMods = (id: string) => api<void>('POST', `${base(id)}/check`)
+/** entryIds empty: every update (locked mods excepted). */
+export const previewUpdates = (id: string, entryIds: number[] = []) => api<UpdatePlan>('POST', `${base(id)}/updates/preview`, { entryIds })
+export const updateMods = (id: string, entryIds: number[] = []) =>
+  api<{ restartNeeded: boolean }>('POST', `${base(id)}/updates`, { entryIds })
+export const linkFile = (id: string, file: string, source: ModSource, projectId: string) =>
+  api<void>('PUT', `${base(id)}/files/${encodeURIComponent(file)}/link`, { source, projectId })
+export const unlinkFile = (id: string, file: string) => api<void>('DELETE', `${base(id)}/files/${encodeURIComponent(file)}/link`)
+export const adoptFile = (id: string, file: string) => api<void>('POST', `${base(id)}/files/${encodeURIComponent(file)}/adopt`)
+/** A CurseForge project's page (the search gives no link). */
+export const curseForgePage = (slug: string, plugins: boolean) =>
+  `https://www.curseforge.com/minecraft/${plugins ? 'bukkit-plugins' : 'mc-mods'}/${slug}`
