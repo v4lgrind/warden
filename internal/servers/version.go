@@ -48,6 +48,7 @@ type VersionPreview struct {
 // VersionChange is the last change that can be undone.
 type VersionChange struct {
 	ID       int64     `json:"-"`
+	Kind     string    `json:"kind"` // version | mods
 	From     string    `json:"from"`
 	To       string    `json:"to"`
 	At       time.Time `json:"at"`
@@ -310,9 +311,9 @@ func (s *Service) LastVersionChange(ctx context.Context, id string) (*VersionCha
 	var c VersionChange
 	var at string
 	var rolledBack sql.NullString
-	err := s.DB.QueryRowContext(ctx, `SELECT id, at, from_version, from_label, to_label, from_image, from_pack, mods_before, backup_id, rolled_back_at
+	err := s.DB.QueryRowContext(ctx, `SELECT id, kind, at, from_version, from_label, to_label, from_image, from_pack, mods_before, backup_id, rolled_back_at
 		FROM version_changes WHERE server_id = ? ORDER BY id DESC LIMIT 1`, id).
-		Scan(&c.ID, &at, &c.fromVersion, &c.From, &c.To, &c.fromImage, &c.fromPack, &c.modsBefore, &c.BackupID, &rolledBack)
+		Scan(&c.ID, &c.Kind, &at, &c.fromVersion, &c.From, &c.To, &c.fromImage, &c.fromPack, &c.modsBefore, &c.BackupID, &rolledBack)
 	if errors.Is(err, sql.ErrNoRows) || rolledBack.Valid {
 		return nil, nil
 	}

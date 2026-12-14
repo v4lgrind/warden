@@ -114,7 +114,7 @@ func (s *Service) AddMod(ctx context.Context, id string, ref mods.Ref, label str
 	if label == "" {
 		label = c.Title
 	}
-	eid, err := s.writePlan(ctx, id, entries, plan, map[string]ModEntry{c.Key(): {Label: label, Fixed: ref.Fixed, Kind: "entry"}}, nil)
+	eid, err := s.writePlan(ctx, id, entries, plan, map[string]ModEntry{c.Key(): {Label: label, Fixed: ref.Fixed, Kind: "entry"}}, nil, nil)
 	if err != nil {
 		return ModEntry{}, err
 	}
@@ -131,7 +131,7 @@ func (s *Service) AddMod(ctx context.Context, id string, ref mods.Ref, label str
 // does not know for an entry (label, lock, kind). It returns the row id of
 // every project key.
 func (s *Service) writePlan(ctx context.Context, id string, entries []ModEntry, plan modres.Plan, extra map[string]ModEntry,
-	also func(*sql.Tx) error) (map[string]int64, error) {
+	before, also func(*sql.Tx) error) (map[string]int64, error) {
 	rowOf := map[string]int64{}
 	existing := map[string]ModEntry{}
 	for _, e := range entries {
@@ -143,6 +143,11 @@ func (s *Service) writePlan(ctx context.Context, id string, entries []ModEntry, 
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
+	if before != nil {
+		if err := before(tx); err != nil {
+			return nil, err
+		}
+	}
 	now := s.now().UTC()
 	write := func(c modres.Candidate, kind string) error {
 		m := ModEntry{Source: c.Source, Ref: c.Slug + ":" + c.VersionID, Label: c.Title, PageURL: c.PageURL, Enabled: true, AddedAt: now,

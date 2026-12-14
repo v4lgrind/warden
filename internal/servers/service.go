@@ -745,6 +745,9 @@ func (s *Service) provisionAndStart(ctx context.Context, sv Server, image, rcon 
 		}
 		return
 	}
+	if !st.Running {
+		s.modsBackupBeforeStart(ctx, sv)
+	}
 	if st.Exists && !st.Running && s.recreatePending(ctx, sv.ID) {
 		// The memory changed: the container is rebuilt, the data folder stays.
 		if err := s.Engine.Remove(ctx, containerName(sv.ID)); err != nil {

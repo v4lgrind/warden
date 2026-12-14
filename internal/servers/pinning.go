@@ -115,7 +115,7 @@ func (s *Service) PinServer(ctx context.Context, id string) error {
 		entries[i].ProjectID = c.ProjectID // so writePlan updates this row
 		extra[c.Key()] = ModEntry{Label: entries[i].Label, Fixed: entries[i].Fixed, Kind: "entry"}
 	}
-	_, err = s.writePlan(ctx, id, entries, plan, extra, func(tx *sql.Tx) error {
+	_, err = s.writePlan(ctx, id, entries, plan, extra, nil, func(tx *sql.Tx) error {
 		if err := s.recordJarIDs(ctx, tx, id, files, jars, known); err != nil {
 			return err
 		}

@@ -3,8 +3,10 @@ package servers
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"log/slog"
+	"slices"
 	"strconv"
 	"time"
 
@@ -221,4 +223,248 @@ func (s *Service) checkAllMods(ctx context.Context) {
 			slog.Warn("mods: update check failed", "server", id, "error", err)
 		}
 	}
+}
+
+// ModChange is one version that an update moves.
+type ModChange struct {
+	Name string `json:"name"`
+	From string `json:"from"`
+	To   string `json:"to"`
+}
+
+// UpdatePlan is what an update will do, shown before it is applied.
+type UpdatePlan struct {
+	Changes     []ModChange `json:"changes"`
+	AddedDeps   []string    `json:"addedDeps"`
+	RemovedDeps []string    `json:"removedDeps"`
+}
+
+// modUpdate is a planned update, ready to write.
+type modUpdate struct {
+	sv      Server
+	entries []ModEntry
+	targets map[int64]bool // entries moving to their new version
+	plan    modres.Plan
+	view    UpdatePlan
+	removed []int64 // dependencies nobody needs any more
+	rebuilt []int64 // rows whose requirement links are written again
+}
+
+// planModUpdate resolves the update of entryIDs (none: every entry, not
+// locked, that has an update) with their dependencies at the newest version.
+func (s *Service) planModUpdate(ctx context.Context, id string, entryIDs []int64) (modUpdate, error) {
+	u := modUpdate{targets: map[int64]bool{}, view: UpdatePlan{Changes: []ModChange{}, AddedDeps: []string{}, RemovedDeps: []string{}}}
+	sv, err := s.load(ctx, id)
+	if err != nil {
+		return u, err
+	}
+	u.sv = sv
+	if u.entries, err = s.modEntries(ctx, id); err != nil {
+		return u, err
+	}
+	byID := map[int64]ModEntry{}
+	byKey := map[string]ModEntry{}
+	for _, e := range u.entries {
+		byID[e.ID] = e
+		byKey[projectKey(e)] = e
+	}
+	for _, eid := range entryIDs {
+		if _, ok := byID[eid]; !ok {
+			return u, ErrNotFound
+		}
+	}
+	var wants []modres.Want
+	var targets []ModEntry
+	for _, e := range u.entries {
+		chosen := slices.Contains(entryIDs, e.ID) || len(entryIDs) == 0 && !e.Fixed
+		if e.Kind == "dependency" || e.Update == nil || !chosen {
+			continue
+		}
+		u.targets[e.ID] = true
+		targets = append(targets, e)
+		wants = append(wants, modres.Want{Source: e.Source, Project: e.ProjectID, VersionID: e.Update.VersionID})
+	}
+	if len(wants) == 0 {
+		return u, nil
+	}
+	have := []modres.Candidate{}
+	for _, e := range u.entries {
+		if e.Kind != "dependency" && !u.targets[e.ID] {
+			have = append(have, asCandidate(e))
+		}
+	}
+	u.plan, err = modres.Resolve(ctx, s.Sources(ctx), wants, have, modLoader(sv), sv.MCVersion)
+	if err != nil {
+		return u, resolveErr(err, "")
+	}
+	for i, t := range targets {
+		u.view.Changes = append(u.view.Changes, ModChange{Name: modName(t), From: t.VersionLabel, To: u.plan.Picked[i].Label})
+		u.rebuilt = append(u.rebuilt, t.ID)
+	}
+	planned := map[string]bool{}
+	for _, c := range u.plan.Deps {
+		planned[c.Key()] = true
+		old, ok := byKey[c.Key()]
+		switch {
+		case !ok:
+			u.view.AddedDeps = append(u.view.AddedDeps, c.Title)
+		case old.VersionID != c.VersionID:
+			u.view.Changes = append(u.view.Changes, ModChange{Name: modName(old), From: old.VersionLabel, To: c.Label})
+		}
+		if ok {
+			u.rebuilt = append(u.rebuilt, old.ID)
+		}
+	}
+	// Who will still need each dependency once the links are rebuilt.
+	needs := map[string]map[string]bool{}
+	keyOf := map[int64]string{}
+	for _, e := range u.entries {
+		keyOf[e.ID] = projectKey(e)
+	}
+	for _, e := range u.entries {
+		for _, by := range e.RequiredBy {
+			if !slices.Contains(u.rebuilt, by) {
+				addNeed(needs, keyOf[e.ID], keyOf[by])
+			}
+		}
+	}
+	for dep, by := range u.plan.RequiredBy {
+		for _, b := range by {
+			addNeed(needs, dep, b)
+		}
+	}
+	gone := map[string]bool{}
+	for changed := true; changed; {
+		changed = false
+		for _, e := range u.entries {
+			k := keyOf[e.ID]
+			if e.Kind != "dependency" || gone[k] || planned[k] {
+				continue
+			}
+			left := false
+			for by := range needs[k] {
+				if !gone[by] {
+					left = true
+				}
+			}
+			if !left {
+				gone[k], changed = true, true
+				u.removed = append(u.removed, e.ID)
+				u.view.RemovedDeps = append(u.view.RemovedDeps, modName(e))
+			}
+		}
+	}
+	return u, nil
+}
+
+func addNeed(needs map[string]map[string]bool, dep, by string) {
+	if needs[dep] == nil {
+		needs[dep] = map[string]bool{}
+	}
+	needs[dep][by] = true
+}
+
+// PreviewModUpdate says what UpdateMods would change.
+func (s *Service) PreviewModUpdate(ctx context.Context, id string, entryIDs []int64) (UpdatePlan, error) {
+	u, err := s.planModUpdate(ctx, id, entryIDs)
+	return u.view, err
+}
+
+// UpdateMods moves mods to their newer version, with their dependencies, in
+// one transaction. The mod list before is kept so Rollback can bring it
+// back; the backup it restores is taken when the server next starts.
+func (s *Service) UpdateMods(ctx context.Context, id string, entryIDs []int64) error {
+	s.modsMu.Lock()
+	defer s.modsMu.Unlock()
+	u, err := s.planModUpdate(ctx, id, entryIDs)
+	if err != nil || len(u.targets) == 0 {
+		return err
+	}
+	image, _, err := s.imageAndRcon(ctx, u.sv)
+	if err != nil {
+		return err
+	}
+	modsBefore, _ := json.Marshal(u.entries)
+	var fromPack any
+	if u.sv.Pack != nil {
+		b, _ := json.Marshal(u.sv.Pack)
+		fromPack = string(b)
+	}
+	extra := map[string]ModEntry{}
+	for _, e := range u.entries {
+		if u.targets[e.ID] {
+			extra[projectKey(e)] = ModEntry{Label: e.Label, Fixed: e.Fixed, Kind: "entry"}
+		}
+	}
+	before := func(tx *sql.Tx) error {
+		for _, rid := range u.rebuilt {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM mod_requires WHERE entry_id = ?`, rid); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	after := func(tx *sql.Tx) error {
+		for _, rid := range u.removed {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM mod_requires WHERE entry_id = ? OR dependency_id = ?`, rid, rid); err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, `DELETE FROM mod_entries WHERE id = ?`, rid); err != nil {
+				return err
+			}
+		}
+		// Several updates before a start: the first one's "before" is what to go back to.
+		var pending int
+		_ = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM version_changes WHERE server_id = ? AND kind = 'mods' AND backup_id = 0
+			AND rolled_back_at IS NULL`, id).Scan(&pending)
+		if pending == 0 {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO version_changes(server_id, kind, at, from_version, to_version, from_label, to_label,
+				from_image, from_pack, mods_before, backup_id) VALUES (?, 'mods', ?, ?, ?, '', '', ?, ?, ?, 0)`,
+				id, s.now().UTC().Format(time.RFC3339Nano), u.sv.MCVersion, u.sv.MCVersion, image, fromPack, string(modsBefore)); err != nil {
+				return err
+			}
+		}
+		_, err := tx.ExecContext(ctx, `UPDATE servers SET mods_backup_pending = 1 WHERE id = ?`, id)
+		return err
+	}
+	if _, err := s.writePlan(ctx, id, u.entries, u.plan, extra, before, after); err != nil {
+		return err
+	}
+	if _, err := s.DB.ExecContext(ctx, `UPDATE servers SET recreate_pending = 1 WHERE id = ?`, id); err != nil {
+		return err
+	}
+	names := make([]string, 0, len(u.view.Changes))
+	for _, c := range u.view.Changes {
+		names = append(names, "mods."+c.Name)
+	}
+	if err := s.markConfigChanged(ctx, id, names); err != nil {
+		return err
+	}
+	s.record(ctx, "server.mods", id, map[string]any{"action": "update", "changes": u.view.Changes})
+	return nil
+}
+
+// modsBackupBeforeStart takes the "upgrade" backup a mod update waits for,
+// cold, just before the server starts, and ties it to that update so it can
+// be undone. A failed backup does not stop the start; the next one retries.
+func (s *Service) modsBackupBeforeStart(ctx context.Context, sv Server) {
+	var pending bool
+	if err := s.DB.QueryRowContext(ctx, `SELECT mods_backup_pending FROM servers WHERE id = ?`, sv.ID).Scan(&pending); err != nil || !pending {
+		return
+	}
+	if err := s.lockBackup(sv.ID); err != nil {
+		return
+	}
+	defer s.unlockBackup(sv.ID)
+	if err := s.checkSpace(ctx, sv.ID); err != nil {
+		s.event(ctx, sv.ID, EventBackupFailed, map[string]any{"kind": BackupUpgrade, "reason": err.Error()})
+		return
+	}
+	bid, err := s.archiveBackup(ctx, sv, BackupUpgrade, "", false)
+	if err != nil {
+		return
+	}
+	_, _ = s.DB.ExecContext(ctx, `UPDATE version_changes SET backup_id = ? WHERE id = (SELECT id FROM version_changes
+		WHERE server_id = ? AND kind = 'mods' AND backup_id = 0 AND rolled_back_at IS NULL ORDER BY id DESC LIMIT 1)`, bid, sv.ID)
+	_, _ = s.DB.ExecContext(ctx, `UPDATE servers SET mods_backup_pending = 0 WHERE id = ?`, sv.ID)
 }
