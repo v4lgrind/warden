@@ -487,10 +487,16 @@ func modLoader(sv Server) string {
 type ModsSummary struct {
 	Loader string `json:"loader"`
 	Count  *int   `json:"count"` // active jars at the last start (nil: never counted)
-	Pack   *struct {
-		Name    string `json:"name"`
-		Version string `json:"version"`
-	} `json:"pack"`
+	// Updates counts the mods asked for (not locked) with a newer version.
+	Updates int       `json:"updates"`
+	Pack    *PackLine `json:"pack"`
+}
+
+// PackLine is the modpack on a server card.
+type PackLine struct {
+	Name       string `json:"name"`
+	Version    string `json:"version"`
+	NewVersion string `json:"newVersion"` // newer version found by the last check ("" for none)
 }
 
 func (s *Service) modsSummary(ctx context.Context, sv Server) *ModsSummary {
@@ -505,11 +511,11 @@ func (s *Service) modsSummary(ctx context.Context, sv Server) *ModsSummary {
 		c := int(n.Int64)
 		m.Count = &c
 	}
+	_ = s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM mod_entries WHERE server_id = ? AND kind = 'entry' AND fixed = 0
+		AND update_version_id != ''`, sv.ID).Scan(&m.Updates)
 	if sv.Pack != nil {
-		m.Pack = &struct {
-			Name    string `json:"name"`
-			Version string `json:"version"`
-		}{sv.Pack.Name, sv.Pack.VersionLabel}
+		m.Pack = &PackLine{Name: sv.Pack.Name, Version: sv.Pack.VersionLabel}
+		_ = s.DB.QueryRowContext(ctx, `SELECT pack_new_version FROM servers WHERE id = ?`, sv.ID).Scan(&m.Pack.NewVersion)
 	}
 	return m
 }

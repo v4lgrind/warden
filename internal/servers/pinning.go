@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"warden/internal/modres"
 	"warden/internal/mods"
@@ -253,9 +254,21 @@ func (s *Service) pinAll(ctx context.Context) {
 	}
 }
 
-// RunMods does the background mod work until ctx ends: first, pin the
-// servers that still run as before J6.
+// RunMods does the background mod work until ctx ends: pin the servers that
+// still run as before J6, then look for mod updates every
+// monitoring.mod_update_interval (each pass retries the pinning too).
 func (s *Service) RunMods(ctx context.Context) {
-	s.pinAll(ctx)
-	<-ctx.Done()
+	for {
+		s.pinAll(ctx)
+		s.checkAllMods(ctx)
+		every := s.Config.Get().Monitoring.ModUpdateInterval
+		if every <= 0 {
+			every = 6 * time.Hour
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(every):
+		}
+	}
 }

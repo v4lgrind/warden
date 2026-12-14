@@ -193,7 +193,7 @@ func TestMigration00009UpAndDown(t *testing.T) {
 	if err := goose.DownTo(db, "migrations", 8); err != nil {
 		t.Fatal(err)
 	}
-	for _, q := range []string{`SELECT 1 FROM mod_requires`, `SELECT 1 FROM jar_ids`, `SELECT kind FROM mod_entries`, `SELECT mods_pinned FROM servers`, `SELECT kind FROM version_changes`} {
+	for _, q := range []string{`SELECT 1 FROM mod_requires`, `SELECT 1 FROM jar_ids`, `SELECT kind FROM mod_entries`, `SELECT mods_pinned FROM servers`, `SELECT pack_new_version FROM servers`, `SELECT kind FROM version_changes`} {
 		if _, err := db.Exec(q); err == nil {
 			t.Fatalf("%q still works after down", q)
 		}

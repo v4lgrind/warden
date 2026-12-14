@@ -36,11 +36,13 @@ CREATE TABLE jar_ids (
 ALTER TABLE servers ADD COLUMN mods_pinned INTEGER NOT NULL DEFAULT 0;         -- existing jars fingerprinted and pinned
 ALTER TABLE servers ADD COLUMN mods_checked_at TEXT;                           -- last update check
 ALTER TABLE servers ADD COLUMN mods_backup_pending INTEGER NOT NULL DEFAULT 0; -- mods updated: back up before the next start
+ALTER TABLE servers ADD COLUMN pack_new_version TEXT NOT NULL DEFAULT '';       -- newer modpack version found by the last check
 
 ALTER TABLE version_changes ADD COLUMN kind TEXT NOT NULL DEFAULT 'version' CHECK (kind IN ('version', 'mods'));
 
 -- +goose Down
 ALTER TABLE version_changes DROP COLUMN kind;
+ALTER TABLE servers DROP COLUMN pack_new_version;
 ALTER TABLE servers DROP COLUMN mods_backup_pending;
 ALTER TABLE servers DROP COLUMN mods_checked_at;
 ALTER TABLE servers DROP COLUMN mods_pinned;

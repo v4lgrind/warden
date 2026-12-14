@@ -46,7 +46,9 @@ func defaultCatalog() []fakeProject {
 	fab := []string{"fabric"}
 	return []fakeProject{
 		{ID: "AANobbMI", Slug: "sodium", Title: "Sodium", Versions: []fakeVersion{
+			{ID: "sod-b1", Number: "0.10.0-beta.2", Type: "beta", Age: -1, Games: []string{"26.3"}, Loaders: fab},
 			{ID: "sod-263", Number: "0.9.4", Type: "release", Age: 0, Games: []string{"26.3"}, Loaders: fab},
+			{ID: "sod-b0", Number: "0.10.0-beta.1", Type: "beta", Age: 5, Games: []string{"26.3"}, Loaders: fab},
 			{ID: "sod-262", Number: "0.9.1", Type: "release", Age: 30, Games: []string{"26.2"}, Loaders: fab}}},
 		{ID: "gvQqBUqZ", Slug: "lithium", Title: "Lithium", Versions: []fakeVersion{
 			{ID: "lit-263", Number: "0.15.2", Type: "release", Age: 0, Games: []string{"26.3"}, Loaders: fab},
