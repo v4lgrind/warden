@@ -49,7 +49,7 @@ describe('VersionPanel', () => {
     expect(text).toContain('sauvegarde')
     const mods = w.get('[data-test="version-mods"]').text()
     expect(mods).toContain('Lithium : reste en 0.15.0 (verrouillé)')
-    expect(mods).toContain('handmade.jar : non vérifiable')
+    expect(mods).toContain('handmade.jar (ajouté à la main) : non vérifiable')
     expect(w.get('[data-test="version-downgrade"]').text()).toContain('plus ancienne')
     expect(w.find('[data-test="version-rollback-instead"]').exists()).toBe(false)
     await w.get('[data-test="version-confirm"]').trigger('click')
@@ -138,6 +138,7 @@ describe('VersionPanel', () => {
       { name: 'Only 26.2', entryId: 2, from: '1.0', to: '', status: 'none' },
       { name: 'Lithium', entryId: 3, from: '0.15.0', to: '', status: 'locked' },
       { name: 'mystery.jar', file: 'mystery.jar', from: '', to: '', status: 'unchecked' },
+      { name: 'Chunky', file: 'Chunky-1.5.66.jar', from: '1.5.66', to: '1.5.120', status: 'follows' },
       { name: 'Jei', entryId: 4, from: '19.1', to: '', status: 'unreachable' },
     ]
     const { w } = panel(fabric, {
@@ -153,7 +154,8 @@ describe('VersionPanel', () => {
       'Sodium : passera en 0.9.4',
       'Only 26.2 : pas de version compatible, sera désactivé',
       'Lithium : reste en 0.15.0 (verrouillé)',
-      'mystery.jar : non vérifiable',
+      'mystery.jar (ajouté à la main) : non vérifiable',
+      'Chunky (ajouté à la main) : existe en 1.5.120, à changer toi-même',
       'Jei : site injoignable, garde sa version',
     ])
     expect(w.get('[data-test="compat-unreachable"]').text()).toContain('CurseForge')

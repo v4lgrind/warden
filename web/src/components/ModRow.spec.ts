@@ -22,11 +22,16 @@ describe('ModRow', () => {
 
   it('a recognised jar: its project, the update badge, and « Mettre à jour » hands it to Warden', async () => {
     const w = row({ file: 'lithium.jar', project: { source: 'modrinth', projectId: 'gvQq', title: 'Lithium', versionLabel: '0.15.0', linked: false, update } })
-    expect(w.get('[data-test="mod-project"]').text()).toContain('Lithium')
+    expect(w.get('[data-test="mod-project"]').text()).toBe('Reconnu sur Modrinth')
     expect(w.get('[data-test="mod-update"]').text()).toContain('Mise à jour : 0.15.2')
     expect(w.find('[data-test="mod-link"]').exists()).toBe(false)
     await w.get('[data-test="mod-adopt"]').trigger('click')
     expect(w.emitted('adopt')).toHaveLength(1)
+  })
+
+  it('a recognised jar under another name says which project it is', () => {
+    const w = row({ file: 'perf.jar', name: 'Perf Pack', project: { source: 'curseforge', projectId: '1', title: 'Lithium', versionLabel: '0.15.0', linked: false, update: null } })
+    expect(w.get('[data-test="mod-project"]').text()).toBe('Reconnu sur CurseForge : Lithium')
   })
 
   it('a linked jar can be unlinked', async () => {

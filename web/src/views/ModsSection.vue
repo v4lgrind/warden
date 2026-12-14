@@ -380,7 +380,7 @@ const modsPending = computed(() =>
               {{ $t('mods.add_one') }}
             </BaseButton>
           </li>
-          <li v-if="!hits.length" class="meta">{{ $t('mods.no_hits') }}</li>
+          <li v-if="!hits.length" class="meta no-hits" data-test="no-hits">{{ $t('mods.no_hits') }}</li>
         </ul>
 
         <form class="field-row paste" data-test="mod-paste" @submit.prevent="paste">
@@ -748,6 +748,9 @@ h3 {
   gap: var(--s-3);
   padding: var(--s-3) 0;
   border-top: 1px solid var(--line);
+}
+.hits li.no-hits {
+  display: block;
 }
 .hit-icon {
   width: 40px;

@@ -741,12 +741,13 @@
     "link_mode": "Pick the mod that matches {file}.",
     "link_one": "Link",
     "link_cancel": "Cancel",
-    "recognized": "{title} {version}",
+    "recognized": "Recognised on {source}",
     "linked_to": "Linked to {title}",
     "unlink": "Unlink",
     "adopt_question": "Warden disables {file} (without deleting it) and installs {title} {version} instead.",
     "installed": "installed: {version}",
-    "installed_help": "The pinned version arrives at the next start."
+    "installed_help": "The pinned version arrives at the next start.",
+    "recognized_as": "Recognised on {source}: {title}"
   },
   "version": {
     "title": "Version",
@@ -776,7 +777,13 @@
       "unreachable": "{name}: site unreachable, keeps its version"
     },
     "unreachable": "{list} did not answer: its mods keep their version. | {list} did not answer: their mods keep their version.",
-    "confirm_disable": "Move to {version} and disable {n} mod | Move to {version} and disable {n} mods"
+    "confirm_disable": "Move to {version} and disable {n} mod | Move to {version} and disable {n} mods",
+    "compat_file": {
+      "follows": "{name} (copied by hand): exists in {to}, yours to change",
+      "none": "{name} (copied by hand): no compatible version, yours to remove",
+      "unchecked": "{name} (copied by hand): cannot be checked",
+      "unreachable": "{name} (copied by hand): site unreachable"
+    }
   },
   "compose": {
     "title": "compose.yaml file",

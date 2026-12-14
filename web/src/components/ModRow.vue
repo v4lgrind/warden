@@ -10,6 +10,8 @@ import BaseButton from './BaseButton.vue'
 const props = defineProps<{ serverId: string; mod: InstalledMod; busy?: boolean }>()
 defineEmits<{ link: []; unlink: []; adopt: [] }>()
 const { relative } = useFormat()
+// The project's title only when it says more than the jar's own name.
+const sameName = computed(() => (props.mod.project?.title ?? '').toLowerCase() === title.value.toLowerCase())
 const manual = computed(() => props.mod.origin === 'manual' && !props.mod.unreadable)
 
 const title = computed(() => props.mod.name || props.mod.file.replace(/\.jar(\.disabled)?$/, ''))
@@ -34,7 +36,8 @@ const initial = computed(() => title.value.charAt(0).toUpperCase())
       <template v-if="manual && mod.project">
         <p class="meta" data-test="mod-project">
           <template v-if="mod.project.linked">{{ $t('mods.linked_to', { title: mod.project.title }) }}</template>
-          <template v-else>{{ $t('mods.recognized', { title: mod.project.title, version: mod.project.versionLabel }) }}</template>
+          <template v-else-if="sameName">{{ $t('mods.recognized', { source: $t(`mods.source.${mod.project.source}`) }) }}</template>
+          <template v-else>{{ $t('mods.recognized_as', { source: $t(`mods.source.${mod.project.source}`), title: mod.project.title }) }}</template>
           <button v-if="mod.project.linked" type="button" class="text-btn" data-test="mod-unlink" @click="$emit('unlink')">
             {{ $t('mods.unlink') }}
           </button>

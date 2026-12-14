@@ -741,12 +741,13 @@
     "link_mode": "Choisis le mod qui correspond à {file}.",
     "link_one": "Lier",
     "link_cancel": "Annuler",
-    "recognized": "{title} {version}",
+    "recognized": "Reconnu sur {source}",
     "linked_to": "Lié à {title}",
     "unlink": "Délier",
     "adopt_question": "Warden désactive {file} (sans le supprimer) et installe {title} {version} à sa place.",
     "installed": "installé : {version}",
-    "installed_help": "La version figée arrive au prochain démarrage."
+    "installed_help": "La version figée arrive au prochain démarrage.",
+    "recognized_as": "Reconnu sur {source} : {title}"
   },
   "version": {
     "title": "Version",
@@ -776,7 +777,13 @@
       "unreachable": "{name} : site injoignable, garde sa version"
     },
     "unreachable": "{list} n’a pas répondu : ses mods gardent leur version. | {list} n’ont pas répondu : leurs mods gardent leur version.",
-    "confirm_disable": "Passer en {version} et désactiver {n} mod | Passer en {version} et désactiver {n} mods"
+    "confirm_disable": "Passer en {version} et désactiver {n} mod | Passer en {version} et désactiver {n} mods",
+    "compat_file": {
+      "follows": "{name} (ajouté à la main) : existe en {to}, à changer toi-même",
+      "none": "{name} (ajouté à la main) : pas de version compatible, à retirer toi-même",
+      "unchecked": "{name} (ajouté à la main) : non vérifiable",
+      "unreachable": "{name} (ajouté à la main) : site injoignable"
+    }
   },
   "compose": {
     "title": "Fichier compose.yaml",

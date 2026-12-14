@@ -317,4 +317,12 @@ describe('ModsSection', () => {
     await flushPromises()
     expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ source: 'modrinth', projectId: 'HaNd' })
   })
+
+  it('the no-result line spans the whole list (not squeezed into the icon column)', async () => {
+    const w = await mountMods({ 'GET /api/servers/test-fabric/mods/search': () => [200, []] })
+    await w.get('#mod-search').setValue('zzz')
+    await w.get('[data-test="mod-search"]').trigger('submit')
+    await flushPromises()
+    expect(w.get('[data-test="no-hits"]').classes()).toContain('no-hits')
+  })
 })
