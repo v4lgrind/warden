@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -28,6 +29,7 @@ type fakeModrinth struct {
 	srv   *httptest.Server
 	last  atomic.Pointer[http.Request]
 	calls atomic.Int32
+	body  atomic.Pointer[[]byte]
 }
 
 func newFake(t *testing.T) (*fakeModrinth, *modrinth.Client) {
@@ -43,6 +45,19 @@ func newFake(t *testing.T) (*fakeModrinth, *modrinth.Client) {
 			_, _ = w.Write(fixture(t, "project_cobblemon.json"))
 		case "/v2/project/5FFgwNNP/version", "/v2/project/cobblemon-fabric/version":
 			_, _ = w.Write(fixture(t, "versions_cobblemon.json"))
+		case "/v2/project/sodium/version":
+			_, _ = w.Write(fixture(t, "versions_sodium.json"))
+		case "/v2/version/WpLMZKBh":
+			_, _ = w.Write(fixture(t, "version_sodium.json"))
+		case "/v2/version_files":
+			b, _ := io.ReadAll(r.Body)
+			f.body.Store(&b)
+			_, _ = w.Write(fixture(t, "version_files.json"))
+		case "/v2/projects":
+			_, _ = w.Write(fixture(t, "projects.json"))
+		case "/v2/project/busy/version":
+			w.Header().Set("Retry-After", "0")
+			w.WriteHeader(http.StatusTooManyRequests)
 		default:
 			http.NotFound(w, r)
 		}
@@ -165,5 +180,83 @@ func TestPackVersionSkipsChangelogs(t *testing.T) {
 	}
 	if r := f.last.Load(); r.URL.Path != "/v2/project/5FFgwNNP/version" || r.URL.Query().Get("include_changelog") != "false" {
 		t.Fatalf("last request = %s?%s", r.URL.Path, r.URL.RawQuery)
+	}
+}
+
+func TestVersionsQuery(t *testing.T) {
+	f, c := newFake(t)
+	vs, err := c.Versions(context.Background(), "sodium", "fabric", "26.3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := f.last.Load().URL.Query()
+	if q.Get("loaders") != `["fabric"]` || q.Get("game_versions") != `["26.3"]` {
+		t.Fatalf("query = %v", q)
+	}
+	if len(vs) != 3 || vs[0].ID != "WpLMZKBh" || vs[0].ProjectID != "AANobbMI" || vs[0].Type != "release" || vs[1].Type != "beta" ||
+		vs[0].Number != "mc26.3-0.9.4-fabric" || vs[0].Date.IsZero() || !slices.Contains(vs[0].GameVersions, "26.3") || !slices.Contains(vs[0].Loaders, "fabric") {
+		t.Fatalf("versions = %+v", vs)
+	}
+}
+
+func TestVersionPrimaryFile(t *testing.T) {
+	_, c := newFake(t)
+	v, err := c.Version(context.Background(), "WpLMZKBh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.FileName != "sodium-fabric-0.9.4+mc26.3.jar" || v.SHA1 != "861d8a780378d6b4ee7aa0ec4b15a41ae8ef9d72" {
+		t.Fatalf("file = %q %q (the primary file, not the first)", v.FileName, v.SHA1)
+	}
+}
+
+func TestRequiredDepsOnly(t *testing.T) {
+	_, c := newFake(t)
+	v, err := c.Version(context.Background(), "WpLMZKBh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(v.RequiredDeps) != 1 || v.RequiredDeps[0].ProjectID != "P7dR8mSH" || v.RequiredDeps[0].VersionID != "" {
+		t.Fatalf("deps = %+v", v.RequiredDeps)
+	}
+}
+
+func TestByHashes(t *testing.T) {
+	f, c := newFake(t)
+	got, err := c.ByHashes(context.Background(), []string{"861d8a780378d6b4ee7aa0ec4b15a41ae8ef9d72", "1111111111111111111111111111111111111111"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sent struct {
+		Hashes    []string
+		Algorithm string
+	}
+	_ = json.Unmarshal(*f.body.Load(), &sent)
+	if f.last.Load().Method != http.MethodPost || sent.Algorithm != "sha1" || len(sent.Hashes) != 2 {
+		t.Fatalf("request = %s", *f.body.Load())
+	}
+	if len(got) != 1 || got["861d8a780378d6b4ee7aa0ec4b15a41ae8ef9d72"].ProjectID != "AANobbMI" {
+		t.Fatalf("got = %+v", got)
+	}
+}
+
+func TestProjects(t *testing.T) {
+	f, c := newFake(t)
+	ps, err := c.Projects(context.Background(), []string{"AANobbMI", "P7dR8mSH"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if q := f.last.Load().URL.Query().Get("ids"); q != `["AANobbMI","P7dR8mSH"]` {
+		t.Fatalf("ids = %q", q)
+	}
+	if len(ps) != 2 || ps[1].Slug != "fabric-api" || ps[0].PageURL != "https://modrinth.com/mod/sodium" {
+		t.Fatalf("projects = %+v", ps)
+	}
+}
+
+func TestUnavailableOn429(t *testing.T) {
+	_, c := newFake(t)
+	if _, err := c.Versions(context.Background(), "busy", "fabric", "26.3"); !errors.Is(err, modrinth.ErrUnavailable) {
+		t.Fatalf("err = %v", err)
 	}
 }

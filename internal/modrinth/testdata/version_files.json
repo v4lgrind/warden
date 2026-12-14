@@ -1,0 +1,27 @@
+{
+ "861d8a780378d6b4ee7aa0ec4b15a41ae8ef9d72": {
+  "id": "WpLMZKBh",
+  "project_id": "AANobbMI",
+  "name": "Sodium 0.9.4 for Fabric 26.3",
+  "version_number": "mc26.3-0.9.4-fabric",
+  "version_type": "release",
+  "date_published": "2026-12-07T03:11:44.405126Z",
+  "game_versions": [
+   "26.3"
+  ],
+  "loaders": [
+   "fabric"
+  ],
+  "dependencies": [],
+  "files": [
+   {
+    "hashes": {
+     "sha1": "861d8a780378d6b4ee7aa0ec4b15a41ae8ef9d72"
+    },
+    "filename": "sodium-fabric-0.9.4+mc26.3.jar",
+    "primary": true,
+    "url": "https://cdn.modrinth.com/data/AANobbMI/versions/WpLMZKBh/sodium-fabric-0.9.4%2Bmc26.3.jar"
+   }
+  ]
+ }
+}
