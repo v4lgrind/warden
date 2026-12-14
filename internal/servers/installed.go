@@ -289,8 +289,16 @@ func classify(sv Server, entries []ModEntry, files []jarFile) []InstalledMod {
 			}
 		}
 	}
+	// A jar of a dependency row Warden added for an entry is a dependency.
 	for i := range out {
-		if out[i].Origin != OriginEntry {
+		for _, e := range entries {
+			if out[i].Origin == OriginEntry && e.ID == out[i].EntryID && e.Kind == "dependency" {
+				out[i].Origin = OriginDependency
+			}
+		}
+	}
+	for i := range out {
+		if out[i].EntryID == 0 {
 			continue
 		}
 		for _, e := range entries {

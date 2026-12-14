@@ -127,3 +127,21 @@ func sha1hex(b []byte) string {
 	sum := sha1.Sum(b)
 	return hex.EncodeToString(sum[:])
 }
+
+func TestDependencyRowsJarsAreDependencies(t *testing.T) {
+	e := newEnv(t)
+	fabric(t, e)
+	w := added(t, e, "waystones")
+	putJar(t, e, "waystones.jar", fabricJar(t, "waystones", "Waystones", `"balm":"*","fabric-api":"*"`))
+	putJar(t, e, "balm.jar", fabricJar(t, "balm", "Balm", ""))
+	putJar(t, e, "fabric-api.jar", fabricJar(t, "fabric-api", "Fabric API", ""))
+	got := installed(t, e)
+	if got["waystones.jar"].Origin != "entry" || got["waystones.jar"].EntryID != w.ID {
+		t.Fatalf("waystones = %+v", got["waystones.jar"])
+	}
+	for _, f := range []string{"balm.jar", "fabric-api.jar"} {
+		if m := got[f]; m.Origin != "dependency" || m.EntryID == 0 || len(m.DependencyOf) != 1 {
+			t.Fatalf("%s = %+v", f, m)
+		}
+	}
+}
