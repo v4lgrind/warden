@@ -138,6 +138,8 @@ type Service struct {
 	Mojang *mojang.Client
 	// Modrinth searches mods and reads modpack versions (nil: public API).
 	Modrinth *modrinth.Client
+	// CurseForgeURL is CurseForge's API ("" → https://api.curseforge.com).
+	CurseForgeURL string
 	// Delay waits before an automatic restart (default time.After). Tests make it instant.
 	Delay func(time.Duration) <-chan time.Time
 	// SweepEvery is how often the supervisor checks every server (default 30 s).
@@ -682,6 +684,9 @@ func (s *Service) spec(sv Server, image, rcon string, extra map[string]string) d
 		delete(env, "VERSION") // the pack decides
 		maps.Copy(env, packEnv(*sv.Pack))
 		downloads = s.downloadsDir(sv.ID)
+	}
+	if key := s.Config.Get().CurseForge.APIKey; key != "" {
+		env["CF_API_KEY"] = key
 	}
 	maps.Copy(env, extra)
 	return docker.ContainerSpec{

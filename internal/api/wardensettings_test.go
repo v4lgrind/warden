@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -248,5 +249,85 @@ func TestPatchDestinationsWithEnvLockedLegacyWebhook(t *testing.T) {
 	}
 	if strings.Contains(b, "env-token") || !strings.Contains(b, `"name":"Téléphone"`) || !strings.Contains(b, `"id":"discord"`) {
 		t.Fatalf("GET after PATCH: %s", b)
+	}
+}
+
+// fakeCurseForge accepts only goodKey on /v1/games/432.
+func fakeCurseForge(t *testing.T, goodKey string) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("x-api-key") != goodKey {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		_, _ = w.Write([]byte(`{"data":{"id":432}}`))
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func TestCFKeyIsSecretSetting(t *testing.T) {
+	e := newSettingsEnv(t)
+	code, b := e.patch(t, `{"curseforge.api_key":"$2a$10$cfSECRET"}`)
+	if code != 200 || strings.Contains(b, "cfSECRET") {
+		t.Fatalf("PATCH %d %s", code, b)
+	}
+	raw, out := e.get(t)
+	if strings.Contains(raw, "cfSECRET") || out["secrets"].(map[string]any)["curseforge.api_key"] != true {
+		t.Fatalf("GET %s", raw)
+	}
+	if e.d.Settings.Get().CurseForge.APIKey != "$2a$10$cfSECRET" {
+		t.Fatal("key not saved")
+	}
+	if code, _ := e.patch(t, `{"curseforge.api_key":""}`); code != 200 || e.d.Settings.Get().CurseForge.APIKey == "" {
+		t.Fatal(`"" must keep the key`)
+	}
+	if code, _ := e.patch(t, `{"curseforge.api_key":null}`); code != 200 || e.d.Settings.Get().CurseForge.APIKey != "" {
+		t.Fatal("null must clear the key")
+	}
+	var audit string
+	_ = e.d.Audit.DB.QueryRow(`SELECT GROUP_CONCAT(COALESCE(details, '')) FROM audit_events`).Scan(&audit)
+	if strings.Contains(audit, "cfSECRET") || !strings.Contains(audit, "curseforge.api_key") {
+		t.Fatalf("audit = %s", audit)
+	}
+}
+
+func TestCFKeyTestEndpoint(t *testing.T) {
+	e := newSettingsEnv(t)
+	srv := fakeCurseForge(t, "$2a$10$good")
+	e.d.CurseForgeURL = srv.URL
+	h := api.NewRouter(e.d)
+	status := func(in string) string {
+		t.Helper()
+		rec := send(t, h, req{method: "POST", path: "/api/settings/curseforge/test", body: in, cookie: e.cookie})
+		var out struct{ Status string }
+		_ = json.Unmarshal(rec.Body.Bytes(), &out)
+		if rec.Code != 200 || strings.Contains(body(rec), "good") {
+			t.Fatalf("%d %s", rec.Code, body(rec))
+		}
+		return out.Status
+	}
+	if s := status(`{}`); s != "missing" {
+		t.Fatalf("no key: %s", s)
+	}
+	if s := status(`{"key":"$2a$10$bad"}`); s != "refused" {
+		t.Fatalf("bad key: %s", s)
+	}
+	if s := status(`{"key":"$2a$10$good"}`); s != "ok" {
+		t.Fatalf("good key: %s", s)
+	}
+	if e.d.Settings.Get().CurseForge.APIKey != "" {
+		t.Fatal("testing a key must not save it")
+	}
+	if code, _ := e.patch(t, `{"curseforge.api_key":"$2a$10$good"}`); code != 200 {
+		t.Fatal("save")
+	}
+	if s := status(`{}`); s != "ok" {
+		t.Fatalf("stored key: %s", s)
+	}
+	e.d.CurseForgeURL = "http://127.0.0.1:1"
+	h = api.NewRouter(e.d)
+	if s := status(`{}`); s != "unreachable" {
+		t.Fatalf("unreachable: %s", s)
 	}
 }

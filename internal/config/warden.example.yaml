@@ -31,7 +31,8 @@ defaults:
     modpack: 6144
   backup_retention: 7
 
-# CurseForge API key (free, console.curseforge.com). Not used yet: CurseForge goes through the image.
+# CurseForge API key (free, console.curseforge.com): CurseForge search, update checks, and the key
+# servers use to download CurseForge files (otherwise the image's own). Secret: never shown again.
 curseforge:
   api_key: ""
 

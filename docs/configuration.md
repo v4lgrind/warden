@@ -18,7 +18,8 @@ Warden creates `$WARDEN_DATA_DIR/warden.yaml` on first start from a commented te
 | `notifications.language` | `fr` | Language of notification messages: `fr` or `en` |
 | `notifications.destinations` | `[]` | Where notifications go: see [notifications.md](notifications.md) |
 | `journal.retention_days` | `30` | How long the activity log is kept |
-| `curseforge.api_key`, `monitoring.mod_update_interval` | — | Reserved for a later version; CurseForge downloads currently go through the image |
+| `curseforge.api_key` | empty | Your CurseForge API key (free, [console.curseforge.com](https://console.curseforge.com)): CurseForge search and update checks, and the key servers download CurseForge files with. A secret. See below |
+| `monitoring.mod_update_interval` | `6h` | How often Warden checks for mod updates |
 
 ### Editing by hand
 
@@ -51,6 +52,12 @@ To pass a variable with compose, add it under `environment:` of the `warden` ser
       WARDEN_DATA_DIR: ${WARDEN_DATA_DIR:-/srv/warden}
       WARDEN_OIDC_CLIENT_SECRET: ${OIDC_SECRET}
 ```
+
+## CurseForge key
+
+Set it in **Settings › General › CurseForge** (with a **Test the key** button), or with `WARDEN_CURSEFORGE_API_KEY`. Servers receive it as `CF_API_KEY` when they next start; the `compose.yaml` Warden writes for each server holds `CF_API_KEY: ${CF_API_KEY}`, never the key itself.
+
+CurseForge keys start with `$2a$10$`. In a compose file or a compose `.env` file, `$` starts a variable: **double every `$`** (`$$2a$$10$$…`), or set the key from the Settings page instead.
 
 ## Time zone
 

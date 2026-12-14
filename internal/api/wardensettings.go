@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"warden/internal/config"
+	"warden/internal/curseforge"
 	"warden/internal/notify"
 )
 
@@ -40,6 +41,7 @@ var editableSettings = map[string]settingKind{
 	"oidc.issuer":            kindString,
 	"oidc.client_id":         kindString,
 	"oidc.client_secret":     kindSecret,
+	"curseforge.api_key":     kindSecret,
 	"oidc.display_name":      kindString,
 	"notifications.language": kindString,
 }
@@ -91,7 +93,7 @@ func withoutSecrets(d config.Destination, secrets map[string]bool) config.Destin
 
 func (d Deps) handleGetWardenSettings(w http.ResponseWriter, r *http.Request) {
 	cfg := d.Settings.Get()
-	secrets := map[string]bool{"oidc.client_secret": cfg.OIDC.ClientSecret != ""}
+	secrets := map[string]bool{"oidc.client_secret": cfg.OIDC.ClientSecret != "", "curseforge.api_key": cfg.CurseForge.APIKey != ""}
 	dests := []config.Destination{}
 	for _, dest := range cfg.EffectiveDestinations() {
 		dests = append(dests, withoutSecrets(dest, secrets))
@@ -105,6 +107,7 @@ func (d Deps) handleGetWardenSettings(w http.ResponseWriter, r *http.Request) {
 		"oidc.issuer":            cfg.OIDC.Issuer,
 		"oidc.client_id":         cfg.OIDC.ClientID,
 		"oidc.client_secret":     "",
+		"curseforge.api_key":     "",
 		"oidc.display_name":      d.ssoName(),
 		"notifications.language": cfg.Notifications.Language,
 		destinationsKey:          dests,
@@ -318,4 +321,34 @@ func (d Deps) handleTestNotification(w http.ResponseWriter, r *http.Request) {
 		out["status"] = se.Status
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// handleTestCurseForgeKey checks a key (the one sent, else the stored one)
+// against CurseForge, without saving it: ok, refused, unreachable or missing.
+func (d Deps) handleTestCurseForgeKey(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Key string `json:"key"`
+	}
+	if r.ContentLength != 0 && !decodeJSON(w, r, &in) {
+		return
+	}
+	key := strings.TrimSpace(in.Key)
+	if key == "" {
+		key = d.Settings.Get().CurseForge.APIKey
+	}
+	base := d.CurseForgeURL
+	if base == "" {
+		base = "https://api.curseforge.com"
+	}
+	status := "ok"
+	switch err := (&curseforge.Client{BaseURL: base, Key: key}).Test(r.Context()); {
+	case err == nil:
+	case errors.Is(err, curseforge.ErrKeyMissing):
+		status = "missing"
+	case errors.Is(err, curseforge.ErrKeyRefused):
+		status = "refused"
+	default:
+		status = "unreachable"
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": status})
 }

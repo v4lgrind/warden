@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"warden/internal/config"
 	"warden/internal/servers"
 )
 
@@ -69,5 +70,66 @@ func TestComposeGeneratedOnDemandForOldServers(t *testing.T) {
 	}
 	if info, err := os.Stat(composePath(e)); err != nil || info.Mode().Perm() != 0o600 {
 		t.Fatalf("not written: %v", err)
+	}
+}
+
+const cfKey = "$2a$10$cfSECRETkey$with$dollars"
+
+// withCFKey sets the CurseForge key as WARDEN_CURSEFORGE_API_KEY would.
+func withCFKey(t *testing.T, e *env, key string) {
+	t.Helper()
+	environ := []string{"WARDEN_CURSEFORGE_API_KEY=" + key}
+	cfg, err := config.Load(e.dataDir, environ)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Config = config.NewLive(cfg, environ)
+}
+
+func TestCFKeyWithDollarsPassedVerbatim(t *testing.T) {
+	e := newEnv(t)
+	withCFKey(t, e, cfKey)
+	running(t, e)
+	c, _ := e.eng.Container("warden-survie")
+	if got := c.Spec.Env["CF_API_KEY"]; got != cfKey {
+		t.Fatalf("CF_API_KEY = %q", got)
+	}
+}
+
+func TestCFKeyNeverWritten(t *testing.T) {
+	e := newEnv(t)
+	withCFKey(t, e, cfKey)
+	running(t, e)
+	b, err := os.ReadFile(composePath(e))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(b), "cfSECRETkey") || !strings.Contains(string(b), "CF_API_KEY: ${CF_API_KEY}") {
+		t.Fatalf("compose.yaml:\n%s", b)
+	}
+	for _, masked := range []bool{true, false} {
+		view, err := e.svc.Compose(ctx(), "survie", masked)
+		if err != nil || strings.Contains(string(view), "cfSECRETkey") {
+			t.Fatalf("view (masked=%v, %v):\n%s", masked, err, view)
+		}
+	}
+	var leaks int
+	_ = e.svc.DB.QueryRow(`SELECT (SELECT COUNT(*) FROM audit_events WHERE COALESCE(details,'') LIKE '%cfSECRETkey%')
+		+ (SELECT COUNT(*) FROM events WHERE COALESCE(details,'') LIKE '%cfSECRETkey%')`).Scan(&leaks)
+	if leaks != 0 {
+		t.Fatalf("key found in %d audit/event rows", leaks)
+	}
+}
+
+func TestNoCFKeyNoVariable(t *testing.T) {
+	e := newEnv(t)
+	running(t, e)
+	c, _ := e.eng.Container("warden-survie")
+	if _, ok := c.Spec.Env["CF_API_KEY"]; ok {
+		t.Fatal("CF_API_KEY set without a key")
+	}
+	b, _ := os.ReadFile(composePath(e))
+	if strings.Contains(string(b), "CF_API_KEY") {
+		t.Fatalf("compose.yaml mentions CF_API_KEY:\n%s", b)
 	}
 }

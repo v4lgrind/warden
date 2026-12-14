@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"warden/internal/curseforge"
 	"warden/internal/modrinth"
 	"warden/internal/mods"
 )
@@ -305,4 +306,17 @@ func (s *Service) modsSummary(ctx context.Context, sv Server) *ModsSummary {
 		}{sv.Pack.Name, sv.Pack.VersionLabel}
 	}
 	return m
+}
+
+// CurseForgeClient talks to CurseForge with the key currently set; nil without a key.
+func (s *Service) CurseForgeClient() *curseforge.Client {
+	key := s.Config.Get().CurseForge.APIKey
+	if key == "" {
+		return nil
+	}
+	base := s.CurseForgeURL
+	if base == "" {
+		base = "https://api.curseforge.com"
+	}
+	return &curseforge.Client{BaseURL: base, Key: key}
 }

@@ -37,6 +37,8 @@ type Deps struct {
 	// FlowKey seals the SSO round-trip cookie (32 bytes, drawn at start
 	// when empty).
 	FlowKey []byte
+	// CurseForgeURL is CurseForge's API for key tests ("" → https://api.curseforge.com).
+	CurseForgeURL string
 }
 
 // NewRouter builds the top-level HTTP handler.
@@ -116,6 +118,7 @@ func NewRouter(d Deps) http.Handler {
 		protected("GET /api/settings", d.handleGetWardenSettings)
 		protected("PATCH /api/settings", d.handlePatchWardenSettings)
 		protected("POST /api/settings/notifications/test", d.handleTestNotification)
+		protected("POST /api/settings/curseforge/test", d.handleTestCurseForgeKey)
 	}
 	protected("GET /api/journal", d.handleJournal)
 	protected("GET /api/backups", d.handleBackupOverview)
