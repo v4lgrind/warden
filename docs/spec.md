@@ -93,14 +93,14 @@ The Warden instance's configuration lives in a **YAML file**, `WARDEN_DATA_DIR/w
   - `data`: UID/GID
   - `ports`: Minecraft port range
   - `defaults`: memory per server type, backup retention
-  - `curseforge`: API key, reserved for the "mods in Warden" version: today CurseForge goes through the image (Modrinth needs no key, so there is no `modrinth` section)
+  - `curseforge`: the user's API key (free, console.curseforge.com). Warden uses it to search CurseForge and pin its files, and passes it to the servers as `CF_API_KEY` (written as `${CF_API_KEY}` in `compose.yaml`, never the key). Without it, CurseForge mods still go through the image's own key, unpinned. Modrinth needs no key, so there is no `modrinth` section
   - `oidc`: SSO provider (issuer, client, secret, display name, optional `allowed_subject`)
   - `notifications`: message language and destinations (Discord, ntfy, Gotify, signed JSON webhook), each with its events; the old `discord.webhook_url` key is still read
   - `journal`: activity log retention
-  - `monitoring`: how often mod updates are checked ("mods in Warden" version)
+  - `monitoring`: how often mod updates are checked (`mod_update_interval`, 6 h by default)
 - **What stays in the database:** state managed by the app (servers, requested mods, tasks, audit, account, sessions).
 - **Precedence:** defaults < `warden.yaml` < `WARDEN_*` environment variables. The interface shows a value forced by an environment variable as locked.
-- **The Settings page** (M5) edits the SSO sign-in, notifications and general settings (public URL, ports, default memory, retention). Secrets (OIDC secret, Discord webhook URL, ntfy/Gotify tokens, webhook signing secret) never leave Warden: the API only says whether they are set; a field left empty keeps the value, "Clear" removes it. `server.listen` and `data` stay in the file (they need a restart).
+- **The Settings page** (M5) edits the SSO sign-in, notifications and general settings (public URL, ports, default memory, retention, the CurseForge key with a "Test the key" button). Secrets (OIDC secret, Discord webhook URL, ntfy/Gotify tokens, webhook signing secret, CurseForge key) never leave Warden: the API only says whether they are set; a field left empty keeps the value, "Clear" removes it. `server.listen` and `data` stay in the file (they need a restart).
 - **The interface rewrites `warden.yaml`** when a setting changes. Writing goes through the `Node` API of `gopkg.in/yaml.v3`, which **keeps comments, order and unknown keys**. It is atomic (temporary file, then `rename`).
 - **Hot reload:** Warden watches the file (fsnotify). A change made in a terminal applies without a restart when possible; otherwise the interface says "Warden restart required". Invalid YAML is rejected with a clear error and the previous configuration stays active.
 - **Validation** on load (types, bounds, coherent port range), with an error message that points to the faulty line.
@@ -165,9 +165,11 @@ The Warden instance's configuration lives in a **YAML file**, `WARDEN_DATA_DIR/w
 - **Global Backups page:** free space and, for each server, the count, size, last and next backup; a "Deleted servers" section with their archives to download or remove.
 
 ### 3.8 Mods, plugins and modpacks (through the image)
-- **Warden asks, the image installs.** Each server has a list of requested mods; Warden passes it to the itzg image (`MODRINTH_PROJECTS`, `CURSEFORGE_FILES`), which downloads on every start the version that matches Minecraft and the loader, with required dependencies. Warden never downloads a `.jar` itself.
-- **Adding:** built-in Modrinth search (no key, generic User-Agent `warden/<version>`), or a pasted Modrinth or CurseForge link or ID. A link to a specific version pins it: it will not follow a Minecraft version change. Plugins for Paper, mods for Fabric and NeoForge; a Vanilla server takes none.
-- **CurseForge:** goes through the image's key; Warden asks for no key and never logs the image's.
+- **Warden pins, the image installs.** Each server has a list of requested mods. Warden picks the exact version of each one and of each required dependency (transitively, newest compatible release, else beta, never alpha) and passes the exact list to the itzg image (`MODRINTH_PROJECTS=slug:versionId`, `CURSEFORGE_FILES=slug:fileId`, `MODRINTH_DOWNLOAD_DEPENDENCIES=none`), which installs exactly those files. Warden never downloads a `.jar` itself. A dependency already installed from the other site (Fabric API from Modrinth and from CurseForge) is installed once. Servers created before J6 are pinned to the jars they already run, in the background.
+- **Adding:** built-in search over Modrinth (no key, generic User-Agent `warden/<version>`) or CurseForge (with the user's key), chosen with a selector the browser remembers; or a pasted Modrinth or CurseForge link or ID. A link to a specific version locks it: no update is offered and it stays on a Minecraft version change. A CurseForge mod whose author forbids downloads by other tools is marked and cannot be added. Plugins for Paper, mods for Fabric and NeoForge; a Vanilla server takes none.
+- **CurseForge:** goes through the user's key when it is set (searches, pinned files, `CF_API_KEY` for the image); without it, through the image's own key, unpinned. Warden never logs either key.
+- **Updates:** Warden checks Modrinth and CurseForge in the background (every `monitoring.mod_update_interval`) and on "Check now" (at most once a minute). A mod with a newer compatible version gets a badge ("Update: 0.9.4 (3 days ago)"); locked mods and dependencies do not. The server card says "3 updates"; a modpack says "New pack version: X". "Update" (or "Update all (n)") shows the dependencies added or removed, re-pins, and applies at the next start; a cold backup is taken before that start, and "Go back to …" restores the previous list. No notification is sent.
+- **Jars added by hand:** recognised by their fingerprint (Modrinth hashes, CurseForge fingerprints) during the check, with their project and update badge; one Warden cannot tell can be linked to a project through the search. "Update" on such a jar disables it (renamed, never deleted) and adds the project as a pinned entry.
 - **Seeing what runs:** each `.jar` in `mods/` or `plugins/` is described from its own metadata (name, version, authors, description, icon, dependencies), grouped by origin: added in Warden, dependency, modpack, added by hand. Jars added by hand are never deleted by Warden. The mod count appears under the server name everywhere.
 - **Disable, re-enable, remove** an entry (applies on the next start); a file added by hand is disabled by renaming it to `.jar.disabled`, or deleted. Disabling a mod others depend on says so first.
 - **Modpacks:** create from a Modrinth modpack (link, ID or `.mrpack`) or a CurseForge one (link or server `.zip`, with the pack's Minecraft version, which picks Java). Its mods are listed read-only.
@@ -182,9 +184,9 @@ The Warden instance's configuration lives in a **YAML file**, `WARDEN_DATA_DIR/w
 
 ### 3.9 Changing the Minecraft version (or the modpack's)
 1. The user picks the target version (or the pack version).
-2. Warden says what will happen: a backup first, pinned mods that will not follow, mods added by hand it cannot check.
-3. After confirmation, Warden stops the server, takes an `upgrade` backup, changes the version and re-creates the container; the image downloads the mods again for the new version.
-4. **"Go back to …"** restores the `upgrade` backup and the previous version in one click, after a confirmation that says what will be lost.
+2. Warden says what will happen: a backup first, then a compatibility report, one line per mod: moves to version X, no compatible version (will be disabled), stays (locked), cannot be checked (a jar added by hand Warden does not know), or site unreachable (keeps its version). Jars added by hand are reported, never changed. The confirm button says how many mods will be disabled.
+3. After confirmation, Warden stops the server, takes an `upgrade` backup, re-pins the mods that follow and their dependencies, disables those with no version for the target ("Disabled: no version for Minecraft 26.4", turned back on in one click once a version exists), changes the version and re-creates the container.
+4. **"Go back to …"** restores the `upgrade` backup, the previous version and the previous mod list (disabled mods back on) in one click, after a confirmation that says what will be lost.
 5. A **downgrade** shows a strong warning (risk for the world) and suggests "Go back to …" instead when the backup exists.
 
 ### 3.10 Scheduled tasks
@@ -257,7 +259,7 @@ docs/                    guides, this specification, design notes
 
 ## 7. Milestones
 
-Estimates assume part-time work, not counting learning Go. Each milestone is shippable and usable. All six are done.
+Estimates assume part-time work, not counting learning Go. Each milestone is shippable and usable. All seven are done.
 
 | Milestone | Content | "Done" criterion | Time |
 |---|---|---|---|
@@ -267,7 +269,7 @@ Estimates assume part-time work, not counting learning Go. Each milestone is shi
 | **M3** Operations | Live monitoring; logs (history, search, error detection); activity screen; manual and scheduled backups + restore; automatic restart on crash; autostart and reconciliation | I cause a crash, the server restarts on its own and I see the error; I restore a backup | ~1.5 wk |
 | **M4** Mods & versions | Mods through the image: Modrinth search, pasted Modrinth / CurseForge link, automatic dependencies, enable/disable, reading `.jar` files; create from a modpack; version change with a backup and "Go back to …"; image errors in plain words; per-server `compose.yaml` | I install a Fabric mod with its dependencies, then move the server to the next version with an automatic backup | ~2 wk |
 | **M5** Comfort | OIDC SSO (Pocket ID) with account linking; Settings page that writes `warden.yaml` (hot reload); Discord, ntfy, Gotify and signed webhook notifications, without loss; pattern alerts; scheduled tasks; quick player actions | I sign in through Pocket ID and get a Discord notification when the server crashes | ~1.5 wk |
-| **Later** Mods in Warden | Downloads by Warden, CurseForge search, update badges, compatibility report before a version change | — | — |
+| **M6** Mods in Warden | The user's CurseForge key (Settings, `CF_API_KEY` for the servers); every mod and dependency pinned by Warden, installed by the image; CurseForge search; update badges and one-click updates with a backup before the next start; jars added by hand recognised, linked and updated; per-mod compatibility report before a version change, incompatible mods disabled | I add a CurseForge mod from the search, update a mod in one click, and change version with a mod disabled, the server starting each time | ~2 wk |
 
 **v1 total: ~9 weeks.**
 

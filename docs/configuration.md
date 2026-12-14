@@ -59,6 +59,8 @@ Set it in **Settings › General › CurseForge** (with a **Test the key** butto
 
 CurseForge keys start with `$2a$10$`. In a compose file or a compose `.env` file, `$` starts a variable: **double every `$`** (`$$2a$$10$$…`), or set the key from the Settings page instead.
 
+To run a server's `compose.yaml` without Warden, give it the key the same way: `CF_API_KEY='…' docker compose up -d` in its folder, or a `.env` file next to it (with every `$` doubled).
+
 ## Time zone
 
 Scheduled backups and tasks follow the machine's local time, through `/etc/localtime` mounted into the container. To use another zone, add `TZ: Europe/Paris` (for example) under `environment:`.

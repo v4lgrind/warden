@@ -30,10 +30,10 @@ const (
 )
 
 // fabricOnline creates a Fabric server on version and waits until it is online.
-func fabricOnline(t *testing.T, version string) (*servers.Service, string) {
+func fabricOnline(t *testing.T, version string, extra ...string) (*servers.Service, string) {
 	t.Helper()
 	ctx := audit.WithActor(context.Background(), "integration")
-	svc, eng, port, _ := realEnv(t)
+	svc, eng, port, _ := realEnv(t, extra...)
 	name := fmt.Sprintf("J4 %.20s %d", strings.TrimPrefix(t.Name(), "Test"), time.Now().UnixNano()%1e6)
 	off := ""
 	v, err := svc.Create(ctx, servers.CreateInput{Name: name, Type: "fabric", Version: version, MemoryMB: 2048, Port: port, EULA: true, BackupSchedule: &off})
