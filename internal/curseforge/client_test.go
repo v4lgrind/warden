@@ -63,6 +63,12 @@ func newFake(t *testing.T) (*fake, *curseforge.Client) {
 		case "/v1/games/432":
 			_, _ = w.Write([]byte(`{"data":{"id":432,"name":"Minecraft"}}`))
 		case "/v1/mods/search":
+			if r.URL.Query().Get("slug") == "clumps" {
+				// The real answer: a Bukkit plugin shares the slug of the mod, and comes first.
+				_, _ = w.Write([]byte(`{"data":[{"id":1133055,"slug":"clumps","classId":5,"name":"Clumps Plugin"},` +
+					`{"id":256717,"slug":"clumps","classId":6,"name":"Clumps"}]}`))
+				return
+			}
 			_, _ = w.Write(fixture(t, "search.json"))
 		case "/v1/mods/531761":
 			_, _ = w.Write(fixture(t, "mod.json"))
@@ -130,6 +136,22 @@ func TestModByID(t *testing.T) {
 	m, err := c.Mod(context.Background(), "531761")
 	if err != nil || m.Slug != "balm" || m.PageURL != "https://www.curseforge.com/minecraft/mc-mods/balm" || m.LogoURL == "" || m.ClassID != 6 {
 		t.Fatalf("mod = %+v, %v", m, err)
+	}
+}
+
+// A slug can name a mod and a Bukkit plugin: the server's kind picks the class.
+func TestModBySlugPicksTheClass(t *testing.T) {
+	_, c := newFake(t)
+	m, err := c.Mod(context.Background(), "clumps")
+	if err != nil || m.ID != 256717 {
+		t.Fatalf("mod = %+v, %v (want the mod, not the plugin)", m, err)
+	}
+	p, err := c.ModFor(context.Background(), "clumps", true)
+	if err != nil || p.ID != 1133055 {
+		t.Fatalf("plugin = %+v, %v", p, err)
+	}
+	if m, err := c.ModFor(context.Background(), "waystones", true); err != nil || m.ID != 245755 {
+		t.Fatalf("a mod asked as a plugin falls back to the mod: %+v, %v", m, err)
 	}
 }
 

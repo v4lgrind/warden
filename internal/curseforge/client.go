@@ -176,6 +176,12 @@ func (c *Client) Search(ctx context.Context, query, loader, mc string, plugins b
 
 // Mod reads a project by numeric id or by slug.
 func (c *Client) Mod(ctx context.Context, idOrSlug string) (Mod, error) {
+	return c.ModFor(ctx, idOrSlug, false)
+}
+
+// ModFor is Mod for a kind of server: a slug can name both a mod and a Bukkit
+// plugin ("clumps"), and the class plugins says which one comes first.
+func (c *Client) ModFor(ctx context.Context, idOrSlug string, plugins bool) (Mod, error) {
 	if _, err := strconv.ParseInt(idOrSlug, 10, 64); err == nil {
 		var out struct{ Data apiMod }
 		if err := c.do(ctx, http.MethodGet, "/v1/mods/"+idOrSlug, nil, &out); err != nil {
@@ -188,9 +194,15 @@ func (c *Client) Mod(ctx context.Context, idOrSlug string) (Mod, error) {
 	if err := c.do(ctx, http.MethodGet, "/v1/mods/search?"+q.Encode(), nil, &out); err != nil {
 		return Mod{}, err
 	}
-	for _, m := range out.Data {
-		if strings.EqualFold(m.Slug, idOrSlug) && (m.ClassID == classMods || m.ClassID == classPlugins) {
-			return m.mod(), nil
+	first, second := classMods, classPlugins
+	if plugins {
+		first, second = classPlugins, classMods
+	}
+	for _, class := range []int{first, second} {
+		for _, m := range out.Data {
+			if strings.EqualFold(m.Slug, idOrSlug) && m.ClassID == class {
+				return m.mod(), nil
+			}
 		}
 	}
 	return Mod{}, ErrNotFound

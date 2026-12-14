@@ -86,7 +86,13 @@ func NewCurseForgeSource(c *curseforge.Client) Source { return curseForgeSource{
 var releaseTypes = map[int]string{1: "release", 2: "beta", 3: "alpha"}
 
 func (s curseForgeSource) Identify(ctx context.Context, project string) (Candidate, error) {
-	m, err := s.c.Mod(ctx, project)
+	return s.identify(ctx, project, false)
+}
+
+// identify reads a project; plugins says which class a shared slug means
+// (a Paper server wants the Bukkit plugin, the others the mod).
+func (s curseForgeSource) identify(ctx context.Context, project string, plugins bool) (Candidate, error) {
+	m, err := s.c.ModFor(ctx, project, plugins)
 	if err != nil {
 		return Candidate{}, err
 	}
@@ -105,7 +111,7 @@ func (s curseForgeSource) candidate(id Candidate, f curseforge.File) Candidate {
 }
 
 func (s curseForgeSource) Candidates(ctx context.Context, project, loader, mc string) ([]Candidate, error) {
-	id, err := s.Identify(ctx, project)
+	id, err := s.identify(ctx, project, loader == "paper")
 	if err != nil {
 		return nil, err
 	}
@@ -123,19 +129,28 @@ func (s curseForgeSource) Candidates(ctx context.Context, project, loader, mc st
 	return out, nil
 }
 
+// Exact reads one file. A slug shared by a mod and a plugin means the
+// project the file belongs to.
 func (s curseForgeSource) Exact(ctx context.Context, project, versionID string) (Candidate, error) {
-	id, err := s.Identify(ctx, project)
-	if err != nil {
-		return Candidate{}, err
-	}
-	modID, _ := strconv.ParseInt(id.ProjectID, 10, 64)
 	fileID, err := strconv.ParseInt(versionID, 10, 64)
 	if err != nil {
 		return Candidate{}, curseforge.ErrNotFound
 	}
-	f, err := s.c.File(ctx, modID, fileID)
-	if err != nil {
-		return Candidate{}, err
+	var last error
+	for _, plugins := range []bool{false, true} {
+		id, err := s.identify(ctx, project, plugins)
+		if err != nil {
+			return Candidate{}, err
+		}
+		modID, _ := strconv.ParseInt(id.ProjectID, 10, 64)
+		f, err := s.c.File(ctx, modID, fileID)
+		if err == nil {
+			return s.candidate(id, f), nil
+		}
+		if !errors.Is(err, curseforge.ErrNotFound) {
+			return Candidate{}, err
+		}
+		last = err
 	}
-	return s.candidate(id, f), nil
+	return Candidate{}, last
 }

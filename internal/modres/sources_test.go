@@ -3,6 +3,7 @@ package modres_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -83,5 +84,43 @@ func TestSourcesMapClients(t *testing.T) {
 	}
 	if ex, err := cf.Exact(ctx, "245755", "10031505"); err != nil || ex.VersionID != "10031505" || ex.Slug != "waystones" {
 		t.Fatalf("curseforge exact = %+v, %v", ex, err)
+	}
+}
+
+// "clumps" names a Fabric mod and a Bukkit plugin on CurseForge: a Fabric
+// server gets the mod, a Paper server the plugin, and a pasted file link the
+// project the file belongs to.
+func TestCurseForgeSlugSharedByAModAndAPlugin(t *testing.T) {
+	file := func(id, mod int64, name string) string {
+		return fmt.Sprintf(`{"id":%d,"modId":%d,"fileName":%q,"displayName":%q,"releaseType":1,"isAvailable":true,
+			"fileDate":"2026-12-01T00:00:00Z","dependencies":[]}`, id, mod, name, name)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/mods/search":
+			_, _ = w.Write([]byte(`{"data":[{"id":1133055,"slug":"clumps","classId":5,"name":"Clumps Plugin","allowModDistribution":true},` +
+				`{"id":256717,"slug":"clumps","classId":6,"name":"Clumps","allowModDistribution":true}]}`))
+		case "/v1/mods/256717/files":
+			_, _ = w.Write([]byte(`{"data":[` + file(8897016, 256717, "Clumps-fabric-26.3-26.3.2.jar") + `]}`))
+		case "/v1/mods/1133055/files":
+			_, _ = w.Write([]byte(`{"data":[` + file(7000001, 1133055, "ClumpsPlugin-1.2.jar") + `]}`))
+		case "/v1/mods/1133055/files/7000001":
+			_, _ = w.Write([]byte(`{"data":` + file(7000001, 1133055, "ClumpsPlugin-1.2.jar") + `}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	ctx := context.Background()
+	cf := modres.NewCurseForgeSource(&curseforge.Client{BaseURL: srv.URL, Key: "k"})
+
+	if cands, err := cf.Candidates(ctx, "clumps", "fabric", "26.3"); err != nil || len(cands) != 1 || cands[0].ProjectID != "256717" {
+		t.Fatalf("fabric = %+v, %v (want the mod)", cands, err)
+	}
+	if cands, err := cf.Candidates(ctx, "clumps", "paper", "26.3"); err != nil || len(cands) != 1 || cands[0].ProjectID != "1133055" {
+		t.Fatalf("paper = %+v, %v (want the plugin)", cands, err)
+	}
+	if ex, err := cf.Exact(ctx, "clumps", "7000001"); err != nil || ex.ProjectID != "1133055" || ex.FileName != "ClumpsPlugin-1.2.jar" {
+		t.Fatalf("exact = %+v, %v (want the plugin's file)", ex, err)
 	}
 }
