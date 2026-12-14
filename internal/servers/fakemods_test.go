@@ -38,6 +38,7 @@ type modCatalog struct {
 	calls    atomic.Int32
 	mu       sync.Mutex
 	hashes   map[string]string // sha1 → version id
+	held     map[string]chan struct{} // slug → closed to answer
 }
 
 var bothMC = []string{"26.2", "26.3"}
@@ -136,6 +137,12 @@ func newModCatalog(t *testing.T) *modCatalog {
 				http.NotFound(w, r)
 				return
 			}
+			c.mu.Lock()
+			wait := c.held[p.Slug]
+			c.mu.Unlock()
+			if wait != nil {
+				<-wait
+			}
 			if c.isDown(p) {
 				w.WriteHeader(http.StatusBadRequest)
 				return
@@ -207,6 +214,19 @@ func newModCatalog(t *testing.T) *modCatalog {
 
 func (c *modCatalog) client() *modrinth.Client {
 	return &modrinth.Client{BaseURL: c.srv.URL, HTTP: c.srv.Client(), UserAgent: "warden/test"}
+}
+
+// hold makes the versions of a project answer only once release is called (a slow site).
+func (c *modCatalog) hold(slug string) (release func()) {
+	ch := make(chan struct{})
+	c.mu.Lock()
+	if c.held == nil {
+		c.held = map[string]chan struct{}{}
+	}
+	c.held[slug] = ch
+	c.mu.Unlock()
+	var once sync.Once
+	return func() { once.Do(func() { close(ch) }) }
 }
 
 // setDown makes these projects unreachable.

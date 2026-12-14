@@ -3,7 +3,9 @@ package servers_test
 import (
 	"slices"
 	"testing"
+	"time"
 
+	"warden/internal/mods"
 	"warden/internal/servers"
 )
 
@@ -142,5 +144,40 @@ func TestReenableClearsIncompatible(t *testing.T) {
 	}
 	if m := entry(t, e, only.ID); !m.Enabled || m.IncompatibleFor != "" {
 		t.Fatalf("only262 = %+v", m)
+	}
+}
+
+// A slow site while a mod is being added, and a version change meanwhile:
+// both finish (the change waits for the mod list, never while holding the database).
+func TestChangeVersionDuringASlowAddDoesNotDeadlock(t *testing.T) {
+	e, _, _ := compatEnv(t)
+	release := e.mods.hold("travelers")
+	t.Cleanup(release)
+	added := make(chan error, 1)
+	go func() {
+		ref, _ := mods.ParseRef("travelers", mods.Modrinth)
+		_, err := e.svc.AddMod(ctx(), "survie", ref, "")
+		added <- err
+	}()
+	time.Sleep(200 * time.Millisecond) // AddMod holds the mod list, waiting on the site
+	if err := e.svc.ChangeVersion(ctx(), "survie", target("26.3")); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(300 * time.Millisecond) // the change reaches the mod list
+	release()
+	done := make(chan struct{})
+	go func() { e.svc.Wait(); close(done) }()
+	select {
+	case err := <-added:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("AddMod never finished: deadlock")
+	}
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the version change never finished: deadlock")
 	}
 }

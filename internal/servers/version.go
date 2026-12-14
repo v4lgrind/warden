@@ -271,26 +271,20 @@ func (s *Service) changeVersion(ctx context.Context, sv Server, plan versionPlan
 	} else {
 		toPack = fromPack
 	}
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return relaunch(err)
-	}
-	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.ExecContext(ctx, `INSERT INTO version_changes(server_id, at, from_version, to_version, from_label, to_label,
+	// The mod list lock comes before the transaction: its other holders need
+	// the database (one connection) while they hold it.
+	err = s.withModsTx(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO version_changes(server_id, at, from_version, to_version, from_label, to_label,
 		from_image, from_pack, mods_before, backup_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		id, s.now().UTC().Format(time.RFC3339Nano), sv.MCVersion, plan.to, plan.from, plan.label, image, fromPack, string(modsBefore), backupID); err != nil {
-		return relaunch(err)
-	}
-	if _, err := tx.ExecContext(ctx, `UPDATE servers SET mc_version = ?, image = ?, pack = ?, recreate_pending = 1, last_error = '' WHERE id = ?`,
-		plan.to, plan.image, toPack, id); err != nil {
-		return relaunch(err)
-	}
-	s.modsMu.Lock()
-	err = s.applyCompat(ctx, tx, id, plan.mods)
-	if err == nil {
-		err = tx.Commit()
-	}
-	s.modsMu.Unlock()
+			id, s.now().UTC().Format(time.RFC3339Nano), sv.MCVersion, plan.to, plan.from, plan.label, image, fromPack, string(modsBefore), backupID); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE servers SET mc_version = ?, image = ?, pack = ?, recreate_pending = 1, last_error = '' WHERE id = ?`,
+			plan.to, plan.image, toPack, id); err != nil {
+			return err
+		}
+		return s.applyCompat(ctx, tx, id, plan.mods)
+	})
 	if err != nil {
 		return relaunch(err)
 	}
@@ -299,6 +293,22 @@ func (s *Service) changeVersion(ctx context.Context, sv Server, plan versionPlan
 		return s.launch(ctx, id)
 	}
 	return nil
+}
+
+// withModsTx runs fn in a transaction under the mod list lock, taken first:
+// the lock's other holders need the database (one connection) while they hold it.
+func (s *Service) withModsTx(ctx context.Context, fn func(*sql.Tx) error) error {
+	s.modsMu.Lock()
+	defer s.modsMu.Unlock()
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := fn(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // stoppedOnImage: the admin wants it running but the image could not get a
@@ -386,26 +396,22 @@ func (s *Service) rollback(ctx context.Context, sv Server, c *VersionChange, arc
 	}
 	var entries []ModEntry
 	_ = json.Unmarshal([]byte(c.modsBefore), &entries)
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return relaunch(err)
-	}
-	defer func() { _ = tx.Rollback() }()
-	if err := replaceModEntries(ctx, tx, id, entries); err != nil {
-		return relaunch(err)
-	}
 	var pack any
 	if c.fromPack.Valid {
 		pack = c.fromPack.String
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE servers SET mc_version = ?, image = ?, pack = ?, recreate_pending = 1, last_error = '' WHERE id = ?`,
-		c.fromVersion, c.fromImage, pack, id); err != nil {
-		return relaunch(err)
-	}
-	if _, err := tx.ExecContext(ctx, `UPDATE version_changes SET rolled_back_at = ? WHERE id = ?`, s.now().UTC().Format(time.RFC3339Nano), c.ID); err != nil {
-		return relaunch(err)
-	}
-	if err := tx.Commit(); err != nil {
+	err = s.withModsTx(ctx, func(tx *sql.Tx) error {
+		if err := replaceModEntries(ctx, tx, id, entries); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE servers SET mc_version = ?, image = ?, pack = ?, recreate_pending = 1, last_error = '' WHERE id = ?`,
+			c.fromVersion, c.fromImage, pack, id); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `UPDATE version_changes SET rolled_back_at = ? WHERE id = ?`, s.now().UTC().Format(time.RFC3339Nano), c.ID)
+		return err
+	})
+	if err != nil {
 		return relaunch(err)
 	}
 	s.event(ctx, id, EventVersionRolledBack, map[string]any{"from": c.To, "to": c.From})
