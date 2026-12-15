@@ -73,7 +73,10 @@ func (s *Service) CheckModUpdates(ctx context.Context, id string, manual bool) e
 		}
 		c, err := src.Candidates(ctx, project, loader, sv.MCVersion)
 		if err != nil {
-			slog.Warn("mods: update check failed", "server", id, "source", source, "error", resolveErr(err, project))
+			if err = resolveErr(err, project); isNoVersion(err) {
+				return nil, false // this project only (deleted, no file for this loader)
+			}
+			slog.Warn("mods: update check failed", "server", id, "source", source, "error", err)
 			failed[source] = true
 			return nil, false
 		}
@@ -94,11 +97,9 @@ func (s *Service) CheckModUpdates(ctx context.Context, id string, manual bool) e
 			entryUpdates[e.ID] = newer(cands, e.VersionID, e.VersionType, e.IncompatibleFor != "")
 		}
 	}
-	if err := s.recognizeJars(ctx, sv); err != nil {
-		if !errors.Is(err, ErrModsUnreachable) {
-			return err
-		}
-		failed["jars"] = true
+	jarErr := s.recognizeJars(ctx, sv)
+	if jarErr != nil {
+		slog.Warn("mods: jar recognition failed", "server", id, "error", jarErr)
 	}
 	type jarRow struct{ sha1, source, project, version string }
 	var jarRows []jarRow
@@ -152,8 +153,8 @@ func (s *Service) CheckModUpdates(ctx context.Context, id string, manual bool) e
 	if err := tx.Commit(); err != nil {
 		return err
 	}
-	if len(failed) > 0 {
-		return ErrModsUnreachable
+	if len(failed) > 0 || jarErr != nil {
+		return errors.Join(ErrModsUnreachable, jarErr) // the cause stays, e.g. a refused key
 	}
 	return nil
 }

@@ -2,6 +2,8 @@ package servers_test
 
 import (
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"warden/internal/servers"
@@ -189,5 +191,43 @@ func TestPackNewVersion(t *testing.T) {
 	check(t, e)
 	if v := e.state(t, "survie"); v.Mods == nil || v.Mods.Pack == nil || v.Mods.Pack.NewVersion != "2.0" {
 		t.Fatalf("summary = %+v", v.Mods)
+	}
+}
+
+func TestCheckSkipsAProjectThatIsGone(t *testing.T) {
+	e := newEnv(t)
+	fabric(t, e)
+	// Listed first, so it is checked first: its project was deleted.
+	if _, err := e.svc.DB.Exec(`INSERT INTO mod_entries(server_id, source, ref, label, enabled, added_at, kind, project_id, version_id, version_type)
+		VALUES ('survie', 'modrinth', 'gone:gone-1', 'Gone', 1, '2026-06-01T00:00:00Z', 'entry', 'GONE0001', 'gone-1', 'release')`); err != nil {
+		t.Fatal(err)
+	}
+	m := added(t, e, "waystones")
+	pinTo(t, e, m.ID, "waystones", "ways-old", "release")
+	if err := e.svc.CheckModUpdates(ctx(), "survie", false); err != nil {
+		t.Fatalf("a deleted project fails the whole check: %v", err)
+	}
+	if u := entry(t, e, m.ID).Update; u == nil || u.VersionID != "ways-new" {
+		t.Fatalf("update = %+v", u)
+	}
+}
+
+func TestCheckWithARefusedCurseForgeKeyStillChecksModrinth(t *testing.T) {
+	e := newEnv(t)
+	fabric(t, e)
+	m := added(t, e, "waystones")
+	pinTo(t, e, m.ID, "waystones", "ways-old", "release")
+	cf := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusForbidden) }))
+	t.Cleanup(cf.Close)
+	e.svc.CurseForgeURL = cf.URL
+	if err := e.svc.Config.Save(map[string]any{"curseforge.api_key": "refused"}); err != nil {
+		t.Fatal(err)
+	}
+	putJar(t, e, "mystery.jar", fabricJar(t, "mystery", "Mystery", "")) // unknown to Modrinth: asked to CurseForge
+	if err := e.svc.CheckModUpdates(ctx(), "survie", false); !errors.Is(err, servers.ErrModsUnreachable) {
+		t.Fatalf("err = %v", err)
+	}
+	if u := entry(t, e, m.ID).Update; u == nil || u.VersionID != "ways-new" {
+		t.Fatalf("update = %+v", u)
 	}
 }

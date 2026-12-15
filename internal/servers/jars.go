@@ -86,6 +86,9 @@ func (s *Service) recognizeJars(ctx context.Context, sv Server) error {
 			continue
 		}
 		full, err := src.Exact(ctx, c.ProjectID, c.VersionID)
+		if isNoVersion(resolveErr(err, c.ProjectID)) {
+			continue // this jar only: asked again at the next check
+		}
 		if err != nil {
 			return resolveErr(err, c.ProjectID)
 		}
