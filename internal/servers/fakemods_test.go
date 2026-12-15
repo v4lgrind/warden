@@ -76,6 +76,8 @@ func defaultCatalog() []fakeProject {
 			{ID: "old-1204", Number: "1.0", Type: "release", Age: 400, Games: []string{"1.20.4"}, Loaders: fab}}},
 		{ID: "BROK0001", Slug: "broken", Title: "Broken", Versions: []fakeVersion{
 			{ID: "brok-1", Number: "1.0", Type: "release", Age: 0, Games: bothMC, Loaders: fab, Deps: []string{"BOOM0001"}}}},
+		{ID: "NEED0001", Slug: "needy", Title: "Needy", Versions: []fakeVersion{
+			{ID: "need-1", Number: "1.0", Type: "release", Age: 0, Games: bothMC, Loaders: fab, Deps: []string{"ONLY0001"}}}},
 		{ID: "BOOM0001", Slug: "boom", Title: "Boom", Versions: []fakeVersion{
 			{ID: "boom-1", Number: "1.0", Type: "release", Age: 0, Games: bothMC, Loaders: fab}}},
 	}

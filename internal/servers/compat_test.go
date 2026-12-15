@@ -1,6 +1,8 @@
 package servers_test
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"testing"
 	"time"
@@ -179,5 +181,74 @@ func TestChangeVersionDuringASlowAddDoesNotDeadlock(t *testing.T) {
 	case <-done:
 	case <-time.After(5 * time.Second):
 		t.Fatal("the version change never finished: deadlock")
+	}
+}
+
+func TestPreviewDisablesAModWhoseDependencyHasNoVersion(t *testing.T) {
+	e, sod, _ := compatEnv(t)
+	needy := added(t, e, "needy") // requires only262, which has no 26.3 version
+	p, err := e.svc.PreviewVersion(ctx(), "survie", target("26.3"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := byName(p.Mods)
+	if got["Needy"].Status != "none" || got["Sodium"].Status != "follows" {
+		t.Fatalf("preview = %+v", p.Mods)
+	}
+	if err := e.svc.ChangeVersion(ctx(), "survie", target("26.3")); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	if m := entry(t, e, needy.ID); m.Enabled || m.IncompatibleFor != "26.3" {
+		t.Fatalf("needy = %+v", m)
+	}
+	if m := entry(t, e, sod.ID); m.VersionID != "sod-263" {
+		t.Fatalf("sodium = %+v", m)
+	}
+}
+
+func TestPreviewDependencySiteDownKeepsTheMod(t *testing.T) {
+	e, sod, _ := compatEnv(t)
+	ways := added(t, e, "waystones")
+	e.mods.setDown("balm")
+	p, err := e.svc.PreviewVersion(ctx(), "survie", target("26.3"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := byName(p.Mods)
+	if got["Waystones"].Status != "unreachable" || got["Sodium"].Status != "follows" || !slices.Equal(p.Unreachable, []string{"modrinth"}) {
+		t.Fatalf("preview = %+v", p)
+	}
+	if err := e.svc.ChangeVersion(ctx(), "survie", target("26.3")); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	if m := entry(t, e, ways.ID); !m.Enabled || m.VersionID != ways.VersionID {
+		t.Fatalf("waystones = %+v", m)
+	}
+	if m := entry(t, e, sod.ID); m.VersionID != "sod-263" {
+		t.Fatalf("sodium = %+v", m)
+	}
+}
+
+func TestPreviewRefusedCurseForgeKeyMarksItUnreachable(t *testing.T) {
+	e, _, _ := compatEnv(t)
+	cf := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusForbidden) }))
+	t.Cleanup(cf.Close)
+	e.svc.CurseForgeURL = cf.URL
+	if err := e.svc.Config.Save(map[string]any{"curseforge.api_key": "refused"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.DB.Exec(`INSERT INTO mod_entries(server_id, source, ref, label, enabled, added_at, kind, project_id, version_id, version_label)
+		VALUES ('survie', 'curseforge', 'jei:111', 'JEI', 1, '2026-06-01T00:00:00Z', 'entry', '238222', '111', '19.0')`); err != nil {
+		t.Fatal(err)
+	}
+	p, err := e.svc.PreviewVersion(ctx(), "survie", target("26.3"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := byName(p.Mods)
+	if got["JEI"].Status != "unreachable" || got["Sodium"].Status != "follows" || !slices.Equal(p.Unreachable, []string{"curseforge"}) {
+		t.Fatalf("preview = %+v", p)
 	}
 }

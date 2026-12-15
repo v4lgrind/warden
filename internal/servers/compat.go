@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"maps"
 	"slices"
 	"sort"
 
@@ -59,7 +60,8 @@ func (s *Service) modsCompat(ctx context.Context, sv Server, mc string) (compatP
 	c.entries = entries
 	srcs := s.Sources(ctx)
 	down := map[string]bool{}
-	// latest finds the version to follow; ok false: none; err: the site is down.
+	// latest finds the version to follow; ok false: none; err: the site cannot
+	// be read (down, rate limited, key refused).
 	latest := func(source, project string) (modres.Candidate, bool, error) {
 		src := srcs[source]
 		if src == nil || down[source] {
@@ -68,20 +70,17 @@ func (s *Service) modsCompat(ctx context.Context, sv Server, mc string) (compatP
 		}
 		cands, err := src.Candidates(ctx, project, loader, mc)
 		if err != nil {
-			if err = resolveErr(err, project); errors.Is(err, ErrModsUnreachable) {
-				down[source] = true
-				return modres.Candidate{}, false, err
-			}
-			var none modres.ErrNoCompatible
-			if errors.As(err, &none) {
+			if isNoVersion(resolveErr(err, project)) {
 				return modres.Candidate{}, false, nil
 			}
-			return modres.Candidate{}, false, err
+			down[source] = true
+			return modres.Candidate{}, false, ErrModsUnreachable
 		}
 		pick, ok := modres.Pick(cands, false)
 		return pick, ok, nil
 	}
-	var wants []modres.Want
+	wants := map[int64]modres.Want{}
+	lineOf := map[int64]int{} // entry id → its report line
 	for _, e := range entries {
 		if e.Kind == "dependency" {
 			continue
@@ -95,10 +94,8 @@ func (s *Service) modsCompat(ctx context.Context, sv Server, mc string) (compatP
 		default:
 			pick, ok, err := latest(e.Source, e.ProjectID)
 			switch {
-			case errors.Is(err, ErrModsUnreachable):
-				line.Status = CompatUnreachable
 			case err != nil:
-				return c, err
+				line.Status = CompatUnreachable
 			case !ok:
 				line.Status = CompatNone
 				if e.Enabled {
@@ -106,29 +103,21 @@ func (s *Service) modsCompat(ctx context.Context, sv Server, mc string) (compatP
 				}
 			default:
 				line.Status, line.To = CompatFollows, pick.Label
-				wants = append(wants, modres.Want{Source: e.Source, Project: e.ProjectID, VersionID: pick.VersionID})
+				wants[e.ID] = modres.Want{Source: e.Source, Project: e.ProjectID, VersionID: pick.VersionID}
 				c.follow[e.ID] = true
 			}
 		}
 		// Disabled by the admin: followed quietly, not reported.
 		if e.Enabled || e.IncompatibleFor != "" {
+			lineOf[e.ID] = len(c.report)
 			c.report = append(c.report, line)
 		}
 	}
-	if len(wants) > 0 {
-		have := []modres.Candidate{}
-		for _, e := range entries {
-			if e.Kind != "dependency" && !c.follow[e.ID] && !slices.Contains(c.disable, e.ID) {
-				have = append(have, asCandidate(e))
-			}
-		}
-		c.plan, err = modres.ResolveWith(ctx, srcs, wants, have, installedDeps(entries), loader, mc)
-		if err != nil {
-			return c, resolveErr(err, "")
-		}
-		c.rl = relink(entries, c.follow, c.plan)
-	}
 	if err := s.jarsCompat(ctx, sv, entries, latest, &c); err != nil {
+		return c, err
+	}
+	// Last: a dependency that cannot be read marks its site, not the jars.
+	if err := c.resolveFollowers(ctx, srcs, wants, lineOf, down, loader); err != nil {
 		return c, err
 	}
 	for src := range down {
@@ -136,6 +125,69 @@ func (s *Service) modsCompat(ctx context.Context, sv Server, mc string) (compatP
 	}
 	sort.Strings(c.unreachable)
 	return c, nil
+}
+
+// resolveFollowers resolves the followers' required dependencies. A follower
+// whose dependencies cannot be resolved is taken out: disabled when one has no
+// version for the target, kept as it is when its site cannot be read.
+func (c *compatPlan) resolveFollowers(ctx context.Context, srcs map[string]modres.Source, wants map[int64]modres.Want,
+	lineOf map[int64]int, down map[string]bool, loader string) error {
+	resolve := func(only map[int64]modres.Want) (modres.Plan, error) {
+		have := []modres.Candidate{}
+		for _, e := range c.entries {
+			if e.Kind != "dependency" && !c.follow[e.ID] && !slices.Contains(c.disable, e.ID) {
+				have = append(have, asCandidate(e))
+			}
+		}
+		ids := slices.Sorted(maps.Keys(only))
+		ws := make([]modres.Want, len(ids))
+		for i, id := range ids {
+			ws[i] = only[id]
+		}
+		return modres.ResolveWith(ctx, srcs, ws, have, installedDeps(c.entries), loader, c.mc)
+	}
+	if len(wants) == 0 {
+		return nil
+	}
+	plan, err := resolve(wants)
+	if err != nil {
+		for id, w := range wants {
+			if _, err := resolve(map[int64]modres.Want{id: w}); err == nil {
+				continue
+			} else if isNoVersion(resolveErr(err, "")) {
+				c.setLine(lineOf, id, CompatNone)
+				c.disable = append(c.disable, id)
+			} else {
+				c.setLine(lineOf, id, CompatUnreachable)
+				down[w.Source] = true
+			}
+			delete(c.follow, id)
+			delete(wants, id)
+		}
+		if len(wants) == 0 {
+			return nil
+		}
+		if plan, err = resolve(wants); err != nil {
+			return resolveErr(err, "")
+		}
+	}
+	c.plan = plan
+	c.rl = relink(c.entries, c.follow, c.plan)
+	return nil
+}
+
+// setLine changes the status of an entry's report line, if it has one.
+func (c *compatPlan) setLine(lineOf map[int64]int, id int64, status string) {
+	if i, ok := lineOf[id]; ok {
+		c.report[i].Status, c.report[i].To = status, ""
+	}
+}
+
+// isNoVersion: the error says a project has no version to install.
+func isNoVersion(err error) bool {
+	var none modres.ErrNoCompatible
+	var dist modres.ErrDistribution
+	return errors.As(err, &none) || errors.As(err, &dist)
 }
 
 // jarsCompat reports on the enabled jars copied by hand: those Warden
@@ -159,10 +211,8 @@ func (s *Service) jarsCompat(ctx context.Context, sv Server, entries []ModEntry,
 			line.Name, line.From = p.Title, p.VersionLabel
 			pick, ok, err := latest(p.Source, p.ProjectID)
 			switch {
-			case errors.Is(err, ErrModsUnreachable):
-				line.Status = CompatUnreachable
 			case err != nil:
-				return err
+				line.Status = CompatUnreachable
 			case !ok:
 				line.Status = CompatNone
 			default:
