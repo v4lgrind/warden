@@ -62,9 +62,17 @@ const remove = () => startAfter(() => removeEntry(props.server.id, culprit.value
 // The server starts again by itself (Warden relaunches it after the rollback).
 const { dateTime } = useFormat()
 const confirmRollback = ref(false)
+// A mod update has no version to name: "Revenir à" would name nothing.
+const rollbackLabel = computed(() => {
+  const c = props.server.versionChange
+  if (!c) return ''
+  return c.kind === 'mods' ? t('version.rollback_mods') : t('version.rollback', { version: c.from })
+})
 const rollbackQuestion = computed(() => {
   const c = props.server.versionChange
-  return c ? t('version.rollback_question', { when: dateTime(c.at), version: c.from }) : ''
+  if (!c) return ''
+  const when = dateTime(c.at)
+  return c.kind === 'mods' ? t('version.rollback_mods_question', { when }) : t('version.rollback_question', { when, version: c.from })
 })
 const rollback = () =>
   action.run(async () => {
@@ -92,7 +100,7 @@ const rollback = () =>
         v-if="confirmRollback && server.versionChange"
         data-test="image-rollback-confirm"
         :question="rollbackQuestion"
-        :confirm="$t('version.rollback', { version: server.versionChange.from })"
+        :confirm="rollbackLabel"
         :busy="action.busy.value"
         danger
         @ok="rollback"
@@ -107,7 +115,7 @@ const rollback = () =>
         :disabled="action.busy.value"
         @click="confirmRollback = true"
       >
-        {{ $t('version.rollback', { version: server.versionChange.from }) }}
+        {{ rollbackLabel }}
       </BaseButton>
       <BaseButton v-if="culprit" data-test="image-remove" :loading="action.busy.value" @click="remove">
         {{ $t('image_failure.remove', { name: culprit.label || failure.subject }) }}

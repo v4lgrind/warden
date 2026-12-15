@@ -15,7 +15,7 @@ Warden runs each Minecraft server in its own [`itzg/minecraft-server`](https://g
 
 - **Servers** — Vanilla, Paper, Fabric and NeoForge, or straight from a Modrinth or CurseForge modpack. Start, stop, restart, delete; ports and memory picked for you.
 - **Configuration as forms** — every `server.properties` key and the main Paper/Spigot settings, with help text. Comments, order and unknown keys in your files are never lost. Whitelist, ops and bans as lists.
-- **Mods and plugins** — search Modrinth or paste a Modrinth/CurseForge link; dependencies follow. See what actually runs, disable or remove a mod, and get a plain explanation when one breaks the start.
+- **Mods and plugins** — search Modrinth or CurseForge (with your free CurseForge key), or paste a link; Warden pins every mod and dependency to an exact version. Update badges and one-click updates with a backup first, jars you copied by hand recognised, and a per-mod compatibility report before a version change. See what actually runs, disable or remove a mod, and get a plain explanation when one breaks the start.
 - **Version changes** — move to another Minecraft version with an automatic backup and a one-click "Go back".
 - **Live view** — console with RCON commands, tick time, TPS, CPU, memory and players, plus log history with search and error detection.
 - **It keeps running** — restarts a crashed server on its own (and tells you why it crashed), starts servers again after a reboot, takes nightly hot backups and restores them in one click.

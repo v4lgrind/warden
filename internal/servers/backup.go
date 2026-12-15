@@ -130,6 +130,13 @@ func (s *Service) backupLocked(ctx context.Context, sv Server, kind, note string
 	if err := s.checkSpace(ctx, id); err != nil {
 		return 0, err
 	}
+	return s.archiveBackup(ctx, sv, kind, note, hot)
+}
+
+// archiveBackup writes the backup archive; hot pauses world saving first.
+// The caller holds the backup lock and has checked the state and the space.
+func (s *Service) archiveBackup(ctx context.Context, sv Server, kind, note string, hot bool) (int64, error) {
+	id := sv.ID
 	fail := func(err error) (int64, error) {
 		s.event(ctx, id, EventBackupFailed, map[string]any{"kind": kind, "reason": err.Error()})
 		return 0, err

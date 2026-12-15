@@ -37,17 +37,19 @@ type VersionTarget struct {
 
 // VersionPreview tells the admin what a version change will do.
 type VersionPreview struct {
-	From       string   `json:"from"`
-	To         string   `json:"to"`
-	Downgrade  bool     `json:"downgrade"`
-	FixedMods  []string `json:"fixedMods"`  // pinned versions: will not follow
-	ManualMods []string `json:"manualMods"` // copied by hand: not checked
-	RollbackTo string   `json:"rollbackTo,omitempty"`
+	From       string `json:"from"`
+	To         string `json:"to"`
+	Downgrade  bool   `json:"downgrade"`
+	RollbackTo string `json:"rollbackTo,omitempty"`
+	// Mods: what happens to each mod; Unreachable: mod sites that did not answer.
+	Mods        []ModCompat `json:"mods"`
+	Unreachable []string    `json:"unreachable"`
 }
 
 // VersionChange is the last change that can be undone.
 type VersionChange struct {
 	ID       int64     `json:"-"`
+	Kind     string    `json:"kind"` // version | mods
 	From     string    `json:"from"`
 	To       string    `json:"to"`
 	At       time.Time `json:"at"`
@@ -66,6 +68,7 @@ type versionPlan struct {
 	pack  *PackInfo // new pack (modpack servers)
 	label string    // what the admin sees: "26.3" or the pack version
 	from  string
+	mods  compatPlan // what happens to the mods (ChangeVersion only)
 }
 
 func (s *Service) planVersion(ctx context.Context, sv Server, t VersionTarget) (versionPlan, error) {
@@ -151,23 +154,12 @@ func (s *Service) PreviewVersion(ctx context.Context, id string, t VersionTarget
 	if err != nil {
 		return VersionPreview{}, err
 	}
-	p := VersionPreview{From: plan.from, To: plan.label, Downgrade: s.older(ctx, plan.to, sv.MCVersion), FixedMods: []string{}, ManualMods: []string{}}
-	entries, err := s.modEntries(ctx, id)
+	p := VersionPreview{From: plan.from, To: plan.label, Downgrade: s.older(ctx, plan.to, sv.MCVersion)}
+	c, err := s.modsCompat(ctx, sv, plan.to)
 	if err != nil {
 		return VersionPreview{}, err
 	}
-	for _, m := range entries {
-		if m.Fixed && m.Enabled {
-			p.FixedMods = append(p.FixedMods, modName(m))
-		}
-	}
-	if files, err := s.scanJars(sv); err == nil {
-		for _, m := range classify(sv, entries, files) {
-			if m.Origin == OriginManual && m.Enabled {
-				p.ManualMods = append(p.ManualMods, displayName(m))
-			}
-		}
-	}
+	p.Mods, p.Unreachable = c.report, c.unreachable
 	if last, err := s.LastVersionChange(ctx, id); err == nil && last != nil && last.From == plan.label {
 		p.RollbackTo = last.From
 	}
@@ -189,6 +181,10 @@ func (s *Service) ChangeVersion(ctx context.Context, id string, t VersionTarget)
 		return err
 	}
 	if err := s.readyForVersionWork(ctx, sv); err != nil {
+		s.unlockBackup(id)
+		return err
+	}
+	if plan.mods, err = s.modsCompat(ctx, sv, plan.to); err != nil {
 		s.unlockBackup(id)
 		return err
 	}
@@ -275,21 +271,21 @@ func (s *Service) changeVersion(ctx context.Context, sv Server, plan versionPlan
 	} else {
 		toPack = fromPack
 	}
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return relaunch(err)
-	}
-	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.ExecContext(ctx, `INSERT INTO version_changes(server_id, at, from_version, to_version, from_label, to_label,
+	// The mod list lock comes before the transaction: its other holders need
+	// the database (one connection) while they hold it.
+	err = s.withModsTx(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO version_changes(server_id, at, from_version, to_version, from_label, to_label,
 		from_image, from_pack, mods_before, backup_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		id, s.now().UTC().Format(time.RFC3339Nano), sv.MCVersion, plan.to, plan.from, plan.label, image, fromPack, string(modsBefore), backupID); err != nil {
-		return relaunch(err)
-	}
-	if _, err := tx.ExecContext(ctx, `UPDATE servers SET mc_version = ?, image = ?, pack = ?, recreate_pending = 1, last_error = '' WHERE id = ?`,
-		plan.to, plan.image, toPack, id); err != nil {
-		return relaunch(err)
-	}
-	if err := tx.Commit(); err != nil {
+			id, s.now().UTC().Format(time.RFC3339Nano), sv.MCVersion, plan.to, plan.from, plan.label, image, fromPack, string(modsBefore), backupID); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE servers SET mc_version = ?, image = ?, pack = ?, recreate_pending = 1, last_error = '' WHERE id = ?`,
+			plan.to, plan.image, toPack, id); err != nil {
+			return err
+		}
+		return s.applyCompat(ctx, tx, id, plan.mods)
+	})
+	if err != nil {
 		return relaunch(err)
 	}
 	s.event(ctx, id, EventVersionChanged, map[string]any{"from": plan.from, "to": plan.label, "backupId": backupID})
@@ -297,6 +293,22 @@ func (s *Service) changeVersion(ctx context.Context, sv Server, plan versionPlan
 		return s.launch(ctx, id)
 	}
 	return nil
+}
+
+// withModsTx runs fn in a transaction under the mod list lock, taken first:
+// the lock's other holders need the database (one connection) while they hold it.
+func (s *Service) withModsTx(ctx context.Context, fn func(*sql.Tx) error) error {
+	s.modsMu.Lock()
+	defer s.modsMu.Unlock()
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := fn(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // stoppedOnImage: the admin wants it running but the image could not get a
@@ -310,9 +322,9 @@ func (s *Service) LastVersionChange(ctx context.Context, id string) (*VersionCha
 	var c VersionChange
 	var at string
 	var rolledBack sql.NullString
-	err := s.DB.QueryRowContext(ctx, `SELECT id, at, from_version, from_label, to_label, from_image, from_pack, mods_before, backup_id, rolled_back_at
+	err := s.DB.QueryRowContext(ctx, `SELECT id, kind, at, from_version, from_label, to_label, from_image, from_pack, mods_before, backup_id, rolled_back_at
 		FROM version_changes WHERE server_id = ? ORDER BY id DESC LIMIT 1`, id).
-		Scan(&c.ID, &at, &c.fromVersion, &c.From, &c.To, &c.fromImage, &c.fromPack, &c.modsBefore, &c.BackupID, &rolledBack)
+		Scan(&c.ID, &c.Kind, &at, &c.fromVersion, &c.From, &c.To, &c.fromImage, &c.fromPack, &c.modsBefore, &c.BackupID, &rolledBack)
 	if errors.Is(err, sql.ErrNoRows) || rolledBack.Valid {
 		return nil, nil
 	}
@@ -384,32 +396,24 @@ func (s *Service) rollback(ctx context.Context, sv Server, c *VersionChange, arc
 	}
 	var entries []ModEntry
 	_ = json.Unmarshal([]byte(c.modsBefore), &entries)
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return relaunch(err)
-	}
-	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.ExecContext(ctx, `DELETE FROM mod_entries WHERE server_id = ?`, id); err != nil {
-		return relaunch(err)
-	}
-	for _, m := range entries {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO mod_entries(server_id, source, ref, label, page_url, fixed, enabled, added_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-			id, m.Source, m.Ref, m.Label, m.PageURL, m.Fixed, m.Enabled, m.AddedAt.UTC().Format(time.RFC3339Nano)); err != nil {
-			return relaunch(err)
-		}
-	}
 	var pack any
 	if c.fromPack.Valid {
 		pack = c.fromPack.String
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE servers SET mc_version = ?, image = ?, pack = ?, recreate_pending = 1, last_error = '' WHERE id = ?`,
-		c.fromVersion, c.fromImage, pack, id); err != nil {
-		return relaunch(err)
-	}
-	if _, err := tx.ExecContext(ctx, `UPDATE version_changes SET rolled_back_at = ? WHERE id = ?`, s.now().UTC().Format(time.RFC3339Nano), c.ID); err != nil {
-		return relaunch(err)
-	}
-	if err := tx.Commit(); err != nil {
+	err = s.withModsTx(ctx, func(tx *sql.Tx) error {
+		if err := replaceModEntries(ctx, tx, id, entries); err != nil {
+			return err
+		}
+		// A list from before J6 has entries without a pinned version.
+		pinned := !slices.ContainsFunc(entries, func(m ModEntry) bool { return m.VersionID == "" })
+		if _, err := tx.ExecContext(ctx, `UPDATE servers SET mc_version = ?, image = ?, pack = ?, mods_pinned = ?, recreate_pending = 1, last_error = '' WHERE id = ?`,
+			c.fromVersion, c.fromImage, pack, pinned, id); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `UPDATE version_changes SET rolled_back_at = ? WHERE id = ?`, s.now().UTC().Format(time.RFC3339Nano), c.ID)
+		return err
+	})
+	if err != nil {
 		return relaunch(err)
 	}
 	s.event(ctx, id, EventVersionRolledBack, map[string]any{"from": c.To, "to": c.From})

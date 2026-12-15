@@ -7,8 +7,10 @@ import (
 	"net/http"
 	"time"
 
+	"warden/internal/curseforge"
 	"warden/internal/mcconfig"
 	"warden/internal/mcversions"
+	"warden/internal/modres"
 	"warden/internal/servers"
 )
 
@@ -97,9 +99,26 @@ func (d Deps) serversAvailable(w http.ResponseWriter) bool {
 // writeServiceError maps service errors to API errors.
 func writeServiceError(w http.ResponseWriter, err error) {
 	var fe servers.FieldError
+	var nc modres.ErrNoCompatible
+	var df modres.ErrDistribution
 	switch {
 	case errors.As(err, &fe):
 		writeFieldError(w, http.StatusUnprocessableEntity, fe.Code, fe.Field)
+	case errors.Is(err, servers.ErrCheckTooSoon):
+		writeError(w, http.StatusTooManyRequests, "mods_check_too_soon")
+	case errors.Is(err, servers.ErrNotRecognized):
+		writeError(w, http.StatusUnprocessableEntity, "mods_not_recognized")
+	case errors.Is(err, curseforge.ErrKeyRefused):
+		writeError(w, http.StatusBadGateway, "curseforge_key_refused")
+	case errors.Is(err, servers.ErrModsUnreachable), errors.Is(err, curseforge.ErrUnavailable):
+		writeError(w, http.StatusBadGateway, "mods_api_unreachable")
+	case errors.Is(err, curseforge.ErrKeyMissing), errors.Is(err, modres.ErrSourceUnavailable):
+		writeError(w, http.StatusConflict, "curseforge_key_missing")
+	case errors.As(err, &nc):
+		// The field names the project: the dependency, when that is what has no version.
+		writeFieldError(w, http.StatusUnprocessableEntity, "mods_no_compatible_version", nc.Project)
+	case errors.As(err, &df):
+		writeFieldError(w, http.StatusUnprocessableEntity, "mods_distribution_forbidden", df.Project)
 	case errors.Is(err, servers.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not_found")
 	case errors.Is(err, servers.ErrMojangUnavailable):

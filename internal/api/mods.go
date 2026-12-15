@@ -4,9 +4,11 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"warden/internal/modrinth"
 	"warden/internal/mods"
+	"warden/internal/servers"
 )
 
 func (d Deps) handleListMods(w http.ResponseWriter, r *http.Request) {
@@ -26,7 +28,7 @@ func (d Deps) handleSearchMods(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-	hits, err := d.Servers.SearchMods(r.Context(), r.PathValue("id"), r.URL.Query().Get("q"), limit)
+	hits, err := d.Servers.SearchMods(r.Context(), r.PathValue("id"), r.URL.Query().Get("source"), r.URL.Query().Get("q"), limit)
 	switch {
 	case errors.Is(err, modrinth.ErrUnavailable):
 		writeError(w, http.StatusBadGateway, "modrinth_unavailable")
@@ -111,6 +113,23 @@ func (d Deps) handleDeleteModEntry(w http.ResponseWriter, r *http.Request) {
 	d.noContent(w, d.Servers.RemoveMod(r.Context(), r.PathValue("id"), eid))
 }
 
+// handleRemovePreview: GET …/mods/entries/{eid}/remove-preview → the dependencies that would go with it.
+func (d Deps) handleRemovePreview(w http.ResponseWriter, r *http.Request) {
+	if !d.serversAvailable(w) {
+		return
+	}
+	eid, ok := entryID(w, r)
+	if !ok {
+		return
+	}
+	names, err := d.Servers.PreviewRemove(r.Context(), r.PathValue("id"), eid)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string][]string{"dependencies": names})
+}
+
 func (d Deps) handlePatchModFile(w http.ResponseWriter, r *http.Request) {
 	if !d.serversAvailable(w) {
 		return
@@ -150,4 +169,97 @@ func (d Deps) noContent(w http.ResponseWriter, err error) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// handleCheckMods: POST …/mods/check — "Vérifier maintenant".
+func (d Deps) handleCheckMods(w http.ResponseWriter, r *http.Request) {
+	if !d.serversAvailable(w) {
+		return
+	}
+	d.noContent(w, d.Servers.CheckModUpdates(r.Context(), r.PathValue("id"), true))
+}
+
+// readEntryIDs reads {entryIds: []} (empty or missing: every update).
+func readEntryIDs(w http.ResponseWriter, r *http.Request) ([]int64, bool) {
+	var in struct {
+		EntryIDs []int64 `json:"entryIds"`
+	}
+	if r.ContentLength != 0 && !decodeJSON(w, r, &in) {
+		return nil, false
+	}
+	return in.EntryIDs, true
+}
+
+// handlePreviewModUpdates: POST …/mods/updates/preview {entryIds}.
+func (d Deps) handlePreviewModUpdates(w http.ResponseWriter, r *http.Request) {
+	if !d.serversAvailable(w) {
+		return
+	}
+	ids, ok := readEntryIDs(w, r)
+	if !ok {
+		return
+	}
+	p, err := d.Servers.PreviewModUpdate(r.Context(), r.PathValue("id"), ids)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, p)
+}
+
+// handleUpdateMods: POST …/mods/updates {entryIds} → {restartNeeded}.
+func (d Deps) handleUpdateMods(w http.ResponseWriter, r *http.Request) {
+	if !d.serversAvailable(w) {
+		return
+	}
+	ids, ok := readEntryIDs(w, r)
+	if !ok {
+		return
+	}
+	id := r.PathValue("id")
+	if err := d.Servers.UpdateMods(r.Context(), id, ids); err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	v, err := d.Servers.Get(r.Context(), id)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"restartNeeded": v.State != servers.StateStopped && v.State != servers.StateCrashed})
+}
+
+// handleLinkModFile: PUT …/mods/files/{file}/link {source, projectId}.
+func (d Deps) handleLinkModFile(w http.ResponseWriter, r *http.Request) {
+	if !d.serversAvailable(w) {
+		return
+	}
+	var in struct {
+		Source    string `json:"source"`
+		ProjectID string `json:"projectId"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	if (in.Source != mods.Modrinth && in.Source != mods.CurseForge) || strings.TrimSpace(in.ProjectID) == "" {
+		writeFieldError(w, http.StatusUnprocessableEntity, "mod_ref_invalid", "projectId")
+		return
+	}
+	d.noContent(w, d.Servers.LinkJar(r.Context(), r.PathValue("id"), r.PathValue("file"), in.Source, strings.TrimSpace(in.ProjectID)))
+}
+
+// handleUnlinkModFile: DELETE …/mods/files/{file}/link.
+func (d Deps) handleUnlinkModFile(w http.ResponseWriter, r *http.Request) {
+	if !d.serversAvailable(w) {
+		return
+	}
+	d.noContent(w, d.Servers.UnlinkJar(r.Context(), r.PathValue("id"), r.PathValue("file")))
+}
+
+// handleAdoptModFile: POST …/mods/files/{file}/adopt.
+func (d Deps) handleAdoptModFile(w http.ResponseWriter, r *http.Request) {
+	if !d.serversAvailable(w) {
+		return
+	}
+	d.noContent(w, d.Servers.AdoptJar(r.Context(), r.PathValue("id"), r.PathValue("file")))
 }

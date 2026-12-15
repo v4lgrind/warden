@@ -13,6 +13,8 @@ const props = defineProps<{
   secret?: boolean
   hint?: string
   placeholder?: string
+  /** What to say when the secret is set (default: "Secret enregistré…"). */
+  storedText?: string
 }>()
 
 const id = computed(() => `set-${props.path.replace(/[^a-z0-9]+/gi, '-')}`)
@@ -44,7 +46,7 @@ const text = computed({
       </button>
     </div>
     <p v-if="env" class="note">{{ $t('settings.locked', { env }) }}</p>
-    <p v-else-if="stored" class="note">{{ $t('settings.secret_stored') }}</p>
+    <p v-else-if="stored" class="note">{{ storedText ?? $t('settings.secret_stored') }}</p>
     <p v-else-if="secret && model === null && settings.secrets[path]" class="note">{{ $t('settings.secret_cleared') }}</p>
     <p v-else-if="hint" class="note">{{ hint }}</p>
   </div>

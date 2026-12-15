@@ -1,0 +1,80 @@
+{
+ "data": [
+  {
+   "id": 245755,
+   "gameId": 432,
+   "name": "Waystones",
+   "slug": "waystones",
+   "links": {
+    "websiteUrl": "https://www.curseforge.com/minecraft/mc-mods/waystones"
+   },
+   "summary": "Teleport from waystone to waystone or craft magical scrolls to warp.",
+   "downloadCount": 336999530,
+   "classId": 6,
+   "logo": {
+    "thumbnailUrl": "https://media.forgecdn.net/avatars/thumbnails/1107/108/256/256/638657104456838765.png",
+    "url": "https://media.forgecdn.net/avatars/1107/108/638657104456838765.png"
+   },
+   "allowModDistribution": true,
+   "latestFilesIndexes": [
+    {
+     "gameVersion": "26.4",
+     "fileId": 10145926,
+     "filename": "waystones-fabric-26.4-26.4.0.1.jar",
+     "releaseType": 1,
+     "gameVersionTypeId": 90730,
+     "modLoader": 4
+    },
+    {
+     "gameVersion": "26.4",
+     "fileId": 10145860,
+     "filename": "waystones-neoforge-26.4-26.4.0.1.jar",
+     "releaseType": 1,
+     "gameVersionTypeId": 90730,
+     "modLoader": 6
+    }
+   ]
+  },
+  {
+   "id": 682198,
+   "gameId": 432,
+   "name": "Followers Teleport Too",
+   "slug": "followers-teleport-too",
+   "links": {
+    "websiteUrl": "https://www.curseforge.com/minecraft/mc-mods/followers-teleport-too"
+   },
+   "summary": "\ud83d\udc3a While teleporting via commands, portals or Waystones, pets and mounts will be teleported too!",
+   "downloadCount": 1194839,
+   "classId": 6,
+   "logo": {
+    "thumbnailUrl": "https://media.forgecdn.net/avatars/thumbnails/614/727/256/256/637998907309423175.png",
+    "url": "https://media.forgecdn.net/avatars/614/727/637998907309423175.png"
+   },
+   "allowModDistribution": true,
+   "latestFilesIndexes": [
+    {
+     "gameVersion": "26.4",
+     "fileId": 10208509,
+     "filename": "followersteleporttoo-26.4.0-3.2.jar",
+     "releaseType": 1,
+     "gameVersionTypeId": 90730,
+     "modLoader": 4
+    },
+    {
+     "gameVersion": "26.4",
+     "fileId": 10208509,
+     "filename": "followersteleporttoo-26.4.0-3.2.jar",
+     "releaseType": 1,
+     "gameVersionTypeId": 90730,
+     "modLoader": 1
+    }
+   ]
+  }
+ ],
+ "pagination": {
+  "index": 0,
+  "pageSize": 2,
+  "resultCount": 2,
+  "totalCount": 19
+ }
+}

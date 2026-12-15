@@ -1,0 +1,107 @@
+{
+ "data": [
+  {
+   "id": 10031505,
+   "gameId": 432,
+   "modId": 245755,
+   "isAvailable": true,
+   "displayName": "waystones-fabric-26.3-26.3.0.4.jar",
+   "fileName": "waystones-fabric-26.3-26.3.0.4.jar",
+   "releaseType": 1,
+   "fileDate": "2026-12-04T10:25:49.2Z",
+   "dependencies": [
+    {
+     "modId": 1475746,
+     "relationType": 3
+    },
+    {
+     "modId": 531761,
+     "relationType": 3
+    },
+    {
+     "modId": 306612,
+     "relationType": 3
+    },
+    {
+     "modId": 999,
+     "relationType": 2
+    }
+   ],
+   "fileFingerprint": 4288084198,
+   "gameVersions": [
+    "Client",
+    "Fabric",
+    "Server",
+    "26.3"
+   ]
+  },
+  {
+   "id": 9626195,
+   "gameId": 432,
+   "modId": 245755,
+   "isAvailable": true,
+   "displayName": "waystones-fabric-26.3-26.3.0.3.jar",
+   "fileName": "waystones-fabric-26.3-26.3.0.3.jar",
+   "releaseType": 1,
+   "fileDate": "2026-11-15T09:00:34.747Z",
+   "dependencies": [
+    {
+     "modId": 531761,
+     "relationType": 3
+    },
+    {
+     "modId": 306612,
+     "relationType": 3
+    },
+    {
+     "modId": 1475746,
+     "relationType": 3
+    }
+   ],
+   "fileFingerprint": 2647034334,
+   "gameVersions": [
+    "Client",
+    "Fabric",
+    "Server",
+    "26.3"
+   ]
+  },
+  {
+   "id": 9406310,
+   "gameId": 432,
+   "modId": 245755,
+   "isAvailable": true,
+   "displayName": "waystones-fabric-26.3-26.3.0.2.jar",
+   "fileName": "waystones-fabric-26.3-26.3.0.2.jar",
+   "releaseType": 1,
+   "fileDate": "2026-11-02T12:26:19.43Z",
+   "dependencies": [
+    {
+     "modId": 1475746,
+     "relationType": 3
+    },
+    {
+     "modId": 306612,
+     "relationType": 3
+    },
+    {
+     "modId": 531761,
+     "relationType": 3
+    }
+   ],
+   "fileFingerprint": 3246530416,
+   "gameVersions": [
+    "Client",
+    "Fabric",
+    "Server",
+    "26.3"
+   ]
+  }
+ ],
+ "pagination": {
+  "index": 0,
+  "pageSize": 3,
+  "resultCount": 3,
+  "totalCount": 4
+ }
+}

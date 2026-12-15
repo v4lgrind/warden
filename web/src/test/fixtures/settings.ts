@@ -21,6 +21,7 @@ export function fixtureSettings(over: Partial<WardenSettings> = {}): WardenSetti
       'defaults.memory_mb.fabric': 3072,
       'defaults.memory_mb.neoforge': 4096,
       'defaults.memory_mb.modpack': 6144,
+      'curseforge.api_key': '',
     },
     locked: {},
     secrets: { 'oidc.client_secret': true, 'notifications.destinations.amis.url': true },

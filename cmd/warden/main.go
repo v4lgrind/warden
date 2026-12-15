@@ -77,6 +77,13 @@ func run(ctx context.Context, environ []string, stderr io.Writer) error {
 	svc := newServers(ctx, stderr, db, catalog, live, dataDir, rec)
 	if svc != nil {
 		defer svc.Wait()
+		// A key from the environment may have changed since the containers were
+		// created: they take it when they next start.
+		if _, fromEnv := live.Locked()["curseforge.api_key"]; fromEnv {
+			if err := svc.RebuildAll(ctx); err != nil {
+				_, _ = fmt.Fprintf(stderr, "rebuild: %v\n", err)
+			}
+		}
 		// Bring back the servers a reboot of the machine or of Docker stopped.
 		if err := svc.Reconcile(ctx); err != nil {
 			_, _ = fmt.Fprintf(stderr, "reconcile: %v\n", err)
@@ -87,6 +94,7 @@ func run(ctx context.Context, environ []string, stderr io.Writer) error {
 		}
 		go svc.Supervise(ctx)
 		go svc.RunScheduler(ctx)
+		go svc.RunMods(ctx)
 	}
 
 	ln, err := net.Listen("tcp", cfg.Config.Server.Listen)

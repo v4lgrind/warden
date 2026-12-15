@@ -35,13 +35,13 @@ After a change in `web/`, run `cd web && npm run build-only` and restart the bin
 |---|---|---|
 | Go unit tests | `make test` | — |
 | Go linters | `make lint` | golangci-lint |
-| Go integration tests | `make integration` | Docker; starts real Minecraft servers and Pocket ID (~20 min) |
+| Go integration tests | `make integration` | Docker; starts real Minecraft servers and Pocket ID (~35 min) |
 | Web unit tests | `cd web && npx vitest run` | — |
 | Type check and lint | `cd web && npm run type-check && npm run lint` | — |
 | End-to-end | `cd web && npx playwright install chromium && npx playwright test` | Docker; builds and starts Warden on port 8099 |
 | Build from a clean export, as CI does | `make clean-check` | — |
 
-Integration tests are behind the `integration` build tag. End-to-end tests run on a desktop and a phone viewport; the long journeys with real servers run on one of the two (see `web/playwright.config.ts`).
+Integration tests are behind the `integration` build tag. `TestCurseForgePinned` needs a real CurseForge key and runs only locally: `WARDEN_TEST_CURSEFORGE_API_KEY='…' make integration` (CI skips it). End-to-end tests run on a desktop and a phone viewport; the long journeys with real servers run on one of the two (see `web/playwright.config.ts`).
 
 Everything above runs in CI on every pull request (`.github/workflows/ci.yml`).
 

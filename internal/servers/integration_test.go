@@ -34,15 +34,17 @@ func freeMinecraftPort(t *testing.T) int {
 }
 
 // realEnv wires a Service to the real Docker daemon and Mojang's catalog.
-func realEnv(t *testing.T) (*servers.Service, docker.Engine, int, string) {
+// realEnv: a Service on real Docker; extra adds WARDEN_* variables.
+func realEnv(t *testing.T, extra ...string) (*servers.Service, docker.Engine, int, string) {
 	t.Helper()
 	port := freeMinecraftPort(t)
 	dataDir := t.TempDir()
 	// Run the Minecraft process as the test's user so it can write the temp data dir (CI runners are not UID 1000).
-	cfg, err := config.Load(dataDir, []string{
+	environ := append([]string{
 		fmt.Sprintf("WARDEN_PORTS_MIN=%d", port), fmt.Sprintf("WARDEN_PORTS_MAX=%d", port),
 		fmt.Sprintf("WARDEN_DATA_UID=%d", os.Getuid()), fmt.Sprintf("WARDEN_DATA_GID=%d", os.Getgid()),
-	})
+	}, extra...)
+	cfg, err := config.Load(dataDir, environ)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +62,7 @@ func realEnv(t *testing.T) (*servers.Service, docker.Engine, int, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc := &servers.Service{DB: db, Engine: eng, Catalog: cat, Config: config.NewLive(cfg, nil), DataDir: dataDir, Audit: &audit.Recorder{DB: db}}
+	svc := &servers.Service{DB: db, Engine: eng, Catalog: cat, Config: config.NewLive(cfg, environ), DataDir: dataDir, Audit: &audit.Recorder{DB: db}}
 	t.Cleanup(svc.Wait)
 	return svc, eng, port, latest
 }

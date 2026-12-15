@@ -138,6 +138,8 @@ type Service struct {
 	Mojang *mojang.Client
 	// Modrinth searches mods and reads modpack versions (nil: public API).
 	Modrinth *modrinth.Client
+	// CurseForgeURL is CurseForge's API ("" → https://api.curseforge.com).
+	CurseForgeURL string
 	// Delay waits before an automatic restart (default time.After). Tests make it instant.
 	Delay func(time.Duration) <-chan time.Time
 	// SweepEvery is how often the supervisor checks every server (default 30 s).
@@ -152,6 +154,7 @@ type Service struct {
 	DiskUsage func(path string) (free, total uint64, err error)
 
 	mu          sync.Mutex
+	modsMu      sync.Mutex // one change of a mod list at a time
 	transitions map[string]string
 	players     map[string]cachedPlayers
 	online      map[string]cachedOnline
@@ -634,7 +637,7 @@ func (s *Service) insert(ctx context.Context, sv Server, rcon string) (string, e
 		}
 		_, err := s.DB.ExecContext(ctx,
 			`INSERT INTO servers(id, name, type, mc_version, port, memory_mb, rcon_password, created_at, desired_state,
-				backup_schedule, backup_keep, backup_last_slot) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'running', ?, ?, ?)`,
+				backup_schedule, backup_keep, backup_last_slot, mods_pinned) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'running', ?, ?, ?, 1)`,
 			id, sv.Name, sv.Type, sv.MCVersion, sv.Port, sv.MemoryMB, rcon, sv.CreatedAt.Format(time.RFC3339Nano),
 			sv.BackupSchedule, sv.BackupKeep, sv.CreatedAt.Format(time.RFC3339Nano))
 		if err == nil {
@@ -682,6 +685,9 @@ func (s *Service) spec(sv Server, image, rcon string, extra map[string]string) d
 		delete(env, "VERSION") // the pack decides
 		maps.Copy(env, packEnv(*sv.Pack))
 		downloads = s.downloadsDir(sv.ID)
+	}
+	if key := s.Config.Get().CurseForge.APIKey; key != "" {
+		env["CF_API_KEY"] = key
 	}
 	maps.Copy(env, extra)
 	return docker.ContainerSpec{
@@ -738,6 +744,9 @@ func (s *Service) provisionAndStart(ctx context.Context, sv Server, image, rcon 
 			s.setLastError(ctx, sv.ID, "docker_error")
 		}
 		return
+	}
+	if !st.Running {
+		s.modsBackupBeforeStart(ctx, sv)
 	}
 	if st.Exists && !st.Running && s.recreatePending(ctx, sv.ID) {
 		// The memory changed: the container is rebuilt, the data folder stays.
@@ -928,7 +937,8 @@ func (s *Service) Delete(ctx context.Context, id, confirmName string) error {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	for _, q := range []string{`DELETE FROM mod_entries WHERE server_id = ?`, `DELETE FROM log_patterns WHERE server_id = ?`, `DELETE FROM scheduled_tasks WHERE server_id = ?`, `DELETE FROM version_changes WHERE server_id = ?`, `DELETE FROM servers WHERE id = ?`} {
+	for _, q := range []string{`DELETE FROM mod_requires WHERE dependency_id IN (SELECT id FROM mod_entries WHERE server_id = ?)`,
+		`DELETE FROM jar_ids WHERE server_id = ?`, `DELETE FROM mod_entries WHERE server_id = ?`, `DELETE FROM log_patterns WHERE server_id = ?`, `DELETE FROM scheduled_tasks WHERE server_id = ?`, `DELETE FROM version_changes WHERE server_id = ?`, `DELETE FROM servers WHERE id = ?`} {
 		if _, err := tx.ExecContext(ctx, q, id); err != nil {
 			return err
 		}

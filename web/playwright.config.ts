@@ -1,9 +1,16 @@
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import process from 'node:process'
 import { defineConfig, devices } from '@playwright/test'
 
 const PORT = 8099
 export const ADMIN = { username: 'admin', password: 'e2e password 123' }
 export const AUTH_STATE = 'e2e/.auth/admin.json'
+// Warden's data dir, fresh each run. Set once in the runner: its workers inherit
+// it, so a test can copy a jar into a server's mods folder, as an admin would.
+process.env.E2E_DATA_DIR ??= mkdtempSync(join(tmpdir(), 'warden-e2e-'))
+export const DATA_DIR = process.env.E2E_DATA_DIR
 
 // End-to-end tests run against the real Go binary (embedded build, real Docker)
 // with a brand-new data directory, so the first test of the run goes through setup.
@@ -37,7 +44,8 @@ export default defineConfig({
       // Docker journeys run once: the J1 lifecycle, J2 files/players and the J3 crash on desktop;
       // J2 configuration, J3 backups and J4 mods on the phone; the J4 version change on desktop;
       // J5: the SSO + Discord criterion on desktop, players/tasks/alerts on the phone.
-      testIgnore: /server-lifecycle|config-desktop|exploitation-desktop|version-desktop|comfort-desktop/,
+      // J6: pinned versions, an update and the compatibility report on desktop.
+      testIgnore: /server-lifecycle|config-desktop|exploitation-desktop|version-desktop|comfort-desktop|mods-updates/,
     },
   ],
   webServer: {
@@ -46,7 +54,7 @@ export default defineConfig({
       'npm run build',
       'cd ..',
       'go build -o bin/warden ./cmd/warden',
-      `WARDEN_DATA_DIR=$(mktemp -d) WARDEN_SERVER_LISTEN=127.0.0.1:${PORT} WARDEN_PORTS_MIN=25640 WARDEN_PORTS_MAX=25660 ` +
+      `WARDEN_DATA_DIR=${DATA_DIR} WARDEN_SERVER_LISTEN=127.0.0.1:${PORT} WARDEN_PORTS_MIN=25640 WARDEN_PORTS_MAX=25660 ` +
         'WARDEN_DATA_UID=$(id -u) WARDEN_DATA_GID=$(id -g) ./bin/warden',
     ].join(' && '),
     url: `http://127.0.0.1:${PORT}/api/health`,

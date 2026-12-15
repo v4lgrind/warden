@@ -6,14 +6,31 @@ export interface VersionTarget {
   packVersion?: string
 }
 
+/**
+ * follows: a version exists for the target; none: no version, the mod is disabled;
+ * locked: pinned by the admin, stays; unchecked: Warden cannot tell; unreachable: its site did not answer.
+ */
+export type CompatStatus = 'follows' | 'none' | 'locked' | 'unchecked' | 'unreachable'
+
+export interface ModCompat {
+  name: string
+  /** A mod of Warden's list… */
+  entryId?: number
+  /** …or a jar copied by hand. */
+  file?: string
+  from: string
+  to: string
+  status: CompatStatus
+}
+
 export interface VersionPreview {
   from: string
   to: string
   downgrade: boolean
-  /** Mods pinned to one version: they will not follow. */
-  fixedMods: string[]
-  /** Jars copied by hand: not checked. */
-  manualMods: string[]
+  /** What happens to each mod. */
+  mods: ModCompat[]
+  /** Mod sites that did not answer: their mods keep their version. */
+  unreachable: string[]
   /** The change goes back to the version before the last change: "Revenir à" restores the world instead. */
   rollbackTo?: string
 }

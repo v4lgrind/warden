@@ -30,10 +30,10 @@ const (
 )
 
 // fabricOnline creates a Fabric server on version and waits until it is online.
-func fabricOnline(t *testing.T, version string) (*servers.Service, string) {
+func fabricOnline(t *testing.T, version string, extra ...string) (*servers.Service, string) {
 	t.Helper()
 	ctx := audit.WithActor(context.Background(), "integration")
-	svc, eng, port, _ := realEnv(t)
+	svc, eng, port, _ := realEnv(t, extra...)
 	name := fmt.Sprintf("J4 %.20s %d", strings.TrimPrefix(t.Name(), "Test"), time.Now().UnixNano()%1e6)
 	off := ""
 	v, err := svc.Create(ctx, servers.CreateInput{Name: name, Type: "fabric", Version: version, MemoryMB: 2048, Port: port, EULA: true, BackupSchedule: &off})
@@ -220,12 +220,13 @@ func TestImageFailureOnRealServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitState(t, svc, id, servers.StateStopped, 2*time.Minute)
-	// Phosphor stopped at Minecraft 1.19: no version for this one.
-	ref, err := mods.ParseRef("phosphor", mods.Modrinth)
-	if err != nil {
+	// Phosphor stopped at Minecraft 1.19: no version for this one. Since J6
+	// AddMod refuses it; an entry from before J6 (no pinned version) still
+	// lets the image look for one, and fail.
+	if _, err := svc.DB.Exec(`INSERT INTO mod_entries(server_id, source, ref, label, enabled, added_at) VALUES (?, 'modrinth', 'phosphor', '', 1, '2026-06-01T00:00:00Z')`, id); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.AddMod(ctx, id, ref, ""); err != nil {
+	if _, err := svc.DB.Exec(`UPDATE servers SET mod_sources = 'modrinth', mods_pinned = 0, recreate_pending = 1 WHERE id = ?`, id); err != nil {
 		t.Fatal(err)
 	}
 	if err := svc.Start(ctx, id); err != nil {

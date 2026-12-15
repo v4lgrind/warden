@@ -100,9 +100,19 @@ const rollback = () =>
   })
 
 const list = (names: string[]) => new Intl.ListFormat(locale.value, { type: 'conjunction' }).format(names)
+// Mods the change switches off for lack of a version: the confirm button says how many.
+const disabled = computed(() => (preview.value?.mods ?? []).filter((m) => m.status === 'none').length)
+// A mod update has no version to name: "Revenir à" would name nothing.
+const rollbackLabel = computed(() => {
+  const c = props.server.versionChange
+  if (!c) return ''
+  return c.kind === 'mods' ? t('version.rollback_mods') : t('version.rollback', { version: c.from })
+})
 const rollbackQuestion = computed(() => {
   const c = props.server.versionChange
-  return c ? t('version.rollback_question', { when: dateTime(c.at), version: c.from }) : ''
+  if (!c) return ''
+  const when = dateTime(c.at)
+  return c.kind === 'mods' ? t('version.rollback_mods_question', { when }) : t('version.rollback_question', { when, version: c.from })
 })
 </script>
 
@@ -114,7 +124,7 @@ const rollbackQuestion = computed(() => {
       <div class="buttons">
         <BaseButton v-if="step === 'idle'" data-test="version-change" @click="open">{{ $t('version.change') }}</BaseButton>
         <BaseButton v-if="server.versionChange && !confirmRollback" data-test="version-rollback" @click="confirmRollback = true">
-          {{ $t('version.rollback', { version: server.versionChange.from }) }}
+          {{ rollbackLabel }}
         </BaseButton>
       </div>
     </div>
@@ -122,7 +132,7 @@ const rollbackQuestion = computed(() => {
       v-if="confirmRollback && server.versionChange"
       data-test="version-rollback-confirm"
       :question="rollbackQuestion"
-      :confirm="$t('version.rollback', { version: server.versionChange.from })"
+      :confirm="rollbackLabel"
       :busy="busy"
       danger
       @ok="rollback"
@@ -162,8 +172,17 @@ const rollbackQuestion = computed(() => {
       <div class="summary" data-test="version-summary">
         <p class="lead">{{ $t('version.from_to', { from: preview.from, to: preview.to }) }}</p>
         <p>{{ $t('version.backup_first') }}</p>
-        <p v-if="preview.fixedMods.length">{{ $t('version.fixed', { list: list(preview.fixedMods) }, preview.fixedMods.length) }}</p>
-        <p v-if="preview.manualMods.length">{{ $t('version.manual', { list: list(preview.manualMods) }, preview.manualMods.length) }}</p>
+      </div>
+      <div v-if="preview.mods.length" class="compat" data-test="version-mods">
+        <p class="compat-title">{{ $t('version.mods_title') }}</p>
+        <ul>
+          <li v-for="m in preview.mods" :key="m.entryId ?? m.file" :class="`is-${m.status}`" data-test="compat-line">
+            {{ $t(`version.${m.file ? 'compat_file' : 'compat'}.${m.status}`, { name: m.name, from: m.from, to: m.to }) }}
+          </li>
+        </ul>
+        <p v-if="preview.unreachable.length" class="hint" data-test="compat-unreachable">
+          {{ $t('version.unreachable', { list: list(preview.unreachable.map((s) => $t(`mods.source.${s}`))) }, preview.unreachable.length) }}
+        </p>
       </div>
       <div v-if="preview.downgrade" class="downgrade" role="alert" data-test="version-downgrade">
         <p><strong>{{ $t('version.downgrade') }}</strong></p>
@@ -175,7 +194,11 @@ const rollbackQuestion = computed(() => {
           {{ $t('version.rollback', { version: preview.rollbackTo }) }}
         </BaseButton>
         <BaseButton variant="primary" data-test="version-confirm" :loading="busy" @click="confirm">
-          {{ $t('version.confirm', { version: preview.to }) }}
+          {{
+            disabled
+              ? $t('version.confirm_disable', { version: preview.to, n: disabled }, disabled)
+              : $t('version.confirm', { version: preview.to })
+          }}
         </BaseButton>
       </div>
     </div>
@@ -253,6 +276,30 @@ const rollbackQuestion = computed(() => {
 .hint {
   color: var(--ink-2);
   font-size: var(--fs-sm);
+}
+.compat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.compat-title {
+  font-weight: 800;
+}
+.compat ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  margin: 0;
+  padding-left: var(--s-5);
+}
+.compat .is-none {
+  color: var(--bad);
+  font-weight: 700;
+}
+.compat .is-unchecked,
+.compat .is-unreachable,
+.compat .is-locked {
+  color: var(--ink-2);
 }
 .error {
   color: var(--bad);

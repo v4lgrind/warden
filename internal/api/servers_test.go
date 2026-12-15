@@ -38,6 +38,7 @@ func catalogServer(t *testing.T, up bool) *httptest.Server {
 }
 
 type serversEnv struct {
+	d      api.Deps
 	h      http.Handler
 	cookie *http.Cookie
 	eng    *fake.Engine
@@ -59,7 +60,7 @@ func newServersEnv(t *testing.T, catalogUp bool) *serversEnv {
 	t.Cleanup(svc.Wait)
 	d.Servers, d.Catalog = svc, cat
 	h := api.NewRouter(d)
-	return &serversEnv{h: h, cookie: setupAdmin(t, h), eng: eng, svc: svc}
+	return &serversEnv{d: d, h: h, cookie: setupAdmin(t, h), eng: eng, svc: svc}
 }
 
 func (e *serversEnv) do(t *testing.T, method, path, body string) (int, map[string]any, []any) {
@@ -240,5 +241,25 @@ func TestCreatePaperServerThroughAPI(t *testing.T) {
 	code, obj, _ := e.do(t, "POST", "/api/servers", `{"name":"Survie","type":"paper","version":"26.3","memoryMb":2048,"port":25565,"eula":true}`)
 	if code != 202 || obj["type"] != "paper" {
 		t.Fatalf("%d %v", code, obj)
+	}
+}
+
+func TestCurseForgeKeyReachesExistingContainers(t *testing.T) {
+	e := newServersEnv(t, true)
+	e.d.Settings = e.svc.Config
+	e.h = api.NewRouter(e.d)
+	if code, _, _ := e.do(t, "POST", "/api/servers", createBody); code != 202 {
+		t.Fatalf("create: %d", code)
+	}
+	e.svc.Wait()
+	if code, _, _ := e.do(t, "PATCH", "/api/settings", `{"curseforge.api_key":"$2a$10$newkey"}`); code != 200 {
+		t.Fatalf("patch: %d", code)
+	}
+	if code, _, _ := e.do(t, "POST", "/api/servers/survie/restart", ""); code != 202 {
+		t.Fatalf("restart: %d", code)
+	}
+	e.svc.Wait()
+	if c, _ := e.eng.Container("warden-survie"); c.Spec.Env["CF_API_KEY"] != "$2a$10$newkey" {
+		t.Fatal("the container kept its old CurseForge key")
 	}
 }

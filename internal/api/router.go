@@ -37,6 +37,8 @@ type Deps struct {
 	// FlowKey seals the SSO round-trip cookie (32 bytes, drawn at start
 	// when empty).
 	FlowKey []byte
+	// CurseForgeURL is CurseForge's API for key tests ("" → https://api.curseforge.com).
+	CurseForgeURL string
 }
 
 // NewRouter builds the top-level HTTP handler.
@@ -76,6 +78,13 @@ func NewRouter(d Deps) http.Handler {
 	protected("POST /api/servers/{id}/mods", d.handleAddMod)
 	protected("PATCH /api/servers/{id}/mods/entries/{eid}", d.handlePatchModEntry)
 	protected("DELETE /api/servers/{id}/mods/entries/{eid}", d.handleDeleteModEntry)
+	protected("GET /api/servers/{id}/mods/entries/{eid}/remove-preview", d.handleRemovePreview)
+	protected("POST /api/servers/{id}/mods/check", d.handleCheckMods)
+	protected("POST /api/servers/{id}/mods/updates/preview", d.handlePreviewModUpdates)
+	protected("POST /api/servers/{id}/mods/updates", d.handleUpdateMods)
+	protected("PUT /api/servers/{id}/mods/files/{file}/link", d.handleLinkModFile)
+	protected("DELETE /api/servers/{id}/mods/files/{file}/link", d.handleUnlinkModFile)
+	protected("POST /api/servers/{id}/mods/files/{file}/adopt", d.handleAdoptModFile)
 	protected("PATCH /api/servers/{id}/mods/files/{file}", d.handlePatchModFile)
 	protected("DELETE /api/servers/{id}/mods/files/{file}", d.handleDeleteModFile)
 	protected("GET /api/servers/{id}/mods/files/{file}/icon", d.handleModIcon)
@@ -116,6 +125,7 @@ func NewRouter(d Deps) http.Handler {
 		protected("GET /api/settings", d.handleGetWardenSettings)
 		protected("PATCH /api/settings", d.handlePatchWardenSettings)
 		protected("POST /api/settings/notifications/test", d.handleTestNotification)
+		protected("POST /api/settings/curseforge/test", d.handleTestCurseForgeKey)
 	}
 	protected("GET /api/journal", d.handleJournal)
 	protected("GET /api/backups", d.handleBackupOverview)

@@ -19,3 +19,8 @@ func (s *Service) SchedulerTick(ctx context.Context) { s.schedulerTick(ctx) }
 
 // Observe runs one supervisor pass on a server.
 func (s *Service) Observe(ctx context.Context, id string) { s.observe(ctx, id) }
+
+// ModEnvFor exposes the image variables for a server's mods.
+func (s *Service) ModEnvFor(ctx context.Context, id string) (map[string]string, error) {
+	return s.modEnvFor(ctx, id)
+}

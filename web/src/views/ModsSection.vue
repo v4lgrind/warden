@@ -5,17 +5,27 @@ import { useI18n } from 'vue-i18n'
 import { Search, Trash2 } from 'lucide-vue-next'
 import {
   addMod,
+  adoptFile,
+  checkMods,
+  curseForgePage,
   deleteFile,
   getMods,
+  linkFile,
+  previewUpdates,
   removeEntry,
+  removePreview,
   searchMods,
   setEntryEnabled,
   setFileEnabled,
+  unlinkFile,
+  updateMods,
   type InstalledMod,
   type ModEntry,
   type ModOrigin,
+  type ModSource,
   type ModsView,
   type SearchHit,
+  type UpdatePlan,
 } from '@/api/mods'
 import type { ServerSummary } from '@/domain/server'
 import { useErrorText } from '@/composables/errors'
@@ -25,12 +35,13 @@ import { useAction } from '@/composables/action'
 import BaseButton from '@/components/BaseButton.vue'
 import InlineConfirm from '@/components/InlineConfirm.vue'
 import ModRow from '@/components/ModRow.vue'
+import EntryRow from '@/components/EntryRow.vue'
 import RestartBanner from '@/components/config/RestartBanner.vue'
 
 const props = defineProps<{ server: ServerSummary }>()
 const { t, locale } = useI18n()
 const errorText = useErrorText()
-const { dateTime, number } = useFormat()
+const { dateTime, number, relative } = useFormat()
 const store = useServersStore()
 const restart = useAction()
 
@@ -66,7 +77,16 @@ watch(
   },
 )
 
-// ---- search (Modrinth) ----
+// ---- search (Modrinth or CurseForge, the last choice kept) ----
+const SOURCE_KEY = 'warden.modSource'
+const source = ref<ModSource>(localStorage.getItem(SOURCE_KEY) === 'curseforge' ? 'curseforge' : 'modrinth')
+watch(source, (v) => {
+  localStorage.setItem(SOURCE_KEY, v)
+  hits.value = null
+  if (query.value.trim()) void search()
+})
+const needsKey = computed(() => source.value === 'curseforge' && data.value !== null && !data.value.cfKey)
+const plugins = computed(() => data.value?.folder === 'plugins')
 const query = ref('')
 const hits = ref<SearchHit[] | null>(null)
 const searching = ref(false)
@@ -83,7 +103,7 @@ async function search() {
   searching.value = true
   searchError.value = ''
   try {
-    hits.value = await searchMods(props.server.id, q)
+    hits.value = await searchMods(props.server.id, q, source.value)
   } catch (e) {
     searchError.value = errorText(e)
   } finally {
@@ -100,9 +120,38 @@ async function addHit(h: SearchHit) {
   adding.value = h.slug
   searchError.value = ''
   try {
-    await addMod(props.server.id, h.slug, h.title)
+    await addMod(props.server.id, h.source === 'curseforge' ? `curseforge:${h.slug}` : h.slug, h.title)
     h.added = true
     await Promise.all([load(), store.refresh()])
+  } catch (e) {
+    searchError.value = errorText(e)
+  } finally {
+    adding.value = ''
+  }
+}
+
+// ---- link a jar Warden does not know: the search, opened on its name ----
+const linking = ref<InstalledMod | null>(null)
+function startLink(m: InstalledMod) {
+  linking.value = m
+  query.value = m.name || m.file.replace(/\.jar(\.disabled)?$/, '')
+  void search()
+  document.getElementById('mods-add')?.scrollIntoView?.({ block: 'start' })
+}
+function stopLink() {
+  linking.value = null
+  hits.value = null
+  query.value = ''
+}
+async function linkHit(h: SearchHit) {
+  const m = linking.value
+  if (!m) return
+  adding.value = h.slug
+  searchError.value = ''
+  try {
+    await linkFile(props.server.id, m.file, h.source, h.projectId)
+    stopLink()
+    await load()
   } catch (e) {
     searchError.value = errorText(e)
   } finally {
@@ -130,6 +179,7 @@ async function paste() {
 }
 
 // ---- requested mods ----
+const requested = computed(() => (data.value?.entries ?? []).filter((e) => e.kind !== 'dependency'))
 const entryName = (e: ModEntry) => e.label || e.ref.split('/').pop()!.split(':')[0]
 const notRunningYet = (e: ModEntry) =>
   e.enabled && (!data.value?.lastStart || new Date(e.addedAt) > new Date(data.value.lastStart))
@@ -151,13 +201,88 @@ async function act(key: string, f: () => Promise<void>) {
     busy.value = ''
   }
 }
+const listOf = (names: string[]) => new Intl.ListFormat(locale.value, { type: 'conjunction' }).format(names)
 // "Lithium et Sodium Extra en dépendent." after the question, when others need it.
-const withDependents = (q: string, deps: string[]) => {
-  if (!deps.length) return q
-  const list = new Intl.ListFormat(locale.value, { type: 'conjunction' }).format(deps)
-  return `${q} ${t('mods.needed_by', { list }, deps.length)}`
+const withDependents = (q: string, deps: string[]) =>
+  deps.length ? `${q} ${t('mods.needed_by', { list: listOf(deps) }, deps.length)}` : q
+
+// ---- updates ----
+const updatable = computed(() => requested.value.filter((e) => e.update && !e.fixed && e.enabled))
+const plan = ref<UpdatePlan | null>(null)
+const planIds = ref<number[]>([])
+const justUpdated = ref(false)
+// Asks the server what the update changes (dependencies included), then confirms in place.
+async function askUpdate(key: string, ids: number[]) {
+  busy.value = key
+  rowError.value = ''
+  try {
+    plan.value = await previewUpdates(props.server.id, ids)
+    planIds.value = ids
+    confirming.value = key
+  } catch (e) {
+    rowError.value = errorText(e)
+  } finally {
+    busy.value = ''
+  }
 }
-const removeQuestion = (e: ModEntry) => withDependents(t('mods.remove_question', { name: entryName(e) }), dependents(e))
+const updateQuestion = computed(() => {
+  const p = plan.value
+  if (!p || !p.changes.length) return t('mods.update_nothing')
+  const parts = [t('mods.update_question', { list: listOf(p.changes.map((c) => `${c.name} ${c.from} → ${c.to}`)) })]
+  if (p.addedDeps.length) parts.push(t('mods.update_adds', { list: listOf(p.addedDeps) }))
+  if (p.removedDeps.length) parts.push(t('mods.update_removes', { list: listOf(p.removedDeps) }))
+  return parts.join(' ')
+})
+function applyUpdate(key: string) {
+  act(key, async () => {
+    const r = await updateMods(props.server.id, planIds.value)
+    justUpdated.value = r.restartNeeded
+  })
+}
+// A mod switched off for lack of a version: install the compatible one and switch it back on.
+function reenable(e: ModEntry) {
+  act(`e${e.id}`, async () => {
+    await updateMods(props.server.id, [e.id])
+    await setEntryEnabled(props.server.id, e.id, true)
+  })
+}
+function restartNow() {
+  restart.run(async () => {
+    await store.restart(props.server.id)
+    justUpdated.value = false
+  })
+}
+const checking = ref(false)
+async function checkNow() {
+  checking.value = true
+  rowError.value = ''
+  try {
+    await checkMods(props.server.id)
+    await Promise.all([load(), store.refresh()])
+  } catch (e) {
+    rowError.value = errorText(e)
+  } finally {
+    checking.value = false
+  }
+}
+// A recognised hand-copied jar: Warden takes it over at its new version.
+const adoptQuestion = (m: InstalledMod) =>
+  t('mods.adopt_question', { file: m.file, title: m.project?.title ?? '', version: m.project?.update?.label ?? '' })
+const leaving = ref<string[]>([])
+const removeQuestion = (e: ModEntry) => {
+  const q = withDependents(t('mods.remove_question', { name: entryName(e) }), dependents(e))
+  return leaving.value.length ? `${q} ${t('mods.remove_deps', { list: listOf(leaving.value) }, leaving.value.length)}` : q
+}
+// The trash button: which dependencies would leave with it, then the question.
+async function askRemove(e: ModEntry) {
+  leaving.value = []
+  try {
+    leaving.value = (await removePreview(props.server.id, e.id)).dependencies ?? []
+  } catch {
+    // The question still stands without the list.
+  }
+  confirming.value = `e${e.id}`
+}
 const disableQuestion = (e: ModEntry) => withDependents(t('mods.disable_question', { name: entryName(e) }), dependents(e))
 // Switching off a mod others need is confirmed in the row; anything else applies at once.
 function toggleEntry(e: ModEntry) {
@@ -194,8 +319,12 @@ const modsPending = computed(() =>
   <section class="mods-section">
     <p v-if="!moddable" class="vanilla" data-test="mods-vanilla">{{ $t('mods.vanilla') }}</p>
     <template v-else>
+      <div v-if="justUpdated" class="restart-now" role="status" data-test="restart-now">
+        <p>{{ $t('mods.restart_after') }}</p>
+        <BaseButton variant="primary" :loading="restart.busy.value" @click="restartNow">{{ $t('mods.restart_now') }}</BaseButton>
+      </div>
       <RestartBanner
-        v-if="server.needsRestart && modsPending.length"
+        v-else-if="server.needsRestart && modsPending.length"
         :pending="modsPending.join(', ')"
         :busy="restart.busy.value"
         @restart="restart.run(() => store.restart(server.id))"
@@ -203,7 +332,22 @@ const modsPending = computed(() =>
 
       <section class="card add" aria-labelledby="mods-add">
         <h2 id="mods-add">{{ $t(data?.folder === 'plugins' ? 'mods.add_plugins' : 'mods.add') }}</h2>
-        <form class="field-row" data-test="mod-search" role="search" @submit.prevent="search">
+        <fieldset class="sources">
+          <legend>{{ $t('mods.source_label') }}</legend>
+          <label v-for="src in ['modrinth', 'curseforge'] as const" :key="src" class="source">
+            <input v-model="source" type="radio" name="mod-source" :value="src" :data-test="`source-${src}`" />
+            <span>{{ $t(`mods.source.${src}`) }}</span>
+          </label>
+        </fieldset>
+        <div v-if="linking" class="link-mode" data-test="link-mode">
+          <p>{{ $t('mods.link_mode', { file: linking.file }) }}</p>
+          <BaseButton @click="stopLink">{{ $t('mods.link_cancel') }}</BaseButton>
+        </div>
+        <p v-if="needsKey" class="no-key" data-test="cf-no-key">
+          {{ $t('mods.cf_no_key') }}
+          <RouterLink to="/settings#general">{{ $t('mods.cf_no_key_link') }}</RouterLink>
+        </p>
+        <form v-else class="field-row" data-test="mod-search" role="search" @submit.prevent="search">
           <label class="visually-hidden" for="mod-search">{{ $t('mods.search_label') }}</label>
           <Search :size="18" class="field-icon" aria-hidden="true" />
           <input
@@ -212,12 +356,12 @@ const modsPending = computed(() =>
             type="search"
             autocomplete="off"
             spellcheck="false"
-            :placeholder="$t('mods.search_placeholder')"
+            :placeholder="$t('mods.search_placeholder', { source: $t(`mods.source.${source}`) })"
             @input="typed"
           />
         </form>
         <p v-if="searchError" class="error" role="alert">{{ searchError }}</p>
-        <ul v-if="hits" class="hits" :aria-busy="searching">
+        <ul v-if="hits && !needsKey" class="hits" :aria-busy="searching">
           <li v-for="h in hits" :key="h.projectId" data-test="search-hit">
             <img v-if="h.iconUrl" class="hit-icon" :src="h.iconUrl" alt="" loading="lazy" width="40" height="40" />
             <span v-else class="hit-icon placeholder" aria-hidden="true">{{ h.title.charAt(0) }}</span>
@@ -225,11 +369,18 @@ const modsPending = computed(() =>
               <p><strong>{{ h.title }}</strong> <span class="meta">{{ $t('mods.by', { authors: h.author }) }}</span></p>
               <p class="meta">{{ h.description }}</p>
               <p class="meta">{{ $t('mods.downloads', { n: number(h.downloads, 0) }) }}</p>
+              <p v-if="!h.distributable" class="meta closed" data-test="hit-closed">
+                {{ $t('mods.not_distributable') }}
+                <a :href="curseForgePage(h.slug, plugins)" target="_blank" rel="noopener noreferrer">{{ $t('mods.open_page') }}</a>
+              </p>
             </div>
-            <span v-if="h.added" class="added">{{ $t('mods.added') }}</span>
-            <BaseButton v-else data-test="add-hit" :loading="adding === h.slug" @click="addHit(h)">{{ $t('mods.add_one') }}</BaseButton>
+            <BaseButton v-if="linking" data-test="link-hit" :loading="adding === h.slug" @click="linkHit(h)">{{ $t('mods.link_one') }}</BaseButton>
+            <span v-else-if="h.added" class="added">{{ $t('mods.added') }}</span>
+            <BaseButton v-else-if="h.distributable" data-test="add-hit" :loading="adding === h.slug" @click="addHit(h)">
+              {{ $t('mods.add_one') }}
+            </BaseButton>
           </li>
-          <li v-if="!hits.length" class="meta">{{ $t('mods.no_hits') }}</li>
+          <li v-if="!hits.length" class="meta no-hits" data-test="no-hits">{{ $t('mods.no_hits') }}</li>
         </ul>
 
         <form class="field-row paste" data-test="mod-paste" @submit.prevent="paste">
@@ -252,19 +403,45 @@ const modsPending = computed(() =>
       <p v-if="loadError" class="error" role="alert">{{ loadError }}</p>
 
       <section v-if="data" class="card" aria-labelledby="mods-requested">
-        <h2 id="mods-requested">{{ $t('mods.requested') }}</h2>
+        <div class="requested-head">
+          <h2 id="mods-requested">{{ $t('mods.requested') }}</h2>
+          <BaseButton
+            v-if="updatable.length"
+            variant="primary"
+            data-test="update-all"
+            :loading="busy === 'all'"
+            @click="askUpdate('all', [])"
+          >
+            {{ $t('mods.update_all', { n: updatable.length }) }}
+          </BaseButton>
+        </div>
         <p class="meta">{{ $t('mods.requested_lead') }}</p>
-        <ul v-if="data.entries.length" class="entries">
-          <li v-for="e in data.entries" :key="e.id" data-test="entry" :class="{ off: !e.enabled }">
-            <div class="entry-main">
-              <p class="entry-name">
-                <a v-if="e.pageUrl" :href="e.pageUrl" target="_blank" rel="noopener noreferrer"><strong>{{ entryName(e) }}</strong></a>
-                <strong v-else>{{ entryName(e) }}</strong>
-                <span class="tag">{{ $t(`mods.source.${e.source}`) }}</span>
-                <span v-if="e.fixed" class="tag" :title="$t('mods.fixed_help')">{{ $t('mods.fixed') }}</span>
-                <span v-if="notRunningYet(e)" class="tag soon">{{ $t('mods.next_start') }}</span>
-              </p>
-              <div class="entry-actions">
+        <p class="checked">
+          <span class="meta" data-test="checked-at">
+            {{ data.checkedAt ? $t('mods.checked_at', { when: relative(data.checkedAt) }) : $t('mods.never_checked') }}
+          </span>
+          <button type="button" class="text-btn" data-test="check-now" :disabled="checking" @click="checkNow">
+            {{ $t('mods.check_now') }}
+          </button>
+        </p>
+        <InlineConfirm
+          v-if="confirming === 'all'"
+          data-test="update-confirm"
+          :question="updateQuestion"
+          :confirm="$t('mods.update')"
+          :busy="busy === 'all'"
+          @ok="applyUpdate('all')"
+          @cancel="confirming = ''"
+        />
+        <ul v-if="requested.length" class="entries">
+          <li v-for="e in requested" :key="e.id" data-test="entry">
+            <EntryRow
+              :entry="e"
+              :soon="notRunningYet(e)"
+              :busy="busy === `u${e.id}` || busy === `e${e.id}`"
+              @update="askUpdate(`u${e.id}`, [e.id])"
+              @reenable="reenable(e)"
+            >
                 <button
                   type="button"
                   role="switch"
@@ -280,12 +457,20 @@ const modsPending = computed(() =>
                   class="icon-btn"
                   data-test="entry-remove"
                   :aria-label="$t('mods.remove', { name: entryName(e) })"
-                  @click="confirming = `e${e.id}`"
+                  @click="askRemove(e)"
                 >
                   <Trash2 :size="18" aria-hidden="true" />
                 </button>
-              </div>
-            </div>
+            </EntryRow>
+            <InlineConfirm
+              v-if="confirming === `u${e.id}`"
+              data-test="update-confirm"
+              :question="updateQuestion"
+              :confirm="$t('mods.update')"
+              :busy="busy === `u${e.id}`"
+              @ok="applyUpdate(`u${e.id}`)"
+              @cancel="confirming = ''"
+            />
             <InlineConfirm
               v-if="confirming === `e${e.id}`"
               :question="removeQuestion(e)"
@@ -318,7 +503,16 @@ const modsPending = computed(() =>
         <div v-for="g in groups" :key="g.origin" class="group" :data-group="g.origin">
           <h3>{{ $t(`mods.origin.${g.origin}`, { n: g.mods.length }) }}</h3>
           <ul class="rows">
-            <ModRow v-for="m in g.mods" :key="m.file" :server-id="server.id" :mod="m">
+            <ModRow
+              v-for="m in g.mods"
+              :key="m.file"
+              :server-id="server.id"
+              :mod="m"
+              :busy="busy === `a${m.file}`"
+              @link="startLink(m)"
+              @unlink="act(`f${m.file}`, () => unlinkFile(server.id, m.file))"
+              @adopt="confirming = `a${m.file}`"
+            >
               <template v-if="m.origin === 'manual'">
                 <button
                   type="button"
@@ -343,6 +537,14 @@ const modsPending = computed(() =>
             </ModRow>
           </ul>
           <template v-for="m in g.mods" :key="`c-${m.file}`">
+            <InlineConfirm
+              v-if="confirming === `a${m.file}`"
+              :question="adoptQuestion(m)"
+              :confirm="$t('mods.update')"
+              :busy="busy === `a${m.file}`"
+              @ok="act(`a${m.file}`, () => adoptFile(server.id, m.file))"
+              @cancel="confirming = ''"
+            />
             <InlineConfirm
               v-if="confirming === `f${m.file}`"
               :question="fileQuestion(m)"
@@ -434,6 +636,102 @@ h3 {
 .paste {
   margin-top: var(--s-2);
 }
+.sources {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.sources legend {
+  float: left;
+  margin-right: var(--s-2);
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+.source {
+  position: relative;
+}
+.source input {
+  position: absolute;
+  opacity: 0;
+}
+.source span {
+  display: inline-block;
+  padding: var(--s-1) var(--s-3);
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+.source input:checked + span {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--surface);
+}
+.source input:focus-visible + span {
+  outline: 3px solid var(--action-ring);
+  outline-offset: 2px;
+}
+.link-mode,
+.restart-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-control);
+  background: var(--surface-sunk);
+  font-weight: 700;
+}
+.restart-now {
+  border-radius: var(--r-card);
+  background: var(--warn-tint);
+  color: var(--warn);
+}
+.no-key {
+  font-weight: 700;
+}
+.no-key a,
+.closed a {
+  color: var(--action);
+}
+.requested-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+.checked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-3);
+}
+.text-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--action);
+  font: 700 var(--fs-sm) var(--font);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.text-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.text-btn:focus-visible {
+  outline: 3px solid var(--action-ring);
+  outline-offset: 2px;
+}
 .hits,
 .entries,
 .rows {
@@ -450,6 +748,9 @@ h3 {
   gap: var(--s-3);
   padding: var(--s-3) 0;
   border-top: 1px solid var(--line);
+}
+.hits li.no-hits {
+  display: block;
 }
 .hit-icon {
   width: 40px;
@@ -478,43 +779,6 @@ h3 {
   gap: var(--s-2);
   padding: var(--s-3) 0;
   border-top: 1px solid var(--line);
-}
-.entries li.off .entry-name {
-  opacity: 0.55;
-}
-.entry-main {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s-3);
-}
-.entry-name {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--s-2);
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.entry-name a {
-  color: inherit;
-}
-.entry-actions {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--s-2);
-}
-.tag {
-  padding: 0 var(--s-2);
-  border-radius: 999px;
-  background: var(--surface-sunk);
-  color: var(--ink-2);
-  font-size: var(--fs-sm);
-  font-weight: 700;
-}
-.tag.soon {
-  color: var(--ink);
 }
 .switch {
   position: relative;

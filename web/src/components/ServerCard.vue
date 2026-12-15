@@ -28,6 +28,17 @@ const subtitle = useServerSubtitle()
       <StatePill :state="server.state" />
       <span v-if="server.lastCrash" class="badge bad" data-test="badge-crash">{{ $t('card.badge_crash') }}</span>
       <span v-if="server.logAlert" class="badge warn" data-test="badge-logs">{{ $t('card.badge_logs') }}</span>
+      <span v-if="server.mods?.updates" class="badge info" data-test="badge-updates">
+        {{ $t('card.badge_updates', { n: server.mods.updates }) }}
+      </span>
+      <RouterLink
+        v-if="server.mods?.pack?.newVersion"
+        class="badge info above"
+        data-test="badge-pack"
+        :to="`/servers/${server.id}/config?tab=warden`"
+      >
+        {{ $t('card.badge_pack', { version: server.mods.pack.newVersion }) }}
+      </RouterLink>
     </div>
     <div>
       <h2 class="name" data-test="server-name">
@@ -110,6 +121,21 @@ const subtitle = useServerSubtitle()
 .badge.warn {
   background: var(--warn-tint);
   color: var(--warn);
+}
+.badge.info {
+  background: var(--idle-tint);
+  color: var(--ink);
+}
+/* A link inside the card: above the stretched link that opens the server. */
+.badge.above {
+  position: relative;
+  z-index: 1;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.badge.above:focus-visible {
+  outline: 3px solid var(--action-ring);
+  outline-offset: 2px;
 }
 .name {
   font-size: var(--fs-xl);

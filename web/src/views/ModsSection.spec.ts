@@ -7,22 +7,18 @@ import { routes } from '@/router'
 import { mockApi, type Handler } from '@/test/mockApi'
 import { FakeWebSocket } from '@/test/fakeWebSocket'
 import { fixtureServers } from '@/test/fixtures/servers'
-import type { InstalledMod, ModsView } from '@/api/mods'
+import type { ModsView } from '@/api/mods'
+import { entry, jar } from '@/test/fixtures/mods'
 import { useServersStore } from '@/stores/servers'
 import App from '@/App.vue'
 
 let mounted: VueWrapper | undefined
 let calls: ReturnType<typeof mockApi>['calls']
 
-const jar = (over: Partial<InstalledMod>): InstalledMod => ({
-  file: 'x.jar', enabled: true, origin: 'manual', dependencyOf: [], unreadable: false, hasIcon: false,
-  loader: 'fabric', id: '', name: '', version: '', description: '', authors: null, homepage: '', depends: null, ...over,
-})
-
 const view = (): ModsView => ({
   entries: [
-    { id: 1, source: 'modrinth', ref: 'chunky', label: 'Chunky', pageUrl: 'https://modrinth.com/mod/chunky', fixed: false, enabled: true, addedAt: '2026-12-04T09:00:00Z' },
-    { id: 2, source: 'modrinth', ref: 'lithium:AbCd1234', label: 'Lithium', pageUrl: '', fixed: true, enabled: true, addedAt: '2026-12-04T11:00:00Z' },
+    entry({ id: 1, ref: 'chunky:ch-1', label: 'Chunky', pageUrl: 'https://modrinth.com/mod/chunky', addedAt: '2026-12-04T09:00:00Z', versionLabel: '1.5' }),
+    entry({ id: 2, ref: 'lithium:AbCd1234', label: 'Lithium', fixed: true, addedAt: '2026-12-04T11:00:00Z', versionLabel: '0.15.0' }),
   ],
   installed: [
     jar({ file: 'Chunky-1.5.jar', origin: 'entry', entryId: 1, id: 'chunky', name: 'Chunky', version: '1.5', authors: ['pop4959'], depends: ['fabric-api'], dependencyOf: ['Sodium Extra', 'Krypton'] }),
@@ -33,6 +29,8 @@ const view = (): ModsView => ({
   pending: 1,
   lastStart: '2026-12-04T10:00:00Z',
   folder: 'mods',
+  checkedAt: null,
+  cfKey: true,
 })
 
 async function mountMods(extra: Record<string, Handler> = {}, path = '/servers/test-fabric/mods') {
@@ -59,13 +57,14 @@ describe('ModsSection', () => {
   afterEach(() => {
     mounted?.unmount()
     vi.unstubAllGlobals()
+    localStorage.clear()
   })
 
   it('searches Modrinth and adds a hit', async () => {
     const w = await mountMods({
       'GET /api/servers/test-fabric/mods/search': () => [200, [
-        { slug: 'lithium', projectId: 'gvQq', title: 'Lithium', author: 'jellysquid', description: 'Fast', iconUrl: '', downloads: 1200, serverSide: 'optional', added: true },
-        { slug: 'ledger', projectId: 'LVN9', title: 'Ledger', author: 'Potatoboy', description: 'Logs', iconUrl: '', downloads: 50, serverSide: 'required', added: false },
+        { source: 'modrinth', slug: 'lithium', projectId: 'gvQq', title: 'Lithium', author: 'jellysquid', description: 'Fast', iconUrl: '', downloads: 1200, serverSide: 'optional', distributable: true, added: true },
+        { source: 'modrinth', slug: 'ledger', projectId: 'LVN9', title: 'Ledger', author: 'Potatoboy', description: 'Logs', iconUrl: '', downloads: 50, serverSide: 'required', distributable: true, added: false },
       ]],
       'POST /api/servers/test-fabric/mods': () => [201, { id: 3 }],
     })
@@ -98,7 +97,7 @@ describe('ModsSection', () => {
     const w = await mountMods()
     const entries = w.findAll('[data-test="entry"]')
     expect(entries).toHaveLength(2)
-    expect(entries[1]!.text()).toContain('Version fixe')
+    expect(entries[1]!.text()).toContain('Verrouillé')
     expect(entries[1]!.text()).toContain('au prochain démarrage')
     expect(entries[0]!.text()).not.toContain('au prochain démarrage')
     expect(w.find('[data-test="mods-pending"]').text()).toContain('1 mod')
@@ -119,6 +118,7 @@ describe('ModsSection', () => {
   it('confirms in the row before removing, naming the mods that depend on it', async () => {
     const w = await mountMods({ 'DELETE /api/servers/test-fabric/mods/entries/1': () => [204] })
     await w.findAll('[data-test="entry"]')[0]!.find('[data-test="entry-remove"]').trigger('click')
+    await flushPromises()
     const confirm = w.find('[data-test="entry"] [role="group"]')
     expect(confirm.text()).toContain('Retirer Chunky')
     expect(confirm.text()).toContain('Sodium Extra et Krypton en dépendent')
@@ -199,7 +199,7 @@ describe('ModsSection', () => {
   it('speaks English', async () => {
     i18n.global.locale.value = 'en'
     const w = await mountMods()
-    expect(w.findAll('[data-test="entry"]')[1]!.text()).toContain('Pinned version')
+    expect(w.findAll('[data-test="entry"]')[1]!.text()).toContain('Locked')
   })
 
   it('?q= lance la recherche à l’ouverture (venue de « Chercher » dans l’encart)', async () => {
@@ -207,5 +207,122 @@ describe('ModsSection', () => {
     await flushPromises()
     expect((w.get('#mod-search').element as HTMLInputElement).value).toBe('enchdesc')
     expect(calls.some((c) => c.path.startsWith('/api/servers/test-fabric/mods/search') && c.path.includes('q=enchdesc'))).toBe(true)
+  })
+
+  it('remembers the search site and searches CurseForge with it', async () => {
+    let w = await mountMods({ 'GET /api/servers/test-fabric/mods/search': () => [200, []] })
+    await w.get('[data-test="source-curseforge"]').setValue(true)
+    expect(localStorage.getItem('warden.modSource')).toBe('curseforge')
+    await w.get('#mod-search').setValue('waystones')
+    await w.get('[data-test="mod-search"]').trigger('submit')
+    await flushPromises()
+    expect(calls.some((c) => c.path.includes('/mods/search') && c.path.includes('source=curseforge'))).toBe(true)
+    w.unmount()
+    w = await mountMods()
+    expect((w.get('[data-test="source-curseforge"]').element as HTMLInputElement).checked).toBe(true)
+  })
+
+  it('without a CurseForge key, CurseForge points to the settings', async () => {
+    localStorage.setItem('warden.modSource', 'curseforge')
+    const w = await mountMods({ 'GET /api/servers/test-fabric/mods': () => [200, { ...view(), cfKey: false }] })
+    expect(w.get('[data-test="cf-no-key"]').text()).toContain('clé CurseForge')
+    expect(w.get('[data-test="cf-no-key"] a').attributes('href')).toBe('/settings#general')
+    expect(w.find('#mod-search').exists()).toBe(false)
+  })
+
+  it('marks a CurseForge mod its author keeps off other tools, and adds the others by slug', async () => {
+    localStorage.setItem('warden.modSource', 'curseforge')
+    const w = await mountMods({
+      'GET /api/servers/test-fabric/mods/search': () => [200, [
+        { source: 'curseforge', slug: 'closed', projectId: '1', title: 'Closed', author: 'a', description: '', iconUrl: '', downloads: 3, serverSide: '', distributable: false, added: false },
+        { source: 'curseforge', slug: 'waystones', projectId: '245755', title: 'Waystones', author: 'b', description: '', iconUrl: '', downloads: 9, serverSide: '', distributable: true, added: false },
+      ]],
+      'POST /api/servers/test-fabric/mods': () => [201, { id: 3 }],
+    })
+    await w.get('#mod-search').setValue('w')
+    await w.get('[data-test="mod-search"]').trigger('submit')
+    await flushPromises()
+    const [closed, open] = w.findAll('[data-test="search-hit"]')
+    expect(closed!.find('[data-test="add-hit"]').exists()).toBe(false)
+    expect(closed!.get('[data-test="hit-closed"]').text()).toContain('interdit')
+    expect(closed!.get('a').attributes('href')).toBe('https://www.curseforge.com/minecraft/mc-mods/closed')
+    await open!.get('[data-test="add-hit"]').trigger('click')
+    await flushPromises()
+    expect(calls.find((c) => c.method === 'POST' && c.path === '/api/servers/test-fabric/mods')?.body).toEqual({ input: 'curseforge:waystones', label: 'Waystones' })
+  })
+
+  it('updates everything with the count, confirms the dependencies, then offers to restart', async () => {
+    const up = (label: string) => ({ versionId: 'v', label, date: '2026-12-10T00:00:00Z' })
+    const v = view()
+    v.entries = [
+      ...v.entries.map((e) => ({ ...e, update: up('9.9') })),
+      entry({ id: 3, label: 'Sodium', update: up('0.9.4') }),
+      entry({ id: 4, label: 'Balm', kind: 'dependency', update: null }),
+    ]
+    const w = await mountMods({
+      'GET /api/servers/test-fabric/mods': () => [200, v],
+      'POST /api/servers/test-fabric/mods/updates/preview': () => [200, { changes: [{ name: 'Sodium', from: '0.9.1', to: '0.9.4' }], addedDeps: ['Balm'], removedDeps: [] }],
+      'POST /api/servers/test-fabric/mods/updates': () => [200, { restartNeeded: true }],
+      'POST /api/servers/test-fabric/restart': () => [200, fixtureServers.find((s) => s.id === 'test-fabric')],
+    })
+    const all = w.get('[data-test="update-all"]')
+    expect(all.text()).toBe('Tout mettre à jour (2)')
+    await all.trigger('click')
+    await flushPromises()
+    expect(calls.find((c) => c.path.endsWith('/updates/preview'))?.body).toEqual({ entryIds: [] })
+    const confirm = w.get('[data-test="update-confirm"]')
+    expect(confirm.text()).toContain('Sodium 0.9.1 → 0.9.4')
+    expect(confirm.text()).toContain('Ajoute : Balm')
+    await confirm.get('[data-test="confirm-ok"]').trigger('click')
+    await flushPromises()
+    expect(calls.find((c) => c.method === 'POST' && c.path.endsWith('/mods/updates'))?.body).toEqual({ entryIds: [] })
+    await w.get('[data-test="restart-now"] button').trigger('click')
+    await flushPromises()
+    expect(calls.some((c) => c.method === 'POST' && c.path === '/api/servers/test-fabric/restart')).toBe(true)
+  })
+
+  it('tells when the updates were checked and checks again on demand', async () => {
+    const twoHours = new Date(Date.now() - 2 * 3600_000).toISOString()
+    const w = await mountMods({
+      'GET /api/servers/test-fabric/mods': () => [200, { ...view(), checkedAt: twoHours }],
+      'POST /api/servers/test-fabric/mods/check': () => [204],
+    })
+    expect(w.get('[data-test="checked-at"]').text()).toBe('Vérifié il y a 2 heures')
+    await w.get('[data-test="check-now"]').trigger('click')
+    await flushPromises()
+    expect(calls.some((c) => c.method === 'POST' && c.path.endsWith('/mods/check'))).toBe(true)
+  })
+
+  it('names the dependencies that leave with a removed mod', async () => {
+    const w = await mountMods({
+      'GET /api/servers/test-fabric/mods/entries/2/remove-preview': () => [200, { dependencies: ['Balm'] }],
+    })
+    await w.findAll('[data-test="entry"]')[1]!.get('[data-test="entry-remove"]').trigger('click')
+    await flushPromises()
+    expect(w.get('[data-test="entry"] [role="group"]').text()).toContain('Partira aussi : Balm')
+  })
+
+  it('links a jar Warden does not know through the search', async () => {
+    const w = await mountMods({
+      'GET /api/servers/test-fabric/mods/search': () => [200, [
+        { source: 'modrinth', slug: 'handmade', projectId: 'HaNd', title: 'Handmade', author: 'me', description: '', iconUrl: '', downloads: 1, serverSide: '', distributable: true, added: false },
+      ]],
+      'PUT /api/servers/test-fabric/mods/files/handmade.jar/link': () => [204],
+    })
+    await rows(w, 'manual')[0]!.get('[data-test="mod-link"]').trigger('click')
+    await flushPromises()
+    expect((w.get('#mod-search').element as HTMLInputElement).value).toBe('Handmade')
+    expect(w.get('[data-test="link-mode"]').text()).toContain('handmade.jar')
+    await w.get('[data-test="link-hit"]').trigger('click')
+    await flushPromises()
+    expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ source: 'modrinth', projectId: 'HaNd' })
+  })
+
+  it('the no-result line spans the whole list (not squeezed into the icon column)', async () => {
+    const w = await mountMods({ 'GET /api/servers/test-fabric/mods/search': () => [200, []] })
+    await w.get('#mod-search').setValue('zzz')
+    await w.get('[data-test="mod-search"]').trigger('submit')
+    await flushPromises()
+    expect(w.get('[data-test="no-hits"]').classes()).toContain('no-hits')
   })
 })

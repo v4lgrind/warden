@@ -7,7 +7,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -66,8 +65,12 @@ func TestPreviewListsFixedAndManualMods(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.From != "26.2" || p.To != "26.3" || p.Downgrade || !slices.Equal(p.FixedMods, []string{"Lithium"}) ||
-		!slices.Equal(p.ManualMods, []string{"Warden Manual"}) || p.RollbackTo != "" {
+	got := map[string]string{}
+	for _, m := range p.Mods {
+		got[m.Name] = m.Status
+	}
+	if p.From != "26.2" || p.To != "26.3" || p.Downgrade || got["Lithium"] != "locked" || got["Warden Manual"] != "unchecked" ||
+		got["Sodium"] != "follows" || p.RollbackTo != "" {
 		t.Fatalf("preview = %+v", p)
 	}
 	for _, bad := range []struct{ v, code string }{{"26.2", "version_same"}, {"9.9", "version_unknown"}, {"", "version_unknown"}} {
@@ -89,7 +92,7 @@ func TestChangeVersionBacksUpAndRecreates(t *testing.T) {
 	}
 	v := e.state(t, "survie")
 	c, _ := e.eng.Container("warden-survie")
-	if v.MCVersion != "26.3" || c.Spec.Env["VERSION"] != "26.3" || !c.State.Running || c.Spec.Env["MODRINTH_PROJECTS"] != "sodium" {
+	if v.MCVersion != "26.3" || c.Spec.Env["VERSION"] != "26.3" || !c.State.Running || c.Spec.Env["MODRINTH_PROJECTS"] != "sodium:sod-263" {
 		t.Fatalf("version=%s env=%v running=%v", v.MCVersion, c.Spec.Env, c.State.Running)
 	}
 	if v.VersionChange == nil || v.VersionChange.From != "26.2" || v.VersionChange.To != "26.3" {
@@ -168,13 +171,13 @@ func TestRollbackRestoresWorldVersionAndMods(t *testing.T) {
 	e.svc.Wait()
 	v := e.state(t, "survie")
 	c, _ := e.eng.Container("warden-survie")
-	if v.MCVersion != "26.2" || c.Spec.Env["VERSION"] != "26.2" || !c.State.Running || c.Spec.Env["MODRINTH_PROJECTS"] != "sodium" {
+	if v.MCVersion != "26.2" || c.Spec.Env["VERSION"] != "26.2" || !c.State.Running || c.Spec.Env["MODRINTH_PROJECTS"] != "sodium:sod-262" {
 		t.Fatalf("version=%s env=%v running=%v", v.MCVersion, c.Spec.Env, c.State.Running)
 	}
 	if _, err := os.Stat(marker); !os.IsNotExist(err) {
 		t.Fatalf("world not restored: %v", err)
 	}
-	if list, _ := e.svc.ModEntries(ctx(), "survie"); len(list) != 1 || list[0].Ref != "sodium" {
+	if list, _ := e.svc.ModEntries(ctx(), "survie"); len(list) != 1 || list[0].Ref != "sodium:sod-262" {
 		t.Fatalf("mods = %+v", list)
 	}
 	var n int
@@ -342,5 +345,86 @@ func TestDeleteForgetsModsAndVersionHistory(t *testing.T) {
 		if n != 0 {
 			t.Errorf("%s: %d rows left", table, n)
 		}
+	}
+}
+
+func TestModEntryRoundTrip(t *testing.T) {
+	e := versionsEnv(t)
+	list, _ := e.svc.ModEntries(ctx(), "survie")
+	id := list[0].ID
+	if _, err := e.svc.DB.Exec(`UPDATE mod_entries SET project_id = 'AANobbMI', version_id = 'WpLMZKBh', version_label = '0.9.4',
+		version_type = 'beta', incompatible_for = '26.4', update_version_id = 'NEW', update_label = '0.9.5', update_date = '2026-12-01T00:00:00Z' WHERE id = ?`, id); err != nil {
+		t.Fatal(err)
+	}
+	res, _ := e.svc.DB.Exec(`INSERT INTO mod_entries(server_id, source, ref, kind, version_id, added_at) VALUES ('survie', 'modrinth', 'fabric-api:X', 'dependency', 'X', '2026-01-01T00:00:00Z')`)
+	dep, _ := res.LastInsertId()
+	_, _ = e.svc.DB.Exec(`INSERT INTO mod_requires(dependency_id, entry_id) VALUES (?, ?)`, dep, id)
+	list, err := e.svc.ModEntries(ctx(), "survie")
+	if err != nil || len(list) != 2 {
+		t.Fatalf("list = %+v, %v", list, err)
+	}
+	m, d := list[0], list[1]
+	if m.Kind != "entry" || m.ProjectID != "AANobbMI" || m.VersionID != "WpLMZKBh" || m.VersionLabel != "0.9.4" || m.VersionType != "beta" ||
+		m.IncompatibleFor != "26.4" || m.Update == nil || m.Update.VersionID != "NEW" || m.Update.Label != "0.9.5" || m.Update.Date.IsZero() {
+		t.Fatalf("entry = %+v", m)
+	}
+	if d.Kind != "dependency" || len(d.RequiredBy) != 1 || d.RequiredBy[0] != id || len(m.RequiredBy) != 0 {
+		t.Fatalf("dep = %+v", d)
+	}
+}
+
+func TestModsBeforeIncludesPins(t *testing.T) {
+	e := versionsEnv(t)
+	list, _ := e.svc.ModEntries(ctx(), "survie")
+	id := list[0].ID
+	_, _ = e.svc.DB.Exec(`UPDATE mod_entries SET ref = 'sodium:OLD', version_id = 'OLD', version_label = '0.9.3' WHERE id = ?`, id)
+	res, _ := e.svc.DB.Exec(`INSERT INTO mod_entries(server_id, source, ref, kind, version_id, added_at) VALUES ('survie', 'modrinth', 'fabric-api:D', 'dependency', 'D', '2026-01-01T00:00:00Z')`)
+	dep, _ := res.LastInsertId()
+	_, _ = e.svc.DB.Exec(`INSERT INTO mod_requires(dependency_id, entry_id) VALUES (?, ?)`, dep, id)
+	if err := e.svc.ChangeVersion(ctx(), "survie", target("26.3")); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	e.eng.SetHealth("warden-survie", "healthy")
+	// After the change the pins moved and the dependency went away.
+	_, _ = e.svc.DB.Exec(`UPDATE mod_entries SET ref = 'sodium:NEW', version_id = 'NEW' WHERE id = ?`, id)
+	_, _ = e.svc.DB.Exec(`DELETE FROM mod_requires`)
+	_, _ = e.svc.DB.Exec(`DELETE FROM mod_entries WHERE id = ?`, dep)
+	if err := e.svc.Rollback(ctx(), "survie"); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	list, _ = e.svc.ModEntries(ctx(), "survie")
+	if len(list) != 2 || list[0].VersionID != "OLD" || list[0].VersionLabel != "0.9.3" || list[0].Ref != "sodium:OLD" ||
+		list[1].Kind != "dependency" || len(list[1].RequiredBy) != 1 || list[1].RequiredBy[0] != list[0].ID {
+		t.Fatalf("restored = %+v", list)
+	}
+}
+
+func TestDeleteAndRemoveForgetPins(t *testing.T) {
+	e := versionsEnv(t)
+	list, _ := e.svc.ModEntries(ctx(), "survie")
+	id := list[0].ID
+	res, _ := e.svc.DB.Exec(`INSERT INTO mod_entries(server_id, source, ref, kind, added_at) VALUES ('survie', 'modrinth', 'fabric-api:D', 'dependency', 'x')`)
+	dep, _ := res.LastInsertId()
+	_, _ = e.svc.DB.Exec(`INSERT INTO mod_requires(dependency_id, entry_id) VALUES (?, ?)`, dep, id)
+	_, _ = e.svc.DB.Exec(`INSERT INTO jar_ids(server_id, sha1, checked_at) VALUES ('survie', 'abc', 'x')`)
+	if err := e.svc.RemoveMod(ctx(), "survie", id); err != nil {
+		t.Fatal(err)
+	}
+	count := func(q string) (n int) { _ = e.svc.DB.QueryRow(q).Scan(&n); return }
+	if n := count(`SELECT COUNT(*) FROM mod_requires`); n != 0 {
+		t.Fatalf("mod_requires after remove: %d", n)
+	}
+	e.svc.Wait()
+	if err := e.svc.Stop(ctx(), "survie"); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	if err := e.svc.Delete(ctx(), "survie", "Survie"); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(`SELECT COUNT(*) FROM jar_ids`) + count(`SELECT COUNT(*) FROM mod_entries`); n != 0 {
+		t.Fatalf("rows left after delete: %d", n)
 	}
 }

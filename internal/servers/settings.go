@@ -92,3 +92,11 @@ func (s *Service) recreatePending(ctx context.Context, id string) bool {
 	_ = s.DB.QueryRowContext(ctx, `SELECT recreate_pending FROM servers WHERE id = ?`, id).Scan(&p)
 	return p
 }
+
+// RebuildAll rebuilds every container at its next start, without asking for a
+// restart: the CurseForge key changed, and containers keep the env they were
+// created with.
+func (s *Service) RebuildAll(ctx context.Context) error {
+	_, err := s.DB.ExecContext(ctx, `UPDATE servers SET recreate_pending = 1`)
+	return err
+}

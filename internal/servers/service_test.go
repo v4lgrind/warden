@@ -32,6 +32,7 @@ type env struct {
 	catalogURL  string
 	catalogHTTP *http.Client
 	catalogDown *atomic.Bool
+	mods        *modCatalog
 }
 
 func freshCatalog(e *env) *mcversions.Catalog {
@@ -85,8 +86,10 @@ func newEnv(t *testing.T) *env {
 			PaperURL: srv.URL + "/paper", FabricURL: srv.URL + "/fabric", NeoForgeURL: srv.URL + "/neoforge"},
 		Audit: &audit.Recorder{DB: db},
 	}
+	mc := newModCatalog(t)
+	svc.Modrinth = mc.client()
 	t.Cleanup(svc.Wait)
-	return &env{svc: svc, eng: eng, dataDir: dataDir, catalogURL: srv.URL, catalogHTTP: srv.Client(), catalogDown: down}
+	return &env{svc: svc, eng: eng, dataDir: dataDir, catalogURL: srv.URL, catalogHTTP: srv.Client(), catalogDown: down, mods: mc}
 }
 
 func ctx() context.Context { return audit.WithActor(context.Background(), "salim") }

@@ -33,7 +33,7 @@ describe('VersionPanel', () => {
     const { w, calls } = panel(fabric, {
       'POST /api/servers/test-fabric/version/preview': () => [
         200,
-        { from: '1.21.10', to: '1.20.4', downgrade: true, fixedMods: ['Lithium'], manualMods: ['handmade.jar'] },
+        { from: '1.21.10', to: '1.20.4', downgrade: true, mods: [{ name: 'Lithium', entryId: 1, from: '0.15.0', to: '', status: 'locked' }, { name: 'handmade.jar', file: 'handmade.jar', from: '', to: '', status: 'unchecked' }], unreachable: [] },
       ],
       'POST /api/servers/test-fabric/version': () => [202, fabric],
     })
@@ -47,8 +47,9 @@ describe('VersionPanel', () => {
     expect(calls.find((c) => c.path.endsWith('/version/preview'))?.body).toEqual({ mcVersion: '1.20.4' })
     const text = w.get('[data-test="version-summary"]').text()
     expect(text).toContain('sauvegarde')
-    expect(text).toContain('Lithium')
-    expect(text).toContain('handmade.jar')
+    const mods = w.get('[data-test="version-mods"]').text()
+    expect(mods).toContain('Lithium : reste en 0.15.0 (verrouillé)')
+    expect(mods).toContain('handmade.jar (ajouté à la main) : non vérifiable')
     expect(w.get('[data-test="version-downgrade"]').text()).toContain('plus ancienne')
     expect(w.find('[data-test="version-rollback-instead"]').exists()).toBe(false)
     await w.get('[data-test="version-confirm"]').trigger('click')
@@ -61,7 +62,7 @@ describe('VersionPanel', () => {
     const { w } = panel(fabric, {
       'POST /api/servers/test-fabric/version/preview': () => [
         200,
-        { from: '1.21.10', to: '1.20.4', downgrade: true, fixedMods: [], manualMods: [], rollbackTo: '1.20.4' },
+        { from: '1.21.10', to: '1.20.4', downgrade: true, mods: [], unreachable: [], rollbackTo: '1.20.4' },
       ],
     })
     await w.get('[data-test="version-change"]').trigger('click')
@@ -84,6 +85,16 @@ describe('VersionPanel', () => {
     expect(calls.some((c) => c.method === 'POST' && c.path === '/api/servers/test-fabric/version/rollback')).toBe(true)
   })
 
+  it('après une mise à jour de mods : « Annuler la mise à jour des mods »', async () => {
+    const server = { ...fabric, versionChange: { kind: 'mods' as const, from: '', to: '', at: '2026-12-04T14:02:00Z' } }
+    const { w } = panel(server)
+    expect(w.get('[data-test="version-rollback"]').text()).toBe('Annuler la mise à jour des mods')
+    await w.get('[data-test="version-rollback"]').trigger('click')
+    const confirm = w.get('[data-test="version-rollback-confirm"]')
+    expect(confirm.text()).toContain('Annuler la mise à jour des mods ? Tout ce qui a été joué depuis le')
+    expect(confirm.get('[data-test="confirm-ok"]').text()).toBe('Annuler la mise à jour des mods')
+  })
+
   it('modpack : ligne du pack et version du pack', async () => {
     const server = {
       ...fabric,
@@ -91,7 +102,7 @@ describe('VersionPanel', () => {
       pack: { source: 'modrinth', ref: 'cobblemon', name: 'Cobblemon', versionLabel: '1.6.1', loader: 'fabric', pageUrl: '' },
     }
     const { w, calls } = panel(server, {
-      'POST /api/servers/test-fabric/version/preview': () => [200, { from: '1.6.1', to: '1.6.2', downgrade: false, fixedMods: [], manualMods: [] }],
+      'POST /api/servers/test-fabric/version/preview': () => [200, { from: '1.6.1', to: '1.6.2', downgrade: false, mods: [], unreachable: [] }],
     })
     expect(w.get('[data-test="version-line"]').text()).toBe('Modpack : Cobblemon 1.6.1')
     await w.get('[data-test="version-change"]').trigger('click')
@@ -111,7 +122,7 @@ describe('VersionPanel', () => {
     }
     const { w, calls } = panel(server, {
       'GET /api/versions': () => [200, { latest: '26.3', versions: [{ id: '26.3', type: 'release' }, { id: '1.21.10', type: 'release' }] }],
-      'POST /api/servers/test-fabric/version/preview': () => [200, { from: '5120', to: '5200', downgrade: false, fixedMods: [], manualMods: [] }],
+      'POST /api/servers/test-fabric/version/preview': () => [200, { from: '5120', to: '5200', downgrade: false, mods: [], unreachable: [] }],
     })
     await w.get('[data-test="version-change"]').trigger('click')
     await flushPromises()
@@ -129,5 +140,51 @@ describe('VersionPanel', () => {
     i18n.global.locale.value = 'en'
     const { w } = panel(fabric)
     expect(w.get('[data-test="version-line"]').text()).toBe('Version: 1.21.10')
+  })
+
+  it('une ligne par mod avec son statut, et le bouton dit combien seront désactivés', async () => {
+    const mods = [
+      { name: 'Sodium', entryId: 1, from: '0.9.1', to: '0.9.4', status: 'follows' },
+      { name: 'Only 26.2', entryId: 2, from: '1.0', to: '', status: 'none' },
+      { name: 'Lithium', entryId: 3, from: '0.15.0', to: '', status: 'locked' },
+      { name: 'mystery.jar', file: 'mystery.jar', from: '', to: '', status: 'unchecked' },
+      { name: 'Chunky', file: 'Chunky-1.5.66.jar', from: '1.5.66', to: '1.5.120', status: 'follows' },
+      { name: 'Jei', entryId: 4, from: '19.1', to: '', status: 'unreachable' },
+    ]
+    const { w } = panel(fabric, {
+      'POST /api/servers/test-fabric/version/preview': () => [200, { from: '1.21.10', to: '26.3', downgrade: false, mods, unreachable: ['curseforge'] }],
+    })
+    await w.get('[data-test="version-change"]').trigger('click')
+    await flushPromises()
+    await w.get('select[name="target-version"]').setValue('26.3')
+    await w.get('[data-test="version-preview"]').trigger('click')
+    await flushPromises()
+    const lines = w.findAll('[data-test="compat-line"]').map((l) => l.text())
+    expect(lines).toEqual([
+      'Sodium : passera en 0.9.4',
+      'Only 26.2 : pas de version compatible, sera désactivé',
+      'Lithium : reste en 0.15.0 (verrouillé)',
+      'mystery.jar (ajouté à la main) : non vérifiable',
+      'Chunky (ajouté à la main) : existe en 1.5.120, à changer toi-même',
+      'Jei : site injoignable, garde sa version',
+    ])
+    expect(w.get('[data-test="compat-unreachable"]').text()).toContain('CurseForge')
+    expect(w.get('[data-test="version-confirm"]').text()).toBe('Passer en 26.3 et désactiver 1 mod')
+  })
+
+  it('sans mod désactivé, le bouton reste simple', async () => {
+    const { w } = panel(fabric, {
+      'POST /api/servers/test-fabric/version/preview': () => [
+        200,
+        { from: '1.21.10', to: '26.3', downgrade: false, mods: [{ name: 'Sodium', entryId: 1, from: '0.9.1', to: '0.9.4', status: 'follows' }], unreachable: [] },
+      ],
+    })
+    await w.get('[data-test="version-change"]').trigger('click')
+    await flushPromises()
+    await w.get('select[name="target-version"]').setValue('26.3')
+    await w.get('[data-test="version-preview"]').trigger('click')
+    await flushPromises()
+    expect(w.get('[data-test="version-confirm"]').text()).toBe('Passer en 26.3')
+    expect(w.find('[data-test="compat-unreachable"]').exists()).toBe(false)
   })
 })

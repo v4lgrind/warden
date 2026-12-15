@@ -38,6 +38,16 @@ describe('ImageFailureNotice', () => {
   })
   afterEach(() => vi.unstubAllGlobals())
 
+  it('après une mise à jour de mods : « Annuler la mise à jour des mods »', async () => {
+    const server = {
+      ...base,
+      imageFailure: { code: 'no_compatible_version', subject: 'Sodium' },
+      versionChange: { kind: 'mods' as const, from: '', to: '', at: '2026-12-04T14:02:00Z' },
+    }
+    const { w } = await notice(server)
+    expect(w.get('[data-test="image-rollback"]').text()).toBe('Annuler la mise à jour des mods')
+  })
+
   it('no_compatible_version : la phrase, « Revenir à » et « Retirer »', async () => {
     const server = {
       ...base,
