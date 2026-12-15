@@ -404,8 +404,10 @@ func (s *Service) rollback(ctx context.Context, sv Server, c *VersionChange, arc
 		if err := replaceModEntries(ctx, tx, id, entries); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE servers SET mc_version = ?, image = ?, pack = ?, recreate_pending = 1, last_error = '' WHERE id = ?`,
-			c.fromVersion, c.fromImage, pack, id); err != nil {
+		// A list from before J6 has entries without a pinned version.
+		pinned := !slices.ContainsFunc(entries, func(m ModEntry) bool { return m.VersionID == "" })
+		if _, err := tx.ExecContext(ctx, `UPDATE servers SET mc_version = ?, image = ?, pack = ?, mods_pinned = ?, recreate_pending = 1, last_error = '' WHERE id = ?`,
+			c.fromVersion, c.fromImage, pack, pinned, id); err != nil {
 			return err
 		}
 		_, err := tx.ExecContext(ctx, `UPDATE version_changes SET rolled_back_at = ? WHERE id = ?`, s.now().UTC().Format(time.RFC3339Nano), c.ID)

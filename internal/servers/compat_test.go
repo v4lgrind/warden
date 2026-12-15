@@ -1,6 +1,7 @@
 package servers_test
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -250,5 +251,68 @@ func TestPreviewRefusedCurseForgeKeyMarksItUnreachable(t *testing.T) {
 	got := byName(p.Mods)
 	if got["JEI"].Status != "unreachable" || got["Sodium"].Status != "follows" || !slices.Equal(p.Unreachable, []string{"curseforge"}) {
 		t.Fatalf("preview = %+v", p)
+	}
+}
+
+func TestRemovingARequiredModKeepsItAsADependency(t *testing.T) {
+	e := versionsEnv(t)
+	balm := added(t, e, "balm")
+	ways := added(t, e, "waystones")
+	if err := e.svc.RemoveMod(ctx(), "survie", balm.ID); err != nil {
+		t.Fatal(err)
+	}
+	if m := entry(t, e, balm.ID); m.Kind != "dependency" || !slices.Equal(m.RequiredBy, []int64{ways.ID}) {
+		t.Fatalf("balm = %+v", m)
+	}
+}
+
+func TestRollbackWhenAnotherServerTookAnEntryID(t *testing.T) {
+	e, _, only := compatEnv(t)
+	if err := e.svc.ChangeVersion(ctx(), "survie", target("26.3")); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	if err := e.svc.RemoveMod(ctx(), "survie", only.ID); err != nil {
+		t.Fatal(err)
+	}
+	in := valid()
+	in.Name, in.Port, in.Type = "Autre", 25566, "fabric"
+	if _, err := e.svc.Create(ctx(), in); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	if m, err := e.svc.AddMod(ctx(), "autre", ref(t, "chunky"), ""); err != nil || m.ID != only.ID {
+		t.Fatalf("the other server's mod got id %d (%v), want %d", m.ID, err, only.ID)
+	}
+	e.eng.SetHealth("warden-survie", "healthy")
+	if err := e.svc.Rollback(ctx(), "survie"); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	list, _ := e.svc.ModEntries(ctx(), "survie")
+	var v string
+	_ = e.svc.DB.QueryRow(`SELECT mc_version FROM servers WHERE id = 'survie'`).Scan(&v)
+	if len(list) != 2 || v != "26.2" {
+		t.Fatalf("after rollback: version %s, entries %+v", v, list)
+	}
+}
+
+func TestRollbackToAnUnpinnedListUnpinsTheServer(t *testing.T) {
+	e, _, _ := compatEnv(t)
+	if err := e.svc.ChangeVersion(ctx(), "survie", target("26.3")); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	before, _ := json.Marshal([]servers.ModEntry{{ID: 99, Source: "modrinth", Ref: "sodium", Enabled: true, Kind: "entry"}})
+	_, _ = e.svc.DB.Exec(`UPDATE version_changes SET mods_before = ? WHERE server_id = 'survie'`, string(before))
+	e.eng.SetHealth("warden-survie", "healthy")
+	if err := e.svc.Rollback(ctx(), "survie"); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	var p bool
+	_ = e.svc.DB.QueryRow(`SELECT mods_pinned FROM servers WHERE id = 'survie'`).Scan(&p)
+	if p {
+		t.Fatal("a list from before J6 is restored on a server still marked pinned")
 	}
 }

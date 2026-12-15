@@ -107,14 +107,27 @@ func replaceModEntries(ctx context.Context, tx *sql.Tx, server string, entries [
 	if _, err := tx.ExecContext(ctx, `DELETE FROM mod_entries WHERE server_id = ?`, server); err != nil {
 		return err
 	}
+	// An id another server took since keeps nothing: the entry gets a new one.
+	newID := map[int64]int64{}
 	for _, m := range entries {
-		if _, err := insertModEntry(ctx, tx, server, m); err != nil {
+		old := m.ID
+		var taken bool
+		_ = tx.QueryRowContext(ctx, `SELECT 1 FROM mod_entries WHERE id = ?`, old).Scan(&taken)
+		if taken {
+			m.ID = 0
+		}
+		nid, err := insertModEntry(ctx, tx, server, m)
+		if err != nil {
 			return err
 		}
+		newID[old] = nid
 	}
 	for _, m := range entries {
 		for _, by := range m.RequiredBy {
-			if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO mod_requires(dependency_id, entry_id) VALUES (?, ?)`, m.ID, by); err != nil {
+			if newID[by] == 0 {
+				continue
+			}
+			if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO mod_requires(dependency_id, entry_id) VALUES (?, ?)`, newID[m.ID], newID[by]); err != nil {
 				return err
 			}
 		}
@@ -241,6 +254,14 @@ func (s *Service) RemoveMod(ctx context.Context, id string, entryID int64) error
 	if err != nil {
 		return err
 	}
+	if stillRequired(entries, entryID) {
+		// Another mod needs it: it stays, as a dependency. Nothing to download again.
+		if _, err := s.DB.ExecContext(ctx, `UPDATE mod_entries SET kind = 'dependency', fixed = 0 WHERE id = ?`, entryID); err != nil {
+			return err
+		}
+		s.record(ctx, "server.mods", id, map[string]any{"action": "remove", "source": m.Source, "ref": m.Ref})
+		return nil
+	}
 	gone := append([]int64{entryID}, entryIDs(orphans(entries, entryID))...)
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
@@ -271,6 +292,9 @@ func (s *Service) PreviewRemove(ctx context.Context, id string, entryID int64) (
 		return nil, err
 	}
 	names := []string{}
+	if stillRequired(entries, entryID) {
+		return names, nil
+	}
 	for _, m := range orphans(entries, entryID) {
 		names = append(names, modName(m))
 	}
@@ -279,6 +303,16 @@ func (s *Service) PreviewRemove(ctx context.Context, id string, entryID int64) (
 }
 
 // orphans are the dependencies left needed by nobody once removed is gone.
+// stillRequired: another mod of the list requires this one.
+func stillRequired(entries []ModEntry, entryID int64) bool {
+	for _, m := range entries {
+		if m.ID == entryID {
+			return slices.ContainsFunc(m.RequiredBy, func(by int64) bool { return by != entryID })
+		}
+	}
+	return false
+}
+
 func orphans(entries []ModEntry, removed int64) []ModEntry {
 	gone := map[int64]bool{removed: true}
 	for changed := true; changed; {
