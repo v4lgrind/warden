@@ -289,6 +289,12 @@ func (d Deps) handlePatchWardenSettings(w http.ResponseWriter, r *http.Request) 
 			keys = append(keys, k)
 		}
 		slices.Sort(keys)
+		if _, ok := changes["curseforge.api_key"]; ok && d.Servers != nil {
+			if err := d.Servers.RebuildAll(r.Context()); err != nil {
+				writeError(w, http.StatusInternalServerError, "internal")
+				return
+			}
+		}
 		_ = d.Audit.Record(r.Context(), actor(r), "settings.update", "", map[string]any{"keys": keys})
 	}
 	d.handleGetWardenSettings(w, r)

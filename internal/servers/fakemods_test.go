@@ -37,7 +37,7 @@ type modCatalog struct {
 	down     atomic.Pointer[[]string]
 	calls    atomic.Int32
 	mu       sync.Mutex
-	hashes   map[string]string // sha1 → version id
+	hashes   map[string]string        // sha1 → version id
 	held     map[string]chan struct{} // slug → closed to answer
 }
 

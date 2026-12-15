@@ -192,3 +192,18 @@ func TestRunModsPinsLegacyServersAtStart(t *testing.T) {
 		t.Fatal("legacy server not pinned at start")
 	}
 }
+
+func TestPinReachesTheContainerAtNextRestart(t *testing.T) {
+	e, _ := runningWaystones(t)
+	if err := e.svc.PinServer(ctx(), "survie"); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.Restart(ctx(), "survie"); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	c, _ := e.eng.Container("warden-survie")
+	if c.Spec.Env["MODRINTH_PROJECTS"] != "waystones:ways-old,balm:balm-old,fabric-api:fapi-263" || c.Spec.Env["MODRINTH_DOWNLOAD_DEPENDENCIES"] != "none" {
+		t.Fatalf("container env = %v", c.Spec.Env)
+	}
+}

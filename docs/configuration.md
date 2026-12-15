@@ -55,7 +55,7 @@ To pass a variable with compose, add it under `environment:` of the `warden` ser
 
 ## CurseForge key
 
-Set it in **Settings › General › CurseForge** (with a **Test the key** button), or with `WARDEN_CURSEFORGE_API_KEY`. Servers receive it as `CF_API_KEY` when they next start; the `compose.yaml` Warden writes for each server holds `CF_API_KEY: ${CF_API_KEY}`, never the key itself.
+Set it in **Settings › General › CurseForge** (with a **Test the key** button), or with `WARDEN_CURSEFORGE_API_KEY`. Servers receive it as `CF_API_KEY` when they next start (Warden rebuilds each container then, after a change from Settings or after starting with `WARDEN_CURSEFORGE_API_KEY` set; the world folder stays); the `compose.yaml` Warden writes for each server holds `CF_API_KEY: ${CF_API_KEY}`, never the key itself.
 
 CurseForge keys start with `$2a$10$`. In a compose file or a compose `.env` file, `$` starts a variable: **double every `$`** (`$$2a$$10$$…`), or set the key from the Settings page instead.
 

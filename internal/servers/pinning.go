@@ -119,11 +119,14 @@ func (s *Service) PinServer(ctx context.Context, id string) error {
 		if err := s.recordJarIDs(ctx, tx, id, files, jars, known); err != nil {
 			return err
 		}
+		// The running container still has the old download settings: rebuild it at
+		// the next start, without asking for a restart (the jars are the same).
+		pinnedSQL := `UPDATE servers SET recreate_pending = 1 WHERE id = ?`
 		if complete {
-			_, err := tx.ExecContext(ctx, `UPDATE servers SET mods_pinned = 1 WHERE id = ?`, id)
-			return err
+			pinnedSQL = `UPDATE servers SET mods_pinned = 1, recreate_pending = 1 WHERE id = ?`
 		}
-		return nil
+		_, err := tx.ExecContext(ctx, pinnedSQL, id)
+		return err
 	})
 	return err
 }
