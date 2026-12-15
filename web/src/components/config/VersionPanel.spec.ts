@@ -85,6 +85,16 @@ describe('VersionPanel', () => {
     expect(calls.some((c) => c.method === 'POST' && c.path === '/api/servers/test-fabric/version/rollback')).toBe(true)
   })
 
+  it('après une mise à jour de mods : « Annuler la mise à jour des mods »', async () => {
+    const server = { ...fabric, versionChange: { kind: 'mods' as const, from: '', to: '', at: '2026-12-04T14:02:00Z' } }
+    const { w } = panel(server)
+    expect(w.get('[data-test="version-rollback"]').text()).toBe('Annuler la mise à jour des mods')
+    await w.get('[data-test="version-rollback"]').trigger('click')
+    const confirm = w.get('[data-test="version-rollback-confirm"]')
+    expect(confirm.text()).toContain('Annuler la mise à jour des mods ? Tout ce qui a été joué depuis le')
+    expect(confirm.get('[data-test="confirm-ok"]').text()).toBe('Annuler la mise à jour des mods')
+  })
+
   it('modpack : ligne du pack et version du pack', async () => {
     const server = {
       ...fabric,

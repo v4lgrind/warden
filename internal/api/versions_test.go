@@ -31,7 +31,7 @@ func TestVersionAPI(t *testing.T) {
 	e.eng.SetHealth("warden-survie", "healthy")
 	code, obj, _ := e.do(t, "GET", "/api/servers/survie", "")
 	vc, _ := obj["versionChange"].(map[string]any)
-	if code != 200 || obj["mcVersion"] != "26.4-pre-3" || vc == nil || vc["from"] != "26.3" || vc["to"] != "26.4-pre-3" || vc["at"] == "" {
+	if code != 200 || obj["mcVersion"] != "26.4-pre-3" || vc == nil || vc["from"] != "26.3" || vc["to"] != "26.4-pre-3" || vc["at"] == "" || vc["kind"] != "version" {
 		t.Fatalf("server %d %v", code, obj)
 	}
 	if code, out := raw(t, e, "POST", "/api/servers/survie/version/rollback", "application/json", `{}`); code != 202 {

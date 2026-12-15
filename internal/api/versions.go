@@ -8,6 +8,7 @@ import (
 )
 
 type versionChangeJSON struct {
+	Kind string `json:"kind"` // version | mods (a mod update: no version to name)
 	From string `json:"from"`
 	To   string `json:"to"`
 	At   string `json:"at"`
@@ -17,7 +18,7 @@ func versionChangeOf(c *servers.VersionChange) *versionChangeJSON {
 	if c == nil {
 		return nil
 	}
-	return &versionChangeJSON{From: c.From, To: c.To, At: c.At.UTC().Format(time.RFC3339)}
+	return &versionChangeJSON{Kind: c.Kind, From: c.From, To: c.To, At: c.At.UTC().Format(time.RFC3339)}
 }
 
 func readTarget(w http.ResponseWriter, r *http.Request) (servers.VersionTarget, bool) {

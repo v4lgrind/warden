@@ -764,6 +764,8 @@
     "downgrade_rollback": "To get the world back as it was in {version}, use “Go back to {version}” instead.",
     "confirm": "Move to {version}",
     "rollback": "Go back to {version}",
+    "rollback_mods": "Undo the mod update",
+    "rollback_mods_question": "Undo the mod update? Everything played since {when} will be lost.",
     "rollback_question": "Go back to {version}? Everything played since {when} will be lost.",
     "pack_target_hint_cf": "The file id: the number at the end of its page address on CurseForge.",
     "pack_mc": "Minecraft version of this pack version",

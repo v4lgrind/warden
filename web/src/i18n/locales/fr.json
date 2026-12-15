@@ -764,6 +764,8 @@
     "downgrade_rollback": "Pour retrouver le monde tel qu’il était en {version}, utilise plutôt « Revenir à {version} ».",
     "confirm": "Passer en {version}",
     "rollback": "Revenir à {version}",
+    "rollback_mods": "Annuler la mise à jour des mods",
+    "rollback_mods_question": "Annuler la mise à jour des mods ? Tout ce qui a été joué depuis le {when} sera perdu.",
     "rollback_question": "Revenir à {version} ? Tout ce qui a été joué depuis le {when} sera perdu.",
     "pack_target_hint_cf": "L’identifiant du fichier : le nombre à la fin de l’adresse de sa page sur CurseForge.",
     "pack_mc": "Version de Minecraft de cette version du pack",

@@ -102,9 +102,17 @@ const rollback = () =>
 const list = (names: string[]) => new Intl.ListFormat(locale.value, { type: 'conjunction' }).format(names)
 // Mods the change switches off for lack of a version: the confirm button says how many.
 const disabled = computed(() => (preview.value?.mods ?? []).filter((m) => m.status === 'none').length)
+// A mod update has no version to name: "Revenir à" would name nothing.
+const rollbackLabel = computed(() => {
+  const c = props.server.versionChange
+  if (!c) return ''
+  return c.kind === 'mods' ? t('version.rollback_mods') : t('version.rollback', { version: c.from })
+})
 const rollbackQuestion = computed(() => {
   const c = props.server.versionChange
-  return c ? t('version.rollback_question', { when: dateTime(c.at), version: c.from }) : ''
+  if (!c) return ''
+  const when = dateTime(c.at)
+  return c.kind === 'mods' ? t('version.rollback_mods_question', { when }) : t('version.rollback_question', { when, version: c.from })
 })
 </script>
 
@@ -116,7 +124,7 @@ const rollbackQuestion = computed(() => {
       <div class="buttons">
         <BaseButton v-if="step === 'idle'" data-test="version-change" @click="open">{{ $t('version.change') }}</BaseButton>
         <BaseButton v-if="server.versionChange && !confirmRollback" data-test="version-rollback" @click="confirmRollback = true">
-          {{ $t('version.rollback', { version: server.versionChange.from }) }}
+          {{ rollbackLabel }}
         </BaseButton>
       </div>
     </div>
@@ -124,7 +132,7 @@ const rollbackQuestion = computed(() => {
       v-if="confirmRollback && server.versionChange"
       data-test="version-rollback-confirm"
       :question="rollbackQuestion"
-      :confirm="$t('version.rollback', { version: server.versionChange.from })"
+      :confirm="rollbackLabel"
       :busy="busy"
       danger
       @ok="rollback"
