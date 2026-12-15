@@ -3,10 +3,15 @@ package servers_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -205,5 +210,61 @@ func TestPinReachesTheContainerAtNextRestart(t *testing.T) {
 	c, _ := e.eng.Container("warden-survie")
 	if c.Spec.Env["MODRINTH_PROJECTS"] != "waystones:ways-old,balm:balm-old,fabric-api:fapi-263" || c.Spec.Env["MODRINTH_DOWNLOAD_DEPENDENCIES"] != "none" {
 		t.Fatalf("container env = %v", c.Spec.Env)
+	}
+}
+
+// fakeCurseForge knows JEI (238222): file 111 is installed, 222 is newer.
+// Every fingerprint asked for is file 111.
+func fakeCurseForge(t *testing.T, e *env) {
+	t.Helper()
+	mod := `{"id":238222,"slug":"jei","name":"JEI","classId":6}`
+	file := func(id int, day string) string {
+		return fmt.Sprintf(`{"id":%d,"modId":238222,"isAvailable":true,"displayName":"jei-%d","fileName":"jei-%d.jar","releaseType":1,
+			"fileDate":"2026-%sT00:00:00Z","gameVersions":["26.3","Fabric"],"dependencies":[]}`, id, id, id, day)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/v1/fingerprints/432":
+			var in struct{ Fingerprints []uint32 }
+			_ = json.NewDecoder(r.Body).Decode(&in)
+			var m []string
+			for _, fp := range in.Fingerprints {
+				f := strings.Replace(file(111, "06-01"), `"id":111,`, fmt.Sprintf(`"id":111,"fileFingerprint":%d,`, fp), 1)
+				m = append(m, `{"file":`+f+`}`)
+			}
+			_, _ = fmt.Fprintf(w, `{"data":{"exactMatches":[%s]}}`, strings.Join(m, ","))
+		case r.URL.Path == "/v1/mods/search":
+			_, _ = fmt.Fprintf(w, `{"data":[%s]}`, mod)
+		case r.URL.Path == "/v1/mods/238222":
+			_, _ = fmt.Fprintf(w, `{"data":%s}`, mod)
+		case r.URL.Path == "/v1/mods/238222/files/111":
+			_, _ = fmt.Fprintf(w, `{"data":%s}`, file(111, "06-01"))
+		case r.URL.Path == "/v1/mods/238222/files":
+			_, _ = fmt.Fprintf(w, `{"data":[%s,%s]}`, file(222, "12-01"), file(111, "06-01"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	e.svc.CurseForgeURL = srv.URL
+	if err := e.svc.Config.Save(map[string]any{"curseforge.api_key": "test"}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestPinCurseForgeJarAlsoOnModrinthKeepsItsVersion(t *testing.T) {
+	e := newEnv(t)
+	fabric(t, e)
+	fakeCurseForge(t, e)
+	legacyEntry(t, e, "curseforge", "jei")
+	// Modrinth knows this jar too (as another project's file).
+	e.mods.jar(t, e, "jei-111.jar", "chk-263", fabricJar(t, "jei", "JEI", ""))
+	if err := e.svc.PinServer(ctx(), "survie"); err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range entriesByRef(t, e) {
+		if m.Source == "curseforge" && m.VersionID != "111" {
+			t.Fatalf("jei pinned to file %s, the installed one is 111", m.VersionID)
+		}
 	}
 }

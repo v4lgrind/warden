@@ -66,6 +66,11 @@ func (s *Service) PinServer(ctx context.Context, id string) error {
 		return err
 	}
 
+	onCF, err := s.curseForgeFilesOf(ctx, need, entries, files, jars, known)
+	if err != nil {
+		return err
+	}
+
 	// The wanted entries: at the installed version when the jar is known.
 	var wants []modres.Want
 	for _, i := range need {
@@ -75,7 +80,11 @@ func (s *Service) PinServer(ctx context.Context, id string) error {
 			if jars[j].EntryID != e.ID {
 				continue
 			}
-			if c, ok := known[f.sum.SHA1]; ok && c.Source == e.Source {
+			c, ok := known[f.sum.SHA1]
+			if cf, isCF := onCF[f.sum.SHA1]; isCF {
+				c, ok = cf, true
+			}
+			if ok && c.Source == e.Source {
 				w = modres.Want{Source: c.Source, Project: c.ProjectID, VersionID: c.VersionID}
 			}
 		}
@@ -203,6 +212,41 @@ func (s *Service) identifyJars(ctx context.Context, files []jarFile) (map[string
 		if _, ok := out[f.sum.SHA1]; !ok && f.sum.SHA1 != "" {
 			fps = append(fps, f.sum.Fingerprint)
 			bySum[f.sum.Fingerprint] = f.sum.SHA1
+		}
+	}
+	if len(fps) == 0 {
+		return out, nil
+	}
+	byFP, err := cf.ByFingerprints(ctx, fps)
+	if err != nil {
+		return nil, resolveErr(err, "")
+	}
+	for fp, f := range byFP {
+		out[bySum[fp]] = modres.Candidate{Source: mods.CurseForge, ProjectID: strconv.FormatInt(f.ModID, 10), VersionID: strconv.FormatInt(f.ID, 10)}
+	}
+	return out, nil
+}
+
+// curseForgeFilesOf identifies on CurseForge the jars of CurseForge entries
+// that Modrinth recognised first (a mod published on both sites). Keyed by SHA-1.
+func (s *Service) curseForgeFilesOf(ctx context.Context, need []int, entries []ModEntry, files []jarFile,
+	jars []InstalledMod, known map[string]modres.Candidate) (map[string]modres.Candidate, error) {
+	out := map[string]modres.Candidate{}
+	cf := s.CurseForgeClient()
+	if cf == nil {
+		return out, nil
+	}
+	bySum := map[uint32]string{}
+	var fps []uint32
+	for _, i := range need {
+		if entries[i].Source != mods.CurseForge {
+			continue
+		}
+		for j, f := range files {
+			if c, ok := known[f.sum.SHA1]; ok && jars[j].EntryID == entries[i].ID && c.Source != mods.CurseForge {
+				fps = append(fps, f.sum.Fingerprint)
+				bySum[f.sum.Fingerprint] = f.sum.SHA1
+			}
 		}
 	}
 	if len(fps) == 0 {
