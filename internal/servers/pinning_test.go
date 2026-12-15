@@ -223,8 +223,8 @@ func fakeCurseForge(t *testing.T, e *env) {
 			"fileDate":"2026-%sT00:00:00Z","gameVersions":["26.3","Fabric"],"dependencies":[]}`, id, id, id, day)
 	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch {
-		case r.URL.Path == "/v1/fingerprints/432":
+		switch r.URL.Path {
+		case "/v1/fingerprints/432":
 			var in struct{ Fingerprints []uint32 }
 			_ = json.NewDecoder(r.Body).Decode(&in)
 			var m []string
@@ -233,13 +233,13 @@ func fakeCurseForge(t *testing.T, e *env) {
 				m = append(m, `{"file":`+f+`}`)
 			}
 			_, _ = fmt.Fprintf(w, `{"data":{"exactMatches":[%s]}}`, strings.Join(m, ","))
-		case r.URL.Path == "/v1/mods/search":
+		case "/v1/mods/search":
 			_, _ = fmt.Fprintf(w, `{"data":[%s]}`, mod)
-		case r.URL.Path == "/v1/mods/238222":
+		case "/v1/mods/238222":
 			_, _ = fmt.Fprintf(w, `{"data":%s}`, mod)
-		case r.URL.Path == "/v1/mods/238222/files/111":
+		case "/v1/mods/238222/files/111":
 			_, _ = fmt.Fprintf(w, `{"data":%s}`, file(111, "06-01"))
-		case r.URL.Path == "/v1/mods/238222/files":
+		case "/v1/mods/238222/files":
 			_, _ = fmt.Fprintf(w, `{"data":[%s,%s]}`, file(222, "12-01"), file(111, "06-01"))
 		default:
 			http.NotFound(w, r)
