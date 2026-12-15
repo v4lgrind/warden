@@ -220,12 +220,13 @@ func TestImageFailureOnRealServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitState(t, svc, id, servers.StateStopped, 2*time.Minute)
-	// Phosphor stopped at Minecraft 1.19: no version for this one.
-	ref, err := mods.ParseRef("phosphor", mods.Modrinth)
-	if err != nil {
+	// Phosphor stopped at Minecraft 1.19: no version for this one. Since J6
+	// AddMod refuses it; an entry from before J6 (no pinned version) still
+	// lets the image look for one, and fail.
+	if _, err := svc.DB.Exec(`INSERT INTO mod_entries(server_id, source, ref, label, enabled, added_at) VALUES (?, 'modrinth', 'phosphor', '', 1, '2026-06-01T00:00:00Z')`, id); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.AddMod(ctx, id, ref, ""); err != nil {
+	if _, err := svc.DB.Exec(`UPDATE servers SET mod_sources = 'modrinth', mods_pinned = 0, recreate_pending = 1 WHERE id = ?`, id); err != nil {
 		t.Fatal(err)
 	}
 	if err := svc.Start(ctx, id); err != nil {
