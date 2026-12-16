@@ -184,7 +184,7 @@ The Warden instance's configuration lives in a **YAML file**, `WARDEN_DATA_DIR/w
 
 ### 3.9 Changing the Minecraft version (or the modpack's)
 1. The user picks the target version (or the pack version).
-2. Warden says what will happen: a backup first, then a compatibility report, one line per mod: moves to version X, no compatible version (will be disabled), stays (locked), cannot be checked (a jar added by hand Warden does not know), or site unreachable (keeps its version). Jars added by hand are reported, never changed. The confirm button says how many mods will be disabled.
+2. Warden says what will happen: a backup first, then a compatibility report, one line per mod: moves to version X, no compatible version (will be disabled), stays (locked), stays but may crash (locked on a version not made for the target), cannot be checked (a jar added by hand Warden does not know), or site unreachable (keeps its version). Jars added by hand are reported, never changed. The confirm button says how many mods will be disabled.
 3. After confirmation, Warden stops the server, takes an `upgrade` backup, re-pins the mods that follow and their dependencies, disables those with no version for the target ("Disabled: no version for Minecraft 26.4", turned back on in one click once a version exists), changes the version and re-creates the container.
 4. **"Go back to …"** restores the `upgrade` backup, the previous version and the previous mod list (disabled mods back on) in one click, after a confirmation that says what will be lost.
 5. A **downgrade** shows a strong warning (risk for the world) and suggests "Go back to …" instead when the backup exists.

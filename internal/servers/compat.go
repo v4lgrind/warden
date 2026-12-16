@@ -19,8 +19,9 @@ type ModCompat struct {
 	From    string `json:"from"`
 	To      string `json:"to"`
 	// Status: follows (a version exists for the target), none (no version:
-	// the mod is disabled), locked (pinned by the admin: stays), unchecked
-	// (Warden cannot tell), unreachable (its site did not answer: stays).
+	// the mod is disabled), locked (pinned by the admin: stays), locked_risky
+	// (locked on a version not made for the target: stays, may crash),
+	// unchecked (Warden cannot tell), unreachable (its site did not answer: stays).
 	Status string `json:"status"`
 }
 
@@ -29,6 +30,7 @@ const (
 	CompatFollows     = "follows"
 	CompatNone        = "none"
 	CompatLocked      = "locked"
+	CompatLockedRisky = "locked_risky"
 	CompatUnchecked   = "unchecked"
 	CompatUnreachable = "unreachable"
 )
@@ -79,6 +81,19 @@ func (s *Service) modsCompat(ctx context.Context, sv Server, mc string) (compatP
 		pick, ok := modres.Pick(cands, false)
 		return pick, ok, nil
 	}
+	// madeFor: the site lists this exact version for the loader and target
+	// (true when it cannot tell: a locked mod is only flagged on evidence).
+	madeFor := func(e ModEntry) bool {
+		src := srcs[e.Source]
+		if src == nil || down[e.Source] || e.VersionID == "" || e.ProjectID == "" {
+			return true
+		}
+		cands, err := src.Candidates(ctx, e.ProjectID, loader, mc)
+		if err != nil {
+			return !isNoVersion(resolveErr(err, e.ProjectID))
+		}
+		return slices.ContainsFunc(cands, func(c modres.Candidate) bool { return c.VersionID == e.VersionID })
+	}
 	wants := map[int64]modres.Want{}
 	lineOf := map[int64]int{} // entry id → its report line
 	for _, e := range entries {
@@ -89,6 +104,9 @@ func (s *Service) modsCompat(ctx context.Context, sv Server, mc string) (compatP
 		switch {
 		case e.Fixed:
 			line.Status = CompatLocked
+			if !madeFor(e) {
+				line.Status = CompatLockedRisky
+			}
 		case e.VersionID == "":
 			line.Status = CompatUnchecked
 		default:

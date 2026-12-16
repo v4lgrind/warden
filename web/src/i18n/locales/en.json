@@ -775,6 +775,7 @@
       "follows": "{name}: moves to {to}",
       "none": "{name}: no compatible version, will be disabled",
       "locked": "{name}: stays on {from} (locked)",
+      "locked_risky": "{name}: stays on {from} (locked), but that version is not made for {mc}: the server may crash",
       "unchecked": "{name}: cannot be checked",
       "unreachable": "{name}: site unreachable, keeps its version"
     },

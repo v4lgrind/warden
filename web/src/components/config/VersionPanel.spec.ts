@@ -150,6 +150,7 @@ describe('VersionPanel', () => {
       { name: 'mystery.jar', file: 'mystery.jar', from: '', to: '', status: 'unchecked' },
       { name: 'Chunky', file: 'Chunky-1.5.66.jar', from: '1.5.66', to: '1.5.120', status: 'follows' },
       { name: 'Jei', entryId: 4, from: '19.1', to: '', status: 'unreachable' },
+      { name: 'spark', entryId: 5, from: '1.10.187', to: '', status: 'locked_risky' },
     ]
     const { w } = panel(fabric, {
       'POST /api/servers/test-fabric/version/preview': () => [200, { from: '1.21.10', to: '26.3', downgrade: false, mods, unreachable: ['curseforge'] }],
@@ -167,7 +168,9 @@ describe('VersionPanel', () => {
       'mystery.jar (ajouté à la main) : non vérifiable',
       'Chunky (ajouté à la main) : existe en 1.5.120, à changer toi-même',
       'Jei : site injoignable, garde sa version',
+      'spark : reste en 1.10.187 (verrouillé), mais cette version n’est pas prévue pour 26.3 : le serveur risque de planter',
     ])
+    expect(w.findAll('[data-test="compat-line"]').at(6)?.classes()).toContain('is-locked_risky')
     expect(w.get('[data-test="compat-unreachable"]').text()).toContain('CurseForge')
     expect(w.get('[data-test="version-confirm"]').text()).toBe('Passer en 26.3 et désactiver 1 mod')
   })

@@ -177,7 +177,7 @@ const rollbackQuestion = computed(() => {
         <p class="compat-title">{{ $t('version.mods_title') }}</p>
         <ul>
           <li v-for="m in preview.mods" :key="m.entryId ?? m.file" :class="`is-${m.status}`" data-test="compat-line">
-            {{ $t(`version.${m.file ? 'compat_file' : 'compat'}.${m.status}`, { name: m.name, from: m.from, to: m.to }) }}
+            {{ $t(`version.${m.file ? 'compat_file' : 'compat'}.${m.status}`, { name: m.name, from: m.from, to: m.to, mc: preview.to }) }}
           </li>
         </ul>
         <p v-if="preview.unreachable.length" class="hint" data-test="compat-unreachable">
@@ -291,6 +291,10 @@ const rollbackQuestion = computed(() => {
   gap: var(--s-1);
   margin: 0;
   padding-left: var(--s-5);
+}
+.compat .is-locked_risky {
+  color: var(--warn);
+  font-weight: 700;
 }
 .compat .is-none {
   color: var(--bad);

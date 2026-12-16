@@ -58,13 +58,33 @@ func TestPreviewReportsFollowsAndNone(t *testing.T) {
 
 func TestPreviewLockedStays(t *testing.T) {
 	e := versionsEnv(t)
-	l := added(t, e, "https://modrinth.com/mod/lithium/version/lit-262")
+	c := added(t, e, "https://modrinth.com/mod/chunky/version/chk-263") // made for 26.2 and 26.3
 	p, err := e.svc.PreviewVersion(ctx(), "survie", target("26.3"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m := byName(p.Mods)["Lithium"]; m.Status != "locked" || m.EntryID != l.ID || m.From != "0.15.0" {
+	if m := byName(p.Mods)["Chunky"]; m.Status != "locked" || m.EntryID != c.ID || m.From != "1.5.0" {
+		t.Fatalf("chunky = %+v", m)
+	}
+}
+
+func TestPreviewWarnsWhenALockedVersionIsNotForTheTarget(t *testing.T) {
+	e := versionsEnv(t)
+	l := added(t, e, "https://modrinth.com/mod/lithium/version/lit-262") // made for 26.2 only
+	p, err := e.svc.PreviewVersion(ctx(), "survie", target("26.3"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := byName(p.Mods)["Lithium"]; m.Status != "locked_risky" || m.EntryID != l.ID || m.From != "0.15.0" {
 		t.Fatalf("lithium = %+v", m)
+	}
+	// Still kept: the admin locked it on purpose.
+	if err := e.svc.ChangeVersion(ctx(), "survie", target("26.3")); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	if m := entry(t, e, l.ID); !m.Enabled || m.VersionID != "lit-262" {
+		t.Fatalf("lithium after the change = %+v", m)
 	}
 }
 

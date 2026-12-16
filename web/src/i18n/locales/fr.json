@@ -775,6 +775,7 @@
       "follows": "{name} : passera en {to}",
       "none": "{name} : pas de version compatible, sera désactivé",
       "locked": "{name} : reste en {from} (verrouillé)",
+      "locked_risky": "{name} : reste en {from} (verrouillé), mais cette version n’est pas prévue pour {mc} : le serveur risque de planter",
       "unchecked": "{name} : non vérifiable",
       "unreachable": "{name} : site injoignable, garde sa version"
     },
