@@ -329,7 +329,12 @@ func TestLockedModCrashOnNewVersionIsStopped(t *testing.T) {
 		var details string
 		_ = svc.DB.QueryRow(`SELECT details FROM events WHERE server_id = ? AND kind = ? ORDER BY id LIMIT 1`, id, servers.EventCrash).Scan(&details)
 		if strings.Contains(details, `"cause":"crash_report"`) {
-			break
+			// Cancels the relaunch under way: it would recreate the container after cleanup.
+			if err := svc.Stop(ctx, id); err != nil {
+				t.Fatal(err)
+			}
+			svc.Wait()
+			return
 		}
 		if details != "" {
 			t.Fatalf("another crash: %s", details)
