@@ -300,3 +300,44 @@ func TestCurseForgePinned(t *testing.T) {
 		t.Fatalf("%d Fabric API jars: %v", fabricAPI, jars)
 	}
 }
+
+// A mod locked on a version made for j6From only: the report warns before the
+// change, and when it crashes Minecraft on j6To while one of its threads keeps
+// the JVM alive, Warden stops the server instead of leaving it "starting".
+func TestLockedModCrashOnNewVersionIsStopped(t *testing.T) {
+	const sparkFor263 = "e3hsPc1o" // spark 1.10.187-fabric: up to 26.3, crashes on 26.4 without exiting
+	ctx := audit.WithActor(context.Background(), "integration")
+	svc, id := fabricOnline(t, j6From)
+	supervise(t, svc)
+	asked(t, svc, id, mods.Modrinth, "fabric-api", "https://modrinth.com/mod/spark/version/"+sparkFor263)
+
+	p, err := svc.PreviewVersion(ctx, id, servers.VersionTarget{MCVersion: j6To})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range p.Mods {
+		if strings.EqualFold(m.Name, "spark") && m.Status != servers.CompatLockedRisky {
+			t.Fatalf("spark = %+v", m)
+		}
+	}
+
+	if err := svc.ChangeVersion(ctx, id, servers.VersionTarget{MCVersion: j6To}); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(12 * time.Minute)
+	for {
+		var details string
+		_ = svc.DB.QueryRow(`SELECT details FROM events WHERE server_id = ? AND kind = ? ORDER BY id LIMIT 1`, id, servers.EventCrash).Scan(&details)
+		if strings.Contains(details, `"cause":"crash_report"`) {
+			break
+		}
+		if details != "" {
+			t.Fatalf("another crash: %s", details)
+		}
+		if time.Now().After(deadline) {
+			v, _ := svc.Get(ctx, id)
+			t.Fatalf("still %s, no crash recorded", v.State)
+		}
+		time.Sleep(5 * time.Second)
+	}
+}
