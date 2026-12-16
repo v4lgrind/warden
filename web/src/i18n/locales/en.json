@@ -109,6 +109,7 @@
     "exited": "The server stopped with exit code {code}. The cause is in the console.",
     "oom": "The server ran out of memory. Give it more RAM.",
     "unhealthy": "The server stopped answering health checks.",
+    "crash_report": "Minecraft crashed while starting but did not stop: Warden stopped it. The crash report is in the logs.",
     "start_failed": "Docker could not start the server.",
     "create_failed": "Docker could not create the server's container.",
     "docker_error": "Warden could not query Docker.",
@@ -448,6 +449,7 @@
     "oom": "out of memory",
     "exited": "code {code}",
     "unhealthy": "stopped responding",
+    "crash_report": "crashed while starting",
     "unknown": "cause in the logs",
     "killed": "force-killed"
   },

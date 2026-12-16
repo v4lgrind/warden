@@ -92,7 +92,7 @@ export function describeHealth(s: ServerSummary, now = Date.now()): Phrase {
   return { key: 'health.lagging', params: { tps: s.tps } }
 }
 
-const KNOWN_CRASHES = new Set(['image_pull_failed', 'port_in_use', 'oom', 'unhealthy', 'start_failed', 'create_failed', 'docker_error'])
+const KNOWN_CRASHES = new Set(['image_pull_failed', 'port_in_use', 'oom', 'unhealthy', 'crash_report', 'start_failed', 'create_failed', 'docker_error'])
 
 /** The crash cause in plain words; the raw exception stays in the logs. */
 export function describeCrash(s: ServerSummary): Phrase {
@@ -103,7 +103,7 @@ export function describeCrash(s: ServerSummary): Phrase {
   return KNOWN_CRASHES.has(reason) ? { key: `crash.${reason}`, params: {} } : { key: 'crash.unknown', params: {} }
 }
 
-const SHORT_CAUSES = new Set(['oom', 'unhealthy'])
+const SHORT_CAUSES = new Set(['oom', 'unhealthy', 'crash_report'])
 
 /** The crash cause in a few words, for "crashed at 14:05 (cause)". */
 export function describeCause(reason: string): Phrase {

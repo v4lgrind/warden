@@ -303,3 +303,30 @@ func TestManualDownloadFilesReachTheView(t *testing.T) {
 		t.Fatalf("image = %+v", f)
 	}
 }
+
+func TestSuperviseStopsAServerHungAfterACrashReport(t *testing.T) {
+	e := newEnv(t)
+	if _, err := e.svc.Create(ctx(), valid()); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait() // running, never healthy: "starting"
+	first, _ := e.eng.Inspect(context.Background(), "warden-survie")
+	clock := supervised(t, e)
+	dir := filepath.Join(e.dataDir, "servers", "survie", "data", "crash-reports")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	report := filepath.Join(dir, "crash-2030-01-01_00.00.00-server.txt")
+	_ = os.WriteFile(report, []byte("---- Minecraft Crash Report ----"), 0o644)
+	at := time.Unix(0, clock.Load()).Add(-time.Minute)
+	_ = os.Chtimes(report, at, at)
+	waitFor(t, "hung server relaunched", func() bool {
+		st, _ := e.eng.Inspect(context.Background(), "warden-survie")
+		return e.attempts(t) == 1 && st.Running && st.StartedAt.After(first.StartedAt)
+	})
+	var details string
+	_ = e.svc.DB.QueryRow(`SELECT details FROM events WHERE kind = 'crash'`).Scan(&details)
+	if !strings.Contains(details, `"cause":"crash_report"`) || !strings.Contains(details, report[len(e.dataDir+"/servers/survie/data/"):]) {
+		t.Fatalf("details = %s", details)
+	}
+}

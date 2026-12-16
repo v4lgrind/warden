@@ -114,6 +114,12 @@ describe('describeCrash', () => {
   })
 })
 
+describe('describeCause', () => {
+  it('bloqué après un rapport de plantage : dit en peu de mots', () => {
+    expect(describeCause('crash_report')).toEqual({ key: 'crash_short.crash_report', params: {} })
+  })
+})
+
 describe('J1 : données de l\u2019API réelle', () => {
   it('crash sans tentatives de redémarrage → phrase simple', () => {
     expect(describeHealth(server({ state: 'crashed', crash: { reason: 'exited:1', attempt: 0, maxAttempts: 0 } }))).toEqual({
@@ -128,6 +134,7 @@ describe('J1 : données de l\u2019API réelle', () => {
     ['oom', { key: 'crash.oom', params: {} }],
     ['unhealthy', { key: 'crash.unhealthy', params: {} }],
     ['start_failed', { key: 'crash.start_failed', params: {} }],
+    ['crash_report', { key: 'crash.crash_report', params: {} }],
     ['something_new', { key: 'crash.unknown', params: {} }],
   ])('describeCrash(%s)', (reason, phrase) => {
     expect(describeCrash(server({ state: 'crashed', crash: { reason, attempt: 0, maxAttempts: 0 } }))).toEqual(phrase)

@@ -137,6 +137,9 @@ func (s *Service) observe(ctx context.Context, id string) {
 			return
 		}
 		obs.EverHealthy = st.Health == "healthy" || s.everHealthy(ctx, id, st.StartedAt)
+		if !obs.EverHealthy {
+			_, obs.CrashReportAt = s.crashReportSince(id, st.StartedAt)
+		}
 	}
 	w := s.watchOf(id)
 	s.mu.Lock() // views read w.unhealthySince
@@ -205,7 +208,7 @@ func (s *Service) act(ctx context.Context, sv Server, st docker.State, v verdict
 // and shows it on the server page until the admin marks it seen.
 func (s *Service) recordCrash(ctx context.Context, id string, st docker.State, cause string, attempt int) {
 	details := map[string]any{"cause": cause, "attempt": attempt, "maxAttempts": MaxCrashAttempts, "logTail": s.logTail(ctx, id, st.StartedAt)}
-	if r := s.crashReportSince(id, st.StartedAt); r != "" {
+	if r, _ := s.crashReportSince(id, st.StartedAt); r != "" {
 		details["crashReport"] = r
 	}
 	if ev := s.event(ctx, id, EventCrash, details); ev != 0 {
@@ -232,16 +235,17 @@ func (s *Service) logTail(ctx context.Context, id string, startedAt time.Time) [
 	return lines
 }
 
-// crashReportSince names the newest crash report written since the server started.
-func (s *Service) crashReportSince(id string, since time.Time) string {
+// crashReportSince names the newest crash report written since the server
+// started, and when it was written.
+func (s *Service) crashReportSince(id string, since time.Time) (string, time.Time) {
 	root, err := s.dataRoot(id)
 	if err != nil {
-		return ""
+		return "", time.Time{}
 	}
 	defer func() { _ = root.Close() }()
 	entries, err := fs.ReadDir(root.FS(), "crash-reports")
 	if err != nil {
-		return ""
+		return "", time.Time{}
 	}
 	var best string
 	var bestAt time.Time
@@ -254,7 +258,7 @@ func (s *Service) crashReportSince(id string, since time.Time) string {
 			best, bestAt = "crash-reports/"+e.Name(), info.ModTime()
 		}
 	}
-	return best
+	return best, bestAt
 }
 
 // CrashSeen hides the crash notice of a server.
