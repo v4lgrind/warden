@@ -178,6 +178,26 @@ func TestCreatePortTaken(t *testing.T) {
 	}
 }
 
+// Warden in a container sees its data at /data; Docker mounts the server
+// folders from the host, so the spec must carry host paths.
+func TestCreateMountsHostPaths(t *testing.T) {
+	e := newEnv(t)
+	host := "/nonexistent-host/warden" // not reachable from Warden: it must never touch it
+	e.svc.HostDataDir = host
+	if _, err := e.svc.Create(ctx(), valid()); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	c, _ := e.eng.Container("warden-survie")
+	if want := filepath.Join(host, "servers", "survie", "data"); c.Spec.DataDir != want {
+		t.Fatalf("DataDir = %q, want %q", c.Spec.DataDir, want)
+	}
+	compose, err := os.ReadFile(filepath.Join(e.dataDir, "servers", "survie", "compose.yaml"))
+	if err != nil || !strings.Contains(string(compose), host) {
+		t.Fatalf("compose.yaml should use host paths: %v\n%s", err, compose)
+	}
+}
+
 // endsJobAfterInspect lets the server's operation finish right after a
 // request's Inspect, before the rest of its view is read.
 type endsJobAfterInspect struct {

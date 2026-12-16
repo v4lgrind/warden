@@ -1,20 +1,22 @@
 # Installation
 
-Warden ships as one Docker image and a `compose.yaml`. It needs a Linux machine with Docker Engine and the Compose plugin.
+Warden ships as one Docker image (`ghcr.io/v4lgrind/warden`, amd64 and arm64) and a `compose.yaml`. You only need that file, no clone. It needs a Linux machine with Docker Engine and the Compose plugin 2.23 or later (`docker compose version`).
 
 ## 1. Get the files and prepare the data folder
 
 ```sh
-git clone https://github.com/v4lgrind/warden.git
-cd warden
+mkdir warden && cd warden
+curl -fsSLO https://github.com/v4lgrind/warden/releases/latest/download/compose.yaml
 
-sudo mkdir -p /srv/warden && sudo chown 1000:1000 /srv/warden
+mkdir data
 ```
 
-`/srv/warden` holds everything Warden manages:
+Warden and the Minecraft servers run as user `1000:1000`. If `id -u` shows another number, give them the folder (`sudo chown 1000:1000 data`), or make them run as you (see `WARDEN_DATA_UID` below).
+
+`data` holds everything Warden manages:
 
 ```
-/srv/warden/
+data/
   warden.yaml                      Warden's settings (created on first start)
   warden.db                        servers, tasks, activity log, account
   servers/<id>/data/               each Minecraft server's files
@@ -22,25 +24,28 @@ sudo mkdir -p /srv/warden && sudo chown 1000:1000 /srv/warden
   backups/<id>/*.tar.zst           backups
 ```
 
-Warden mounts this folder **at the same path** inside its container, so the server containers it creates can use the same paths on the host. Use another folder with `WARDEN_DATA_DIR` (below).
+Warden sees this folder as `/data` inside its container and asks Docker where it lives on the host, so the server containers it creates mount the right folders. To keep it elsewhere, change `source: ./data` in `compose.yaml`. The folder must exist: if it does not, `docker compose up` stops with `bind source path does not exist`.
 
 ## 2. Settings for compose
 
-Compose reads `deploy/.env`. The only required value is the group that owns the Docker socket:
-
-```sh
-echo "DOCKER_GID=$(stat -c %g /var/run/docker.sock)" > deploy/.env
-```
-
-Other values you can add to `deploy/.env`:
+Nothing is required. Compose reads optional values from `.env` next to `compose.yaml`:
 
 | Variable | Default | What it does |
 |---|---|---|
-| `WARDEN_DATA_DIR` | `/srv/warden` | Data folder (must exist and be writable by `WARDEN_UID:WARDEN_GID`) |
-| `WARDEN_UID`, `WARDEN_GID` | `1000` | User Warden runs as. If you change them, set `data.uid` / `data.gid` in `warden.yaml` to the same values |
 | `WARDEN_HTTP_BIND` | `127.0.0.1` | Address the web interface is published on. Use `0.0.0.0` **only** behind HTTPS |
 | `WARDEN_HTTP_PORT` | `8080` | Port the web interface is published on |
 | `WARDEN_DOMAIN` | `localhost` | Domain for the bundled Caddy (HTTPS) |
+| `WARDEN_IMAGE` | `ghcr.io/v4lgrind/warden:latest` | Image to run. Pin a version with e.g. `ghcr.io/v4lgrind/warden:0.1` |
+
+Warden's container starts as root only to join the group that owns the Docker socket (its number differs between machines), then runs as `1000:1000`. To make Warden and the Minecraft servers run as another user, owner of `data`, add to the `warden` service in `compose.yaml`:
+
+```yaml
+    environment:
+      WARDEN_DATA_UID: 1001
+      WARDEN_DATA_GID: 1001
+```
+
+Set both, and through the environment rather than `data.uid` in `warden.yaml`: Warden reads them before it starts, to choose its own user. With rootless Docker, set both to `0`.
 
 ## 3. Start Warden
 
@@ -49,17 +54,17 @@ Choose one:
 **Behind the bundled Caddy (automatic HTTPS).** Point your domain's DNS at the machine, open ports 80 and 443, then:
 
 ```sh
-echo "WARDEN_DOMAIN=warden.example.org" >> deploy/.env
-docker compose -f deploy/compose.yaml --profile proxy up -d --build
+echo "WARDEN_DOMAIN=warden.example.org" >> .env
+docker compose --profile proxy up -d
 ```
 
 **Behind your own reverse proxy**, or just locally:
 
 ```sh
-docker compose -f deploy/compose.yaml up -d --build
+docker compose up -d
 ```
 
-The first build takes a few minutes. Then open the interface and create the admin account. That account is the only one; the first visitor to reach a fresh Warden creates it, so do this right away.
+Then open the interface and create the admin account. That account is the only one; the first visitor to reach a fresh Warden creates it, so do this right away.
 
 Finally, in **Settings › General**, set the **public URL** (e.g. `https://warden.example.org`): sign-in with SSO and the links in notifications need it.
 
@@ -101,24 +106,32 @@ Players connect **directly** to each Minecraft server, not through Warden. Each 
 
 ```sh
 cd warden
-git pull
-docker compose -f deploy/compose.yaml up -d --build
+docker compose pull
+docker compose up -d
 ```
+
+With a pinned `WARDEN_IMAGE`, change the version in `.env` first. Read the [release notes](https://github.com/v4lgrind/warden/releases) for changes to `compose.yaml` itself.
 
 Database migrations run on start. Your Minecraft servers keep running while Warden restarts.
 
+**Coming from an install that cloned the repository** (data in `/srv/warden`): download the new `compose.yaml` into an empty folder, then replace `source: ./data` with `source: /srv/warden` before `docker compose up -d`. Stop the old one first with `docker compose -f deploy/compose.yaml down` in the clone.
+
 ## Backing up Warden itself
 
-Warden backs up your worlds into `/srv/warden/backups`, **on the same disk**. To survive a disk failure, copy the whole data folder elsewhere from time to time (`warden.db` and `warden.yaml` included; both are readable by their owner only).
+Warden backs up your worlds into `data/backups`, **on the same disk**. To survive a disk failure, copy the whole data folder elsewhere from time to time (`warden.db` and `warden.yaml` included; both are readable by their owner only).
 
 ## Running a server without Warden
 
 Each server folder has a `compose.yaml`, a readable copy of what Warden gives Docker (also downloadable in **Configuration › Warden**). With Warden stopped, `docker compose up -d` in `servers/<id>/` runs that server on its own.
 
+## Building from source
+
+Clone the repository, then `docker build -f deploy/Dockerfile -t warden:local .` and set `WARDEN_IMAGE=warden:local` in `.env`.
+
 ## Uninstalling
 
 ```sh
-docker compose -f deploy/compose.yaml --profile proxy down
+docker compose --profile proxy down
 ```
 
 This stops Warden only. Your Minecraft containers are named `warden-<id>` and labelled `warden.managed=true`; stop or remove them with Docker, then delete the data folder if you no longer need the worlds and backups.

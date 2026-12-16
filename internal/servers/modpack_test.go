@@ -41,6 +41,29 @@ func packInput(p servers.PackInput) servers.CreateInput {
 	return in
 }
 
+// The downloads folder is made through Warden's own path; Docker gets the host one.
+func TestCreatePackWithHostPaths(t *testing.T) {
+	e := newEnv(t)
+	withModrinth(t, e)
+	e.svc.HostDataDir = "/nonexistent-host/warden"
+	v, err := e.svc.Create(ctx(), packInput(servers.PackInput{Source: "modrinth", Ref: "https://modrinth.com/modpack/lightpack"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	c, ok := e.eng.Container("warden-survie")
+	if !ok {
+		got, _ := e.svc.Get(ctx(), v.ID)
+		t.Fatalf("container not created: %+v", got)
+	}
+	if c.Spec.DownloadsDir != "/nonexistent-host/warden/servers/survie/downloads" {
+		t.Fatalf("downloads = %q", c.Spec.DownloadsDir)
+	}
+	if _, err := os.Stat(filepath.Join(e.dataDir, "servers", "survie", "downloads")); err != nil {
+		t.Fatalf("downloads folder not made: %v", err)
+	}
+}
+
 func packJSON(t *testing.T, e *env, id string) string {
 	t.Helper()
 	var raw string

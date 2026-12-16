@@ -59,7 +59,7 @@ internal/docker/     Docker SDK wrapper, and a fake engine for tests
 internal/…           Minecraft config schema, log parsing, mods, Modrinth, Mojang
 web/src/             Vue 3 + TypeScript app (views, components, i18n)
 web/e2e/             Playwright tests
-deploy/              Dockerfile, compose.yaml, Caddyfile
+deploy/              Dockerfile, compose.yaml (self-contained, published with each release)
 docs/                user guides, specification, design notes
 ```
 

@@ -32,31 +32,26 @@ A hosting panel. There is one admin account, one machine, no tenants, quotas or 
 
 ## Requirements
 
-- A Linux machine with **Docker Engine** and the **Compose plugin**.
+- A Linux machine with **Docker Engine** and the **Compose plugin** 2.23 or later (`docker compose version`).
 - Enough memory for your servers: 2–4 GB each is typical, more for modpacks.
 - Minecraft **Java Edition** players.
 
 ## Quick start
 
 ```sh
-git clone https://github.com/v4lgrind/warden.git
-cd warden
+mkdir warden && cd warden
+curl -fsSLO https://github.com/v4lgrind/warden/releases/latest/download/compose.yaml
 
 # Where Warden keeps everything (servers, backups, warden.yaml, database).
-sudo mkdir -p /srv/warden && sudo chown 1000:1000 /srv/warden
+mkdir data
 
-# Let Warden's container use the Docker socket.
-echo "DOCKER_GID=$(stat -c %g /var/run/docker.sock)" > deploy/.env
-
-docker compose -f deploy/compose.yaml up -d --build
+docker compose up -d
 ```
 
 Open <http://127.0.0.1:8080> on that machine and create your admin account. On a remote machine, put Warden behind HTTPS first: the bundled Caddy does it in one line (see [Installation](docs/installation.md)).
 
 > [!WARNING]
 > Warden controls Docker, which is **root-equivalent access to the host**. Never expose its web interface without HTTPS, and keep your admin password strong.
-
-Prebuilt images are not published yet; the command above builds Warden from source (a few minutes the first time).
 
 ## Documentation
 

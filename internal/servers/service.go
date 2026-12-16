@@ -130,8 +130,10 @@ type Service struct {
 	Catalog *mcversions.Catalog
 	Config  *config.Live
 	DataDir string
-	Audit   *audit.Recorder
-	Now     func() time.Time
+	// HostDataDir is DataDir as the Docker host sees it, for bind mounts ("": the same).
+	HostDataDir string
+	Audit       *audit.Recorder
+	Now         func() time.Time
 	// PullTimeout bounds an image pull (default 15 minutes).
 	PullTimeout time.Duration
 	// Mojang resolves player names for list edits on stopped servers (nil: public API).
@@ -205,6 +207,17 @@ func ContainerName(id string) string { return "warden-" + id }
 func containerName(id string) string { return ContainerName(id) }
 
 func (s *Service) serverDir(id string) string { return filepath.Join(s.DataDir, "servers", id) }
+
+// hostPath turns a path under DataDir into the one the Docker host mounts.
+// shortcut: assumes one mount covers all of DataDir; resolve each path through
+// docker.HostPath if someone mounts servers/ from another folder.
+func (s *Service) hostPath(p string) string {
+	if s.HostDataDir == "" || p == "" {
+		return p
+	}
+	rel, _ := filepath.Rel(s.DataDir, p)
+	return filepath.Join(s.HostDataDir, rel)
+}
 
 func (s *Service) setTransition(id, t string) {
 	s.mu.Lock()
@@ -692,14 +705,14 @@ func (s *Service) spec(sv Server, image, rcon string, extra map[string]string) d
 	}
 	maps.Copy(env, extra)
 	return docker.ContainerSpec{
-		DownloadsDir:  downloads,
+		DownloadsDir:  s.hostPath(downloads),
 		Name:          containerName(sv.ID),
 		Image:         image,
 		Env:           env,
 		Labels:        map[string]string{"warden.managed": "true", "warden.server": sv.ID},
 		HostPort:      sv.Port,
 		ContainerPort: containerPort,
-		DataDir:       filepath.Join(s.serverDir(sv.ID), "data"),
+		DataDir:       s.hostPath(filepath.Join(s.serverDir(sv.ID), "data")),
 		MemoryLimitMB: sv.MemoryMB * 5 / 4,
 		Health: &docker.HealthSpec{
 			Cmd: []string{"CMD-SHELL", "mc-health"}, Interval: 5 * time.Second,
@@ -782,8 +795,8 @@ func (s *Service) provisionAndStart(ctx context.Context, sv Server, image, rcon 
 		}
 		spec := s.spec(sv, image, rcon, extra)
 		// Made here, so Docker does not create it as root.
-		if spec.DownloadsDir != "" {
-			if err := os.MkdirAll(spec.DownloadsDir, 0o755); err != nil {
+		if spec.DownloadsDir != "" { // spec holds the host path: make it through Warden's own
+			if err := os.MkdirAll(s.downloadsDir(sv.ID), 0o755); err != nil {
 				s.setLastError(ctx, sv.ID, "create_failed")
 				return
 			}
