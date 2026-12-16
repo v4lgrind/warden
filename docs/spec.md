@@ -1,7 +1,7 @@
 # Warden — v1 specification
 
 > Self-hosted web panel to deploy, configure and run Minecraft Java servers on one machine, through Docker.
-> Status: agreed on 2026-12-02 (scoping session). M4 update (2026-12-04): mods and modpacks go through the Docker image; full mod management inside Warden is a later version. Translated from French and checked against the code on 2026-12-10.
+> Status: agreed on 2026-12-02 (scoping session). M4 update (2026-12-04): mods and modpacks go through the Docker image; full mod management inside Warden is a later version. M6 update: that version is done, Warden now pins, searches, updates and checks every mod (§ 3.8, § 3.9), which the image still installs. Translated from French and checked against the code on 2026-12-10.
 
 ## 1. Goals and scope
 
@@ -19,7 +19,6 @@
 - Several machines (remote agents), several users and permissions, billing
 - Metrics history (24 h / 7 d charts)
 - Forge (the old loader) and Velocity proxy / routing by domain name (mc-router)
-- Mod management by Warden itself (downloads, CurseForge search, update badges, compatibility report): later version "mods in Warden"
 
 ## 2. Architecture
 
@@ -120,7 +119,7 @@ The Warden instance's configuration lives in a **YAML file**, `WARDEN_DATA_DIR/w
 - **Start, stop, restart, delete.** Deleting asks for confirmation; the whole folder is archived (a `deleted` backup, visible in the Backups page).
 - **Name and memory editable after creation** (Configuration › Warden). New memory applies on the next start.
 - **Autostart:** a "Start with the machine" option per server, on by default. Each server has a desired state (running or stopped) set by the admin's actions. On start, Warden reconciles that state with the containers labelled `warden.managed=true`; a container that exited while Warden was down (reboot) is not a crash, unless it ran out of memory.
-- **Automatic restart on crash:** Warden restarts the server itself, with no Docker restart policy. It listens to Docker events; an exit that was not asked for with a non-zero code, an out-of-memory kill a frozen server (`unhealthy` for 5 minutes after having been `healthy`, shown as "Not responding" meanwhile), or a server that wrote a crash report while starting and still runs 30 seconds later (a mod's thread keeps the JVM alive: Warden stops it) is a crash. Up to 3 attempts, counter reset after 10 minutes without trouble. Each crash is recorded (cause, attempt, end of the log) and shown on the server page until "Seen", with a badge on its card, and notified (§ 3.12).
+- **Automatic restart on crash:** Warden restarts the server itself, with no Docker restart policy. It listens to Docker events; an exit that was not asked for with a non-zero code, an out-of-memory kill, a frozen server (`unhealthy` for 5 minutes after having been `healthy`, shown as "Not responding" meanwhile), or a server that wrote a crash report while starting and still runs 30 seconds later (a mod's thread keeps the JVM alive: Warden stops it) is a crash. Up to 3 attempts, counter reset after 10 minutes without trouble. Each crash is recorded (cause, attempt, end of the log) and shown on the server page until "Seen", with a badge on its card, and notified (§ 3.12).
 - **Ports:** Warden accounts for ports published by every Docker container, not only its own.
 
 ### 3.3 Configuration (100 % forms)

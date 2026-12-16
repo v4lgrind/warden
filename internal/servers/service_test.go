@@ -198,6 +198,35 @@ func TestCreateMountsHostPaths(t *testing.T) {
 	}
 }
 
+// endsJobAfterInspect lets the server's operation finish right after a
+// request's Inspect, before the rest of its view is read.
+type endsJobAfterInspect struct {
+	docker.Engine
+	svc *servers.Service
+}
+
+type requestKey struct{}
+
+func (e endsJobAfterInspect) Inspect(ctx context.Context, name string) (docker.State, error) {
+	st, err := e.Engine.Inspect(ctx, name)
+	if ctx.Value(requestKey{}) != nil {
+		e.svc.Wait()
+	}
+	return st, err
+}
+
+func TestViewWhileTheStartEndsIsNotStopped(t *testing.T) {
+	e := newEnv(t)
+	e.svc.Engine = endsJobAfterInspect{Engine: e.eng, svc: e.svc}
+	v, err := e.svc.Create(context.WithValue(ctx(), requestKey{}, true), valid())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.State != servers.StateStarting {
+		t.Fatalf("state = %s", v.State)
+	}
+}
+
 func TestCreateStartsContainerWithSpec(t *testing.T) {
 	e := newEnv(t)
 	v, err := e.svc.Create(ctx(), valid())

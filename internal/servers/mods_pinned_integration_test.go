@@ -105,10 +105,17 @@ func restart(t *testing.T, svc *servers.Service, id string) {
 	}
 	waitView(t, svc, id, 8*time.Minute, "online", func(v servers.View) bool {
 		if v.State == servers.StateCrashed {
-			t.Fatalf("crashed: %+v", v)
+			t.Fatalf("crashed: %+v\n%s", v, logTail(svc, id))
 		}
 		return v.State == servers.StateOnline && !v.NeedsRestart
 	})
+}
+
+// logTail is the end of Minecraft's log, to tell why a server crashed.
+func logTail(svc *servers.Service, id string) string {
+	b, _ := os.ReadFile(filepath.Join(svc.DataDir, "servers", id, "data", "logs", "latest.log"))
+	lines := strings.Split(string(b), "\n")
+	return strings.Join(lines[max(0, len(lines)-40):], "\n")
 }
 
 // jarFiles lists the enabled jars in the mods folder.
