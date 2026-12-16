@@ -301,11 +301,12 @@ func (s *Service) load(ctx context.Context, id string) (Server, error) {
 }
 
 func (s *Service) view(ctx context.Context, sv Server) (View, error) {
+	tr := s.transition(sv.ID)
 	st, err := s.Engine.Inspect(ctx, containerName(sv.ID))
 	if err != nil {
 		return View{}, err
 	}
-	h := s.hints(ctx, sv, st)
+	h := s.hints(ctx, sv, st, tr)
 	v := View{Server: sv, State: DeriveState(st, h)}
 	if v.State == StateCrashed {
 		v.Crash = CrashReason(st, sv.LastError)
