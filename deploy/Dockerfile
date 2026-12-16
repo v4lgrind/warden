@@ -25,6 +25,8 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags 
 # 3. Minimal runtime image.
 FROM gcr.io/distroless/static-debian12
 COPY --from=go /out/warden /warden
-USER 1000:1000
+# Starts as root only to join the Docker socket's group, then runs as 1000 (cmd/warden/privileges.go).
+# Mount a host folder here; Warden finds its host path through Docker.
+ENV WARDEN_DATA_DIR=/data
 EXPOSE 8080
 ENTRYPOINT ["/warden"]

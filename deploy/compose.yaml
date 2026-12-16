@@ -1,30 +1,30 @@
-# Warden — docker compose
+# Warden — docker compose. This file is all you need: no clone, no build.
 #
-#   docker compose -f deploy/compose.yaml up -d                  # Warden alone (behind your own reverse proxy)
-#   docker compose -f deploy/compose.yaml --profile proxy up -d  # Warden + bundled Caddy (HTTPS)
+#   docker compose up -d                  # Warden alone (behind your own reverse proxy)
+#   docker compose --profile proxy up -d  # Warden + bundled Caddy (HTTPS)
 #
-# Set DOCKER_GID to the group owning /var/run/docker.sock: export DOCKER_GID=$(stat -c %g /var/run/docker.sock)
-# WARDEN_DATA_DIR must exist and be writable by WARDEN_UID:WARDEN_GID (default 1000:1000):
-#   sudo mkdir -p /srv/warden && sudo chown 1000:1000 /srv/warden
+# Optional settings go in a .env file next to this one.
+# Warden keeps everything in ./data, next to this file. Create it first, so it belongs to you
+# and not to root (Warden and the Minecraft servers run as 1000:1000 and must write there):
+#   mkdir data
 
 services:
   warden:
-    image: warden:local
-    build:
-      context: ..
-      dockerfile: deploy/Dockerfile
-    user: "${WARDEN_UID:-1000}:${WARDEN_GID:-1000}"
-    # Docker socket access: the group owning it on the host (stat -c %g /var/run/docker.sock).
-    group_add:
-      - "${DOCKER_GID:-999}"
-    environment:
-      WARDEN_DATA_DIR: ${WARDEN_DATA_DIR:-/srv/warden}
-      # Scheduled backups ("every night at 4:00") follow the host's time zone through
-      # /etc/localtime below. To force another one, add e.g. TZ: Europe/Paris here.
+    # Pin a version with WARDEN_IMAGE=ghcr.io/v4lgrind/warden:0.1 in .env.
+    image: ${WARDEN_IMAGE:-ghcr.io/v4lgrind/warden:latest}
+    # Warden joins the Docker socket's group by itself, then runs as 1000:1000. For another
+    # owner of ./data, add: environment: { WARDEN_DATA_UID: 1001, WARDEN_DATA_GID: 1001 }
+    # Scheduled backups ("every night at 4:00") follow the host's time zone through
+    # /etc/localtime below. To force another one, add: environment: { TZ: Europe/Paris }
     volumes:
       - /etc/localtime:/etc/localtime:ro
-      # Same path inside and outside: Warden will bind-mount server folders by host path (J1).
-      - ${WARDEN_DATA_DIR:-/srv/warden}:${WARDEN_DATA_DIR:-/srv/warden}
+      # Servers, backups, warden.yaml, database. Change source to keep them elsewhere.
+      # The folder must exist (mkdir data): Docker would otherwise create it owned by root.
+      - type: bind
+        source: ./data
+        target: /data
+        bind:
+          create_host_path: false
       # Docker socket, so Warden can run the Minecraft containers.
       # This is root-equivalent access to the host: never expose the web UI without HTTPS.
       - /var/run/docker.sock:/var/run/docker.sock
@@ -38,16 +38,24 @@ services:
     image: caddy:2
     profiles: ["proxy"]
     depends_on: [warden]
-    environment:
-      WARDEN_DOMAIN: ${WARDEN_DOMAIN:-localhost}
     ports:
       - "80:80"
       - "443:443"
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
     restart: unless-stopped
+
+# Inline, so this file stays self-contained (needs Compose 2.23 or later).
+configs:
+  caddyfile:
+    content: |
+      ${WARDEN_DOMAIN:-localhost} {
+      	reverse_proxy warden:8080
+      }
 
 volumes:
   caddy_data:

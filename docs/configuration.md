@@ -10,7 +10,7 @@ Warden creates `$WARDEN_DATA_DIR/warden.yaml` on first start from a commented te
 |---|---|---|
 | `server.listen` | `:8080` | Address Warden listens on inside its container (restart needed) |
 | `server.public_url` | empty | Public URL, e.g. `https://warden.example.org`. Needed for SSO and for links in notifications. Must start with `http://` or `https://` |
-| `data.uid`, `data.gid` | `1000` | Owner of the Minecraft server files (restart needed) |
+| `data.uid`, `data.gid` | `1000` | Owner of the Minecraft server files (restart needed). Set them with `WARDEN_DATA_UID` / `WARDEN_DATA_GID`: Warden itself then runs as that user too |
 | `ports.min`, `ports.max` | `25565`, `25664` | Port range handed to new servers |
 | `defaults.memory_mb.<type>` | 2048 / 2048 / 3072 / 4096 / 6144 | Memory offered when creating a Vanilla / Paper / Fabric / NeoForge / modpack server |
 | `defaults.backup_retention` | `7` | Scheduled backups kept per server |
@@ -43,13 +43,12 @@ Any single value can be forced with an environment variable named `WARDEN_` + it
 
 Precedence: built-in defaults < `warden.yaml` < environment. A value forced by the environment shows as locked in the Settings page. Lists (notification destinations) can only be set in the file or the page.
 
-One variable is not a key: `WARDEN_DATA_DIR` says where `warden.yaml` and everything else live, and must be set. The compose file sets it for you.
+One variable is not a key: `WARDEN_DATA_DIR` says where `warden.yaml` and everything else live, and must be set. The Docker image sets it to `/data`.
 
-To pass a variable with compose, add it under `environment:` of the `warden` service in `deploy/compose.yaml`:
+To pass a variable with compose, add it under `environment:` of the `warden` service in `compose.yaml`:
 
 ```yaml
     environment:
-      WARDEN_DATA_DIR: ${WARDEN_DATA_DIR:-/srv/warden}
       WARDEN_OIDC_CLIENT_SECRET: ${OIDC_SECRET}
 ```
 

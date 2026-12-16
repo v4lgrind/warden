@@ -59,9 +59,9 @@
 
 ### 2.2 Data and volumes
 
-- One host data directory, `WARDEN_DATA_DIR` (e.g. `/srv/warden`), mounted **at the same path** inside the Warden container. Bind mounts created for the servers then point to valid host paths.
+- One data directory, `WARDEN_DATA_DIR` (`/data` in the image, `./data` next to `compose.yaml` on the host). Warden reads its own container's mounts from Docker to find that folder's host path, and gives host paths to the bind mounts of the servers.
   ```
-  /srv/warden/
+  data/
     warden.yaml
     warden.db
     servers/<server-id>/data/          → mounted as /data in the Minecraft container
@@ -211,7 +211,7 @@ The Warden instance's configuration lives in a **YAML file**, `WARDEN_DATA_DIR/w
 ## 4. Deployment
 
 - **`deploy/compose.yaml`**:
-  - service `warden`: mounts `docker.sock` and `WARDEN_DATA_DIR` at the same path;
+  - service `warden`: image `ghcr.io/v4lgrind/warden`, mounts `docker.sock` and `./data` at `/data`;
   - service `caddy` in the **`proxy` profile**, enabled with `docker compose --profile proxy up -d`.
 - **Warden's configuration**: pre-filled `warden.yaml` (§ 2.5). `WARDEN_*` environment variables can override any key. Only `WARDEN_DATA_DIR` must be an environment variable, since it says where the YAML lives.
 - **Updating Warden:** pull the new image (or the new source and rebuild) and `docker compose up -d`. Database migrations run on start.
@@ -253,7 +253,7 @@ internal/
   servers/               lifecycle, reconciliation, ports, backups, logs, tasks, players
   store/                 SQLite and goose migrations
 web/                     Vue SPA (embedded through go:embed at build time)
-deploy/                  compose.yaml, Caddyfile, Dockerfile
+deploy/                  compose.yaml, Dockerfile
 docs/                    guides, this specification, design notes
 ```
 
