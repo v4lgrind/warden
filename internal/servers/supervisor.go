@@ -341,16 +341,19 @@ func (s *Service) everHealthy(ctx context.Context, id string, started time.Time)
 
 // stateOf is the server's state without the extras of a view (no RCON call).
 func (s *Service) stateOf(ctx context.Context, sv Server) (string, error) {
+	tr := s.transition(sv.ID)
 	st, err := s.Engine.Inspect(ctx, containerName(sv.ID))
 	if err != nil {
 		return "", err
 	}
-	return DeriveState(st, s.hints(ctx, sv, st)), nil
+	return DeriveState(st, s.hints(ctx, sv, st, tr)), nil
 }
 
-// hints gathers what DeriveState needs beyond the container state.
-func (s *Service) hints(ctx context.Context, sv Server, st docker.State) StateHints {
-	h := StateHints{LastError: sv.LastError, Transition: s.transition(sv.ID)}
+// hints gathers what DeriveState needs beyond the container state. The
+// transition is read before st: an operation ending in between would
+// otherwise leave neither, and a starting server would look stopped.
+func (s *Service) hints(ctx context.Context, sv Server, st docker.State, transition string) StateHints {
+	h := StateHints{LastError: sv.LastError, Transition: transition}
 	if st.Running && st.Health == "unhealthy" {
 		h.EverHealthy = s.everHealthy(ctx, sv.ID, st.StartedAt)
 	}
