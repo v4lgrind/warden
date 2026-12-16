@@ -38,7 +38,11 @@ var version = "0.1.0-dev"
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	if err := run(ctx, os.Environ(), os.Stderr); err != nil {
+	err := dropRoot(os.Environ())
+	if err == nil {
+		err = run(ctx, os.Environ(), os.Stderr)
+	}
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "warden:", err)
 		os.Exit(1)
 	}
@@ -152,7 +156,12 @@ func newServers(ctx context.Context, stderr io.Writer, db *sql.DB, catalog *mcve
 		_, _ = fmt.Fprintf(stderr, "docker unavailable, server management disabled: %v\n", err)
 		return nil
 	}
-	return &servers.Service{DB: db, Engine: eng, Catalog: catalog, Config: cfg, DataDir: dataDir, Audit: rec, Mojang: &mojang.Client{},
+	hostDir, err := docker.HostPath(ctx, dataDir)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "data folder not found on the host, server management disabled: %v\n", err)
+		return nil
+	}
+	return &servers.Service{DB: db, Engine: eng, Catalog: catalog, Config: cfg, DataDir: dataDir, HostDataDir: hostDir, Audit: rec, Mojang: &mojang.Client{},
 		Modrinth: &modrinth.Client{BaseURL: "https://api.modrinth.com", UserAgent: "warden/" + version}}
 }
 
