@@ -311,19 +311,26 @@ func TestSuperviseStopsAServerHungAfterACrashReport(t *testing.T) {
 	}
 	e.svc.Wait() // running, never healthy: "starting"
 	first, _ := e.eng.Inspect(context.Background(), "warden-survie")
-	clock := supervised(t, e)
+	supervised(t, e)
 	dir := filepath.Join(e.dataDir, "servers", "survie", "data", "crash-reports")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	report := filepath.Join(dir, "crash-2030-01-01_00.00.00-server.txt")
+	// Dated now (real time): after the first start, before the relaunch, as in
+	// real life; the supervisor's clock (2030) makes it old enough at once. Set
+	// explicitly: the kernel's file times are coarser than the engine's StartedAt.
 	_ = os.WriteFile(report, []byte("---- Minecraft Crash Report ----"), 0o644)
-	at := time.Unix(0, clock.Load()).Add(-time.Minute)
-	_ = os.Chtimes(report, at, at)
+	now := time.Now()
+	_ = os.Chtimes(report, now, now)
 	waitFor(t, "hung server relaunched", func() bool {
 		st, _ := e.eng.Inspect(context.Background(), "warden-survie")
 		return e.attempts(t) == 1 && st.Running && st.StartedAt.After(first.StartedAt)
 	})
+	time.Sleep(100 * time.Millisecond)
+	if n := e.attempts(t); n != 1 {
+		t.Fatalf("the report of the first run stopped the relaunched server again: %d attempts", n)
+	}
 	var details string
 	_ = e.svc.DB.QueryRow(`SELECT details FROM events WHERE kind = 'crash'`).Scan(&details)
 	if !strings.Contains(details, `"cause":"crash_report"`) || !strings.Contains(details, report[len(e.dataDir+"/servers/survie/data/"):]) {
