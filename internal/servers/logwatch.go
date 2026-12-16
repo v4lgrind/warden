@@ -222,6 +222,7 @@ func (s *Service) checkCrashReports(ctx context.Context, id string, startedAt ti
 	_ = s.DB.QueryRowContext(ctx, `SELECT details FROM events WHERE server_id = ? AND kind = ? ORDER BY id DESC LIMIT 1`,
 		id, EventCrashReport).Scan(&last)
 	var prev struct {
+		File     string    `json:"file"`
 		Modified time.Time `json:"modified"`
 	}
 	if last.Valid && json.Unmarshal([]byte(last.String), &prev) == nil && prev.Modified.After(after) {
@@ -236,7 +237,8 @@ func (s *Service) checkCrashReports(ctx context.Context, id string, startedAt ti
 		}
 		newest, newestAt = e.Name(), info.ModTime()
 	}
-	if newest == "" {
+	// Seen while Minecraft was still writing it: its time moved, it is the same report.
+	if newest == "" || "crash-reports/"+newest == prev.File {
 		return
 	}
 	s.event(ctx, id, EventCrashReport, map[string]any{"file": "crash-reports/" + newest, "modified": newestAt.UTC()})
