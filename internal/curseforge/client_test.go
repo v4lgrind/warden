@@ -1,7 +1,6 @@
 package curseforge_test
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -265,9 +264,7 @@ func TestRealCurseForge(t *testing.T) {
 	if err != nil || len(mods) == 0 {
 		t.Fatalf("search jei: %d, %v", len(mods), err)
 	}
-	var buf bytes.Buffer
-	buf.WriteString("not a jar")
-	if _, err := curseforge.Fingerprint(&buf); err != nil {
+	if _, err := curseforge.Fingerprint(strings.NewReader("not a jar")); err != nil {
 		t.Fatal(err)
 	}
 }
