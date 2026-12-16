@@ -135,3 +135,28 @@ func TestPolicyBackoff(t *testing.T) {
 		}
 	}
 }
+
+// Minecraft wrote a crash report while starting, but a mod's thread keeps the
+// JVM alive: the container runs on and would stay "starting" forever.
+func TestPolicyHungAfterACrashReport(t *testing.T) {
+	report := t0.Add(2 * time.Minute)
+	cases := []struct {
+		name        string
+		now         time.Time
+		everHealthy bool
+		attempts    int
+		want        string
+	}{
+		{"the JVM may still be exiting", report.Add(10 * time.Second), false, 0, ""},
+		{"hung: stopped and relaunched", report.Add(hungAfterCrash), false, 0, "freeze_kill"},
+		{"hung again after 3 restarts: given up", report.Add(hungAfterCrash), false, MaxCrashAttempts, "give_up"},
+		{"was online: left to the health checks", report.Add(hungAfterCrash), true, 0, ""},
+	}
+	for _, c := range cases {
+		var w watch
+		v := w.decide(observation{Now: c.now, St: runningSt("starting"), EverHealthy: c.everHealthy, Attempts: c.attempts, CrashReportAt: report})
+		if v.Kind != c.want || (c.want != "" && v.Cause != "crash_report") {
+			t.Errorf("%s: %+v", c.name, v)
+		}
+	}
+}

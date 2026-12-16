@@ -11,9 +11,12 @@ import (
 
 // Crash policy limits (design §3.1).
 const (
-	freezeAfter     = 5 * time.Minute  // unhealthy this long after being online: frozen
-	slowStartAfter  = 20 * time.Minute // never healthy this long: reported once
-	stableAfter     = 10 * time.Minute // healthy this long since start: attempts reset
+	freezeAfter    = 5 * time.Minute  // unhealthy this long after being online: frozen
+	slowStartAfter = 20 * time.Minute // never healthy this long: reported once
+	stableAfter    = 10 * time.Minute // healthy this long since start: attempts reset
+	// hungAfterCrash: a crash report this old while the container still runs,
+	// never online: Minecraft crashed but a thread keeps the JVM alive.
+	hungAfterCrash  = 30 * time.Second
 	verdictRelaunch = "relaunch"
 	verdictGiveUp   = "give_up"
 	verdictInGame   = "stopped_ingame"
@@ -37,6 +40,8 @@ type observation struct {
 	Attempts    int  // automatic restarts so far
 	// Image is a download or mod-loading failure recognised in the log (nil: none).
 	Image *imagelog.Failure
+	// CrashReportAt is when the newest crash report of this run was written (zero: none).
+	CrashReportAt time.Time
 }
 
 // verdict is what the supervisor should do.
@@ -72,6 +77,9 @@ func (w *watch) decide(o observation) verdict {
 		default:
 			return verdict{Kind: verdictInGame}
 		}
+	}
+	if !o.EverHealthy && !o.CrashReportAt.IsZero() && o.Now.Sub(o.CrashReportAt) >= hungAfterCrash {
+		return w.crashed(o, "crash_report", verdictFreeze)
 	}
 	switch o.St.Health {
 	case "healthy":

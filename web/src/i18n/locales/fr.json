@@ -109,6 +109,7 @@
     "exited": "Le serveur s’est arrêté avec le code {code}. La cause est dans la console.",
     "oom": "Le serveur a manqué de mémoire. Donne-lui plus de RAM.",
     "unhealthy": "Le serveur ne répond plus aux vérifications.",
+    "crash_report": "Minecraft a planté au démarrage sans s’arrêter : Warden l’a arrêté. Le rapport de plantage est dans les logs.",
     "start_failed": "Docker n'a pas pu démarrer le serveur.",
     "create_failed": "Docker n'a pas pu créer le conteneur du serveur.",
     "docker_error": "Warden n'a pas pu interroger Docker.",
@@ -448,6 +449,7 @@
     "oom": "manque de mémoire",
     "exited": "code {code}",
     "unhealthy": "ne répondait plus",
+    "crash_report": "planté au démarrage",
     "unknown": "cause dans les logs",
     "killed": "arrêté de force"
   },
@@ -775,6 +777,7 @@
       "follows": "{name} : passera en {to}",
       "none": "{name} : pas de version compatible, sera désactivé",
       "locked": "{name} : reste en {from} (verrouillé)",
+      "locked_risky": "{name} : reste en {from} (verrouillé), mais cette version n’est pas prévue pour {mc} : le serveur risque de planter",
       "unchecked": "{name} : non vérifiable",
       "unreachable": "{name} : site injoignable, garde sa version"
     },

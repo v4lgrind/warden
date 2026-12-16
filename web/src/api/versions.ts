@@ -10,7 +10,7 @@ export interface VersionTarget {
  * follows: a version exists for the target; none: no version, the mod is disabled;
  * locked: pinned by the admin, stays; unchecked: Warden cannot tell; unreachable: its site did not answer.
  */
-export type CompatStatus = 'follows' | 'none' | 'locked' | 'unchecked' | 'unreachable'
+export type CompatStatus = 'follows' | 'none' | 'locked' | 'locked_risky' | 'unchecked' | 'unreachable'
 
 export interface ModCompat {
   name: string

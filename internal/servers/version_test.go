@@ -69,7 +69,7 @@ func TestPreviewListsFixedAndManualMods(t *testing.T) {
 	for _, m := range p.Mods {
 		got[m.Name] = m.Status
 	}
-	if p.From != "26.2" || p.To != "26.3" || p.Downgrade || got["Lithium"] != "locked" || got["Warden Manual"] != "unchecked" ||
+	if p.From != "26.2" || p.To != "26.3" || p.Downgrade || got["Lithium"] != "locked_risky" || got["Warden Manual"] != "unchecked" ||
 		got["Sodium"] != "follows" || p.RollbackTo != "" {
 		t.Fatalf("preview = %+v", p)
 	}

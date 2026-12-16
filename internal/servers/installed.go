@@ -1,7 +1,6 @@
 package servers
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha1"
 	"database/sql"
@@ -228,16 +227,31 @@ func (s *Service) jarMeta(root *os.Root, key, rel string, info fs.FileInfo) (mod
 	defer func() { _ = f.Close() }()
 	c.meta, c.err = modmeta.Read(f, info.Size(), modmeta.DefaultLimits)
 	if info.Size() <= maxHashed {
-		if b, err := io.ReadAll(io.NewSectionReader(f, 0, info.Size())); err == nil {
-			h := sha1.Sum(b)
-			c.sum.SHA1 = hex.EncodeToString(h[:])
-			c.sum.Fingerprint, _ = curseforge.Fingerprint(bytes.NewReader(b))
+		if sum, err := jarSumsOf(io.NewSectionReader(f, 0, info.Size())); err == nil {
+			c.sum = sum
 		}
 	}
 	jarMetas.mu.Lock()
 	jarMetas.m[key] = c
 	jarMetas.mu.Unlock()
 	return c.meta, c.sum, c.err
+}
+
+// jarSumsOf reads the jar twice, in constant memory: SHA-1, then CurseForge's
+// fingerprint (which needs its own pass).
+func jarSumsOf(r io.ReadSeeker) (jarSums, error) {
+	h := sha1.New()
+	if _, err := io.Copy(h, r); err != nil {
+		return jarSums{}, err
+	}
+	if _, err := r.Seek(0, io.SeekStart); err != nil {
+		return jarSums{}, err
+	}
+	fp, err := curseforge.Fingerprint(r)
+	if err != nil {
+		return jarSums{}, err
+	}
+	return jarSums{SHA1: hex.EncodeToString(h.Sum(nil)), Fingerprint: fp}, nil
 }
 
 // classify decides where each jar comes from: asked for, a dependency of
