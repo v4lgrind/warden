@@ -78,6 +78,14 @@ describe('SettingsView', () => {
     expect(w.get('[data-test="general-error"]').text()).toContain('plage de ports')
   })
 
+  it('affiche la version de Warden, même si les réglages ne se chargent pas', async () => {
+    const { w } = await mountSettings({
+      'GET /api/settings': () => [500, { error: { code: 'internal' } }],
+      'GET /api/health': () => [200, { status: 'ok', version: '1.2.3' }],
+    })
+    expect(w.get('[data-test="version"]').text()).toBe('Warden 1.2.3')
+  })
+
   it('retour de liaison : message de réussite', async () => {
     const { w } = await mountSettings({ 'GET /api/settings': () => [200, fixtureSettings()] }, '/settings?sso=linked')
     expect(w.get('[data-test="sso-message"]').text()).toContain('lié')

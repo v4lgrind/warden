@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { getSettings, type WardenSettings } from '@/api/wardenSettings'
+import { getSettings, getVersion, type WardenSettings } from '@/api/wardenSettings'
 import { useSettingsError } from '@/composables/settingsError'
 import AccountSettings from '@/components/settings/AccountSettings.vue'
 import GeneralSettings from '@/components/settings/GeneralSettings.vue'
@@ -17,8 +17,11 @@ const errors = useSettingsError()
 
 const settings = ref<WardenSettings | null>(null)
 const error = ref('')
+const version = ref('')
 
 onMounted(async () => {
+  // Informative only: without an answer the line stays hidden.
+  getVersion().then((h) => (version.value = h.version), () => {})
   try {
     settings.value = await getSettings()
   } catch (e) {
@@ -53,6 +56,7 @@ const configError = computed(() => {
       <NotificationSettings :settings="settings" @saved="settings = $event" />
       <GeneralSettings :settings="settings" @saved="settings = $event" />
     </template>
+    <p v-if="version" class="version" data-test="version">Warden {{ version }}</p>
   </main>
 </template>
 
@@ -87,5 +91,9 @@ h1 {
 }
 .banner.bad {
   background: var(--bad-tint);
+}
+.version {
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
 }
 </style>
