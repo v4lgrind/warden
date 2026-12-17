@@ -212,7 +212,7 @@ func TestImageFailureIsNotRelaunched(t *testing.T) {
 	e.eng.Emit("warden-survie", "\x1b[1;31m[mc-image-helper] 10:05:23.345 ERROR : Invalid parameter provided for 'modrinth' command: "+
 		"No files are available for the project 'Phosphor' for loader fabric and Minecraft version 26.3")
 	e.eng.Exit("warden-survie", 2)
-	waitFor(t, "image failure", func() bool { return e.state(t, "survie").State == servers.StateCrashed })
+	waitFor(t, "image failure", func() bool { return e.state(t, "survie").ImageFailure != nil })
 	time.Sleep(50 * time.Millisecond) // several sweeps: still no relaunch
 	v := e.state(t, "survie")
 	if e.running("warden-survie") || e.attempts(t) != 0 {
@@ -261,8 +261,9 @@ func TestExitBeforeMinecraftIsAnImageFailure(t *testing.T) {
 				t.Fatal(err)
 			}
 			e.eng.Exit("warden-survie", 1)
-			waitFor(t, "image failure", func() bool { return e.state(t, "survie").State == servers.StateCrashed })
-			time.Sleep(50 * time.Millisecond)
+			// The state is already "crashed" before the supervisor has looked at the exit.
+			waitFor(t, "image failure", func() bool { return e.state(t, "survie").ImageFailure != nil })
+			time.Sleep(50 * time.Millisecond) // long enough for a wrong relaunch
 			v := e.state(t, "survie")
 			if e.running("warden-survie") || e.attempts(t) != 0 || v.Crash != "image:setup_failed" || v.ImageFailure == nil {
 				t.Fatalf("attempts=%d crash=%q image=%+v", e.attempts(t), v.Crash, v.ImageFailure)
