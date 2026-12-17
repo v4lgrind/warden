@@ -95,25 +95,40 @@ describe('VersionPanel', () => {
     expect(confirm.get('[data-test="confirm-ok"]').text()).toBe('Annuler la mise à jour des mods')
   })
 
-  it('modpack : ligne du pack et version du pack', async () => {
+  it('modpack : les versions du pack en liste, sans celle qui tourne', async () => {
     const server = {
       ...fabric,
       type: 'modpack' as const,
       pack: { source: 'modrinth', ref: 'cobblemon', name: 'Cobblemon', versionLabel: '1.6.1', loader: 'fabric', pageUrl: '' },
     }
     const { w, calls } = panel(server, {
+      'GET /api/modpacks/versions': () => [200, [
+        { id: 'v3', label: '1.7-beta', mcVersion: '26.3', loader: 'fabric', type: 'beta' },
+        { id: 'v2', label: '1.6.2', mcVersion: '1.21.1', loader: 'fabric', type: 'release' },
+        { id: 'v1', label: '1.6.1', mcVersion: '1.21.1', loader: 'fabric', type: 'release' },
+      ]],
       'POST /api/servers/test-fabric/version/preview': () => [200, { from: '1.6.1', to: '1.6.2', downgrade: false, mods: [], unreachable: [] }],
     })
     expect(w.get('[data-test="version-line"]').text()).toBe('Modpack : Cobblemon 1.6.1')
     await w.get('[data-test="version-change"]').trigger('click')
-    await w.get('input[name="target-pack-version"]').setValue('1.6.2')
+    await flushPromises()
+    expect(calls.some((c) => c.path === '/api/modpacks/versions?source=modrinth&ref=cobblemon')).toBe(true)
+    const select = w.get('select[name="target-pack-version"]')
+    expect(select.findAll('option').map((o) => o.text())).toEqual(['1.7-beta · Minecraft 26.3 · bêta', '1.6.2 · Minecraft 1.21.1'])
+    expect((select.element as HTMLSelectElement).value).toBe('v2')
     await w.get('[data-test="version-preview"]').trigger('click')
     await flushPromises()
-    expect(calls.find((c) => c.path.endsWith('/version/preview'))?.body).toEqual({ packVersion: '1.6.2' })
+    expect(calls.find((c) => c.path.endsWith('/version/preview'))?.body).toEqual({ packVersion: 'v2', mcVersion: '1.21.1' })
     expect(w.find('[data-test="version-downgrade"]').exists()).toBe(false)
   })
 
-  it('modpack CurseForge : la version du pack et sa version de Minecraft', async () => {
+  it('modpack CurseForge : un fichier qui porte déjà le nom du pack ne le répète pas', () => {
+    const pack = { source: 'curseforge', ref: 'atm10', name: 'All the Mods 10', versionLabel: 'All the Mods 10-4.1', loader: '', pageUrl: '' }
+    const { w } = panel({ ...fabric, type: 'modpack', pack })
+    expect(w.get('[data-test="version-line"]').text()).toBe('Modpack : All the Mods 10-4.1')
+  })
+
+  it('modpack CurseForge sans clé : la version du pack et sa version de Minecraft à la main', async () => {
     const server = {
       ...fabric,
       type: 'modpack' as const,
@@ -121,6 +136,7 @@ describe('VersionPanel', () => {
       pack: { source: 'curseforge', ref: 'atm10', name: 'All the Mods 10', versionLabel: '5120', loader: 'neoforge', pageUrl: '' },
     }
     const { w, calls } = panel(server, {
+      'GET /api/modpacks/versions': () => [409, { error: { code: 'curseforge_key_missing' } }],
       'GET /api/versions': () => [200, { latest: '26.3', versions: [{ id: '26.3', type: 'release' }, { id: '1.21.10', type: 'release' }] }],
       'POST /api/servers/test-fabric/version/preview': () => [200, { from: '5120', to: '5200', downgrade: false, mods: [], unreachable: [] }],
     })

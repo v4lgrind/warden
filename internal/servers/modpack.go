@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -175,7 +176,13 @@ func (s *Service) resolvePack(ctx context.Context, in *PackInput) (PackInfo, str
 		if staged != "" && !strings.HasSuffix(staged, ".zip") {
 			return PackInfo{}, "", "", FieldError{"pack.upload", "pack_file_invalid"}
 		}
-		if in.MCVersion == "" {
+		if staged != "" {
+			if err := checkCurseForgeZip(staged); err != nil {
+				return PackInfo{}, "", "", err
+			}
+		}
+		cf := s.CurseForgeClient()
+		if in.MCVersion == "" && cf == nil {
 			return PackInfo{}, "", "", FieldError{"pack.mcVersion", "version_unknown"}
 		}
 		version := ref.Version
@@ -185,10 +192,28 @@ func (s *Service) resolvePack(ctx context.Context, in *PackInput) (PackInfo, str
 			}
 			version = in.Version
 		}
-		return PackInfo{Source: mods.CurseForge, Ref: ref.Ref, Version: version, Name: ref.Ref, VersionLabel: version,
-			PageURL: ref.PageURL}, in.MCVersion, staged, nil
+		p, mc := PackInfo{Source: mods.CurseForge, Ref: ref.Ref, Version: version, Name: ref.Ref, VersionLabel: version,
+			PageURL: ref.PageURL}, in.MCVersion
+		if cf != nil {
+			p, mc, err = s.resolveCurseForgePack(ctx, cf, p, mc, staged != "")
+		}
+		return p, mc, staged, err
 	}
 	return PackInfo{}, "", "", FieldError{"pack.source", "pack_source_invalid"}
+}
+
+// checkCurseForgeZip refuses a zip without the manifest the image installs
+// from, such as the "server pack" offered on the same page.
+func checkCurseForgeZip(path string) error {
+	zr, err := zip.OpenReader(path)
+	if err != nil {
+		return FieldError{"pack.upload", "pack_file_invalid"}
+	}
+	defer func() { _ = zr.Close() }()
+	if !slices.ContainsFunc(zr.File, func(f *zip.File) bool { return f.Name == "manifest.json" }) {
+		return FieldError{"pack.upload", "pack_zip_server"}
+	}
+	return nil
 }
 
 // readMrpack reads modrinth.index.json from an uploaded .mrpack.
@@ -288,25 +313,6 @@ func packEnv(p PackInfo) map[string]string {
 }
 
 func (s *Service) downloadsDir(id string) string { return filepath.Join(s.serverDir(id), "downloads") }
-
-// PreviewPack describes a Modrinth modpack before creating a server from it.
-func (s *Service) PreviewPack(ctx context.Context, ref, version string) (modrinth.PackVersion, error) {
-	r, err := mods.ParsePackRef(ref, mods.Modrinth)
-	if err != nil || r.Source != mods.Modrinth {
-		return modrinth.PackVersion{}, FieldError{"ref", "pack_ref_invalid"}
-	}
-	if version == "" {
-		version = r.Version
-	}
-	pv, err := s.modrinthClient().PackVersion(ctx, r.Ref, version)
-	switch {
-	case errors.Is(err, modrinth.ErrNotFound):
-		return modrinth.PackVersion{}, FieldError{"ref", "pack_not_found"}
-	case err != nil:
-		return modrinth.PackVersion{}, FieldError{"ref", "modrinth_unavailable"}
-	}
-	return pv, nil
-}
 
 // learnPackVersion records the Minecraft version a modpack server actually
 // runs, read from the start of its log.

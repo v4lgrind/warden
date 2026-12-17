@@ -30,6 +30,7 @@ const (
 	gameID        = 432
 	classMods     = 6
 	classPlugins  = 5
+	classPacks    = 4471
 	timeout       = 10 * time.Second
 	maxBody       = 4 << 20
 	defaultWait   = 5 * time.Second
@@ -163,6 +164,28 @@ func (c *Client) Search(ctx context.Context, query, loader, mc string, plugins b
 	if mc != "" {
 		q.Set("gameVersion", mc)
 	}
+	return c.search(ctx, q)
+}
+
+// SearchPacks finds modpacks by name, most popular first.
+func (c *Client) SearchPacks(ctx context.Context, query string, limit int) ([]Mod, error) {
+	return c.search(ctx, url.Values{"gameId": {strconv.Itoa(gameID)}, "classId": {strconv.Itoa(classPacks)}, "searchFilter": {query},
+		"sortField": {"2"}, "sortOrder": {"desc"}, "pageSize": {strconv.Itoa(limit)}})
+}
+
+// Pack reads a modpack by slug.
+func (c *Client) Pack(ctx context.Context, slug string) (Mod, error) {
+	found, err := c.search(ctx, url.Values{"gameId": {strconv.Itoa(gameID)}, "classId": {strconv.Itoa(classPacks)}, "slug": {slug}})
+	if err != nil {
+		return Mod{}, err
+	}
+	if len(found) == 0 {
+		return Mod{}, ErrNotFound
+	}
+	return found[0], nil
+}
+
+func (c *Client) search(ctx context.Context, q url.Values) ([]Mod, error) {
 	var out struct{ Data []apiMod }
 	if err := c.do(ctx, http.MethodGet, "/v1/mods/search?"+q.Encode(), nil, &out); err != nil {
 		return nil, err

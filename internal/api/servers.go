@@ -11,6 +11,7 @@ import (
 	"warden/internal/mcconfig"
 	"warden/internal/mcversions"
 	"warden/internal/modres"
+	"warden/internal/modrinth"
 	"warden/internal/servers"
 )
 
@@ -112,6 +113,8 @@ func writeServiceError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusBadGateway, "curseforge_key_refused")
 	case errors.Is(err, servers.ErrModsUnreachable), errors.Is(err, curseforge.ErrUnavailable):
 		writeError(w, http.StatusBadGateway, "mods_api_unreachable")
+	case errors.Is(err, modrinth.ErrUnavailable):
+		writeError(w, http.StatusBadGateway, "modrinth_unavailable")
 	case errors.Is(err, curseforge.ErrKeyMissing), errors.Is(err, modres.ErrSourceUnavailable):
 		writeError(w, http.StatusConflict, "curseforge_key_missing")
 	case errors.As(err, &nc):
@@ -202,7 +205,7 @@ func (d Deps) handleDefaults(w http.ResponseWriter, r *http.Request) {
 		writeServiceError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"memoryMb": mem, "port": port,
+	writeJSON(w, http.StatusOK, map[string]any{"memoryMb": mem, "port": port, "cfKey": d.Servers.CurseForgeClient() != nil,
 		"backupSchedule": servers.DefaultBackupSchedule, "backupKeep": d.Servers.Config.Get().Defaults.BackupRetention})
 }
 

@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -499,9 +498,7 @@ func (s *Service) SearchMods(ctx context.Context, id, source, query string, limi
 			return nil, err
 		}
 		for _, m := range found {
-			out = append(out, SearchHit{Source: mods.CurseForge, Distributable: m.AllowDistribution, Hit: modrinth.Hit{
-				Slug: m.Slug, ProjectID: strconv.FormatInt(m.ID, 10), Title: m.Name, Author: m.Author, Description: m.Summary,
-				IconURL: m.LogoURL, Downloads: m.Downloads}})
+			out = append(out, curseForgeHit(m))
 		}
 	default:
 		projectType := "mod"

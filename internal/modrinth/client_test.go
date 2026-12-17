@@ -45,6 +45,8 @@ func newFake(t *testing.T) (*fakeModrinth, *modrinth.Client) {
 			_, _ = w.Write(fixture(t, "project_cobblemon.json"))
 		case "/v2/project/5FFgwNNP/version", "/v2/project/cobblemon-fabric/version":
 			_, _ = w.Write(fixture(t, "versions_cobblemon.json"))
+		case "/v2/project/a-mod":
+			_, _ = w.Write([]byte(`{"id":"AmOd0001","slug":"a-mod","title":"A mod","project_type":"mod"}`))
 		case "/v2/project/sodium/version":
 			_, _ = w.Write(fixture(t, "versions_sodium.json"))
 		case "/v2/version/WpLMZKBh":
@@ -258,5 +260,45 @@ func TestUnavailableOn429(t *testing.T) {
 	_, c := newFake(t)
 	if _, err := c.Versions(context.Background(), "busy", "fabric", "26.3"); !errors.Is(err, modrinth.ErrUnavailable) {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestSearchPacksKeepsClientOnly(t *testing.T) {
+	f, c := newFake(t)
+	hits, err := c.SearchPacks(context.Background(), "sodium", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := facets(t, f.last.Load()); !slices.EqualFunc(got, [][]string{{"project_type:modpack"}}, slices.Equal) {
+		t.Fatalf("facets = %v", got)
+	}
+	if !slices.ContainsFunc(hits, func(h modrinth.Hit) bool { return h.ServerSide == "unsupported" }) {
+		t.Fatalf("client-only packs hidden: %+v", hits)
+	}
+}
+
+func TestPackByLink(t *testing.T) {
+	_, c := newFake(t)
+	h, err := c.Pack(context.Background(), "cobblemon-fabric")
+	if err != nil || h.Slug != "cobblemon-fabric" || h.ProjectID != "5FFgwNNP" || h.ServerSide != "required" || h.IconURL == "" {
+		t.Fatalf("%+v %v", h, err)
+	}
+	for _, ref := range []string{"nope", "a-mod"} { // "a-mod" exists, but is not a modpack
+		if _, err := c.Pack(context.Background(), ref); !errors.Is(err, modrinth.ErrNotFound) {
+			t.Errorf("%s: %v", ref, err)
+		}
+	}
+}
+
+func TestPackVersionsList(t *testing.T) {
+	_, c := newFake(t)
+	vs, err := c.PackVersions(context.Background(), "cobblemon-fabric")
+	if err != nil || len(vs) != 3 {
+		t.Fatalf("%+v %v", vs, err)
+	}
+	want := modrinth.PackVersion{ProjectSlug: "cobblemon-fabric", ProjectTitle: "Cobblemon Official Modpack [Fabric]",
+		VersionID: "YQpPe5Iu", VersionNumber: "1.8.4", MCVersion: "1.21.1", Loader: "fabric", Type: "release"}
+	if vs[0] != want {
+		t.Fatalf("%+v", vs[0])
 	}
 }

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"warden/internal/curseforge"
 	"warden/internal/mcversions"
 	"warden/internal/mods"
 )
@@ -91,10 +92,30 @@ func (s *Service) planVersion(ctx context.Context, sv Server, t VersionTarget) (
 			if !cfFileID(t.PackVersion) {
 				return p, FieldError{"packVersion", "version_unknown"}
 			}
-			if t.MCVersion == "" {
+			np.Version, np.VersionLabel = t.PackVersion, t.PackVersion
+			if cf := s.CurseForgeClient(); cf != nil {
+				m, err := cf.Pack(ctx, sv.Pack.Ref)
+				if err != nil {
+					return p, err
+				}
+				if !m.AllowDistribution {
+					return p, FieldError{"packVersion", "pack_not_distributable"}
+				}
+				v, err := curseForgeFile(ctx, cf, m.ID, t.PackVersion)
+				if errors.Is(err, curseforge.ErrNotFound) {
+					return p, FieldError{"packVersion", "version_unknown"}
+				}
+				if err != nil {
+					return p, err
+				}
+				np.VersionLabel = v.Label
+				if v.MCVersion != "" {
+					p.to = v.MCVersion
+				}
+			}
+			if p.to == "" {
 				return p, FieldError{"mcVersion", "version_unknown"}
 			}
-			np.Version, np.VersionLabel = t.PackVersion, t.PackVersion
 		}
 		if np.Version == sv.Pack.Version && sv.Pack.File == "" {
 			return p, FieldError{"packVersion", "version_same"}

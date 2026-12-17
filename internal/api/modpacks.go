@@ -12,22 +12,32 @@ import (
 // maxUploadBody bounds a pack or downloads upload (512 MiB file plus form overhead).
 const maxUploadBody = 512<<20 + 1<<20
 
-// handlePackPreview: GET /api/modpacks/preview?source=modrinth&ref=&version=
-func (d Deps) handlePackPreview(w http.ResponseWriter, r *http.Request) {
+// handleSearchPacks: GET /api/modpacks/search?source=&q= (a name, or a pasted link)
+func (d Deps) handleSearchPacks(w http.ResponseWriter, r *http.Request) {
 	if !d.serversAvailable(w) {
 		return
 	}
 	q := r.URL.Query()
-	if q.Get("source") != "modrinth" {
-		writeFieldError(w, http.StatusUnprocessableEntity, "preview_unavailable", "source")
-		return
-	}
-	pv, err := d.Servers.PreviewPack(r.Context(), q.Get("ref"), q.Get("version"))
+	found, err := d.Servers.SearchPacks(r.Context(), q.Get("source"), q.Get("q"), 0)
 	if err != nil {
 		writeServiceError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, pv)
+	writeJSON(w, http.StatusOK, found)
+}
+
+// handlePackVersions: GET /api/modpacks/versions?source=&ref=&version=
+func (d Deps) handlePackVersions(w http.ResponseWriter, r *http.Request) {
+	if !d.serversAvailable(w) {
+		return
+	}
+	q := r.URL.Query()
+	list, err := d.Servers.PackVersions(r.Context(), q.Get("source"), q.Get("ref"), q.Get("version"))
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, list)
 }
 
 // filePart returns the "file" part of a multipart upload.

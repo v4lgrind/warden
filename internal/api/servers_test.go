@@ -171,6 +171,9 @@ func TestDefaultsEndpoint(t *testing.T) {
 	if obj["backupSchedule"] != "0 4 * * *" || obj["backupKeep"] != 7.0 {
 		t.Fatalf("backup defaults: %v", obj)
 	}
+	if obj["cfKey"] != false {
+		t.Fatalf("cfKey = %v", obj["cfKey"])
+	}
 }
 
 func TestVersionsEndpoint(t *testing.T) {

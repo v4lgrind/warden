@@ -65,6 +65,7 @@ type PackVersion struct {
 	VersionNumber string `json:"versionNumber"`
 	MCVersion     string `json:"mcVersion"`
 	Loader        string `json:"loader"`
+	Type          string `json:"type"` // release | beta | alpha
 }
 
 var paperLoaders = []string{"categories:paper", "categories:spigot", "categories:bukkit", "categories:purpur"}
@@ -81,7 +82,40 @@ func (c *Client) Search(ctx context.Context, query, loader, mcVersion, projectTy
 		f = append(f, []string{"versions:" + mcVersion})
 	}
 	f = append(f, []string{"project_type:" + projectType})
-	fb, _ := json.Marshal(f)
+	hits, err := c.search(ctx, query, f, limit)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(hits, func(h Hit) bool { return h.ServerSide == "unsupported" }), nil
+}
+
+// SearchPacks finds modpacks by name. Those not meant for a server stay in
+// (ServerSide says so): an admin looks for a pack they know exists.
+func (c *Client) SearchPacks(ctx context.Context, query string, limit int) ([]Hit, error) {
+	return c.search(ctx, query, [][]string{{"project_type:modpack"}}, limit)
+}
+
+// Pack reads a modpack by slug or id. Modrinth does not name its author here.
+func (c *Client) Pack(ctx context.Context, slugOrID string) (Hit, error) {
+	var p struct {
+		ID, Slug, Title, Description string
+		ProjectType                  string `json:"project_type"`
+		IconURL                      string `json:"icon_url"`
+		Downloads                    int64
+		ServerSide                   string `json:"server_side"`
+	}
+	if err := c.get(ctx, "/v2/project/"+url.PathEscape(slugOrID), &p); err != nil {
+		return Hit{}, err
+	}
+	if p.ProjectType != "modpack" {
+		return Hit{}, ErrNotFound
+	}
+	return Hit{Slug: p.Slug, ProjectID: p.ID, Title: p.Title, Description: p.Description, IconURL: p.IconURL,
+		Downloads: p.Downloads, ServerSide: p.ServerSide}, nil
+}
+
+func (c *Client) search(ctx context.Context, query string, facets [][]string, limit int) ([]Hit, error) {
+	fb, _ := json.Marshal(facets)
 	q := url.Values{"query": {query}, "limit": {strconv.Itoa(limit)}, "facets": {string(fb)}}
 	var res struct {
 		Hits []struct {
@@ -100,9 +134,6 @@ func (c *Client) Search(ctx context.Context, query, loader, mcVersion, projectTy
 	}
 	hits := []Hit{}
 	for _, h := range res.Hits {
-		if h.ServerSide == "unsupported" {
-			continue
-		}
 		hits = append(hits, Hit(h))
 	}
 	return hits, nil
@@ -110,14 +141,13 @@ func (c *Client) Search(ctx context.Context, query, loader, mcVersion, projectTy
 
 var packLoaders = []string{"fabric", "neoforge", "forge", "quilt"}
 
-// PackVersion returns a modpack version: the latest release when version is
-// "", else the one with that id or version number.
-func (c *Client) PackVersion(ctx context.Context, slugOrID, version string) (PackVersion, error) {
+// PackVersions lists a modpack's versions, newest first.
+func (c *Client) PackVersions(ctx context.Context, slugOrID string) ([]PackVersion, error) {
 	var project struct {
 		ID, Slug, Title string
 	}
 	if err := c.get(ctx, "/v2/project/"+url.PathEscape(slugOrID), &project); err != nil {
-		return PackVersion{}, err
+		return nil, err
 	}
 	var versions []struct {
 		ID            string   `json:"id"`
@@ -127,33 +157,39 @@ func (c *Client) PackVersion(ctx context.Context, slugOrID, version string) (Pac
 		VersionType   string   `json:"version_type"`
 	}
 	if err := c.get(ctx, "/v2/project/"+url.PathEscape(project.ID)+"/version?include_changelog=false", &versions); err != nil {
+		return nil, err
+	}
+	out := make([]PackVersion, 0, len(versions))
+	for _, v := range versions {
+		pv := PackVersion{ProjectSlug: project.Slug, ProjectTitle: project.Title, VersionID: v.ID, VersionNumber: v.VersionNumber, Type: v.VersionType}
+		if len(v.GameVersions) > 0 {
+			pv.MCVersion = v.GameVersions[0]
+		}
+		if i := slices.IndexFunc(v.Loaders, func(l string) bool { return slices.Contains(packLoaders, l) }); i >= 0 {
+			pv.Loader = v.Loaders[i]
+		}
+		out = append(out, pv)
+	}
+	return out, nil
+}
+
+// PackVersion returns a modpack version: the latest release when version is
+// "", else the one with that id or version number.
+func (c *Client) PackVersion(ctx context.Context, slugOrID, version string) (PackVersion, error) {
+	versions, err := c.PackVersions(ctx, slugOrID)
+	if err != nil {
 		return PackVersion{}, err
 	}
-	pick := -1
-	for i, v := range versions {
-		if version == "" && v.VersionType == "release" || version != "" && (v.ID == version || v.VersionNumber == version) {
-			pick = i
-			break
-		}
-	}
+	pick := slices.IndexFunc(versions, func(v PackVersion) bool {
+		return version == "" && v.Type == "release" || version != "" && (v.VersionID == version || v.VersionNumber == version)
+	})
 	if pick < 0 && version == "" && len(versions) > 0 {
 		pick = 0
 	}
 	if pick < 0 {
 		return PackVersion{}, ErrNotFound
 	}
-	v := versions[pick]
-	pv := PackVersion{ProjectSlug: project.Slug, ProjectTitle: project.Title, VersionID: v.ID, VersionNumber: v.VersionNumber}
-	if len(v.GameVersions) > 0 {
-		pv.MCVersion = v.GameVersions[0]
-	}
-	for _, l := range v.Loaders {
-		if slices.Contains(packLoaders, l) {
-			pv.Loader = l
-			break
-		}
-	}
-	return pv, nil
+	return versions[pick], nil
 }
 
 // get fetches path (cached for a few minutes) and decodes it into out.

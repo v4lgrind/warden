@@ -114,7 +114,7 @@ The Warden instance's configuration lives in a **YAML file**, `WARDEN_DATA_DIR/w
 - When SSO is enabled, configured and linked, the sign-in page offers "Sign in with <name>" first; the password form stays below. SSO failures count towards the same attempt limit as passwords.
 
 ### 3.2 Server management
-- **Create**: "Empty server" (Vanilla, Paper, Fabric or NeoForge, Minecraft version fetched online) or "From a modpack" (Modrinth / CurseForge link, ID or file: the pack brings its loader and version); then name, memory, port and the mandatory **Mojang EULA** box. A Fabric, NeoForge or Paper server starts with the loader only; mods are added afterwards (§ 3.8).
+- **Create**: "Empty server" (Vanilla, Paper, Fabric or NeoForge, Minecraft version fetched online) or "From a modpack" (searched by name on Modrinth or CurseForge, or by link or file: the pack brings its loader and version); then name, memory, port and the mandatory **Mojang EULA** box. A Fabric, NeoForge or Paper server starts with the loader only; mods are added afterwards (§ 3.8).
 - **Memory pre-filled by type and editable:** Vanilla/Paper **2 GB**, Fabric **3 GB**, NeoForge **4 GB**, modpack **6 GB**. The value applies to the JVM (`MEMORY`) and to the container memory limit (+ ~25 % headroom).
 - **Start, stop, restart, delete.** Deleting asks for confirmation; the whole folder is archived (a `deleted` backup, visible in the Backups page).
 - **Name and memory editable after creation** (Configuration › Warden). New memory applies on the next start.
@@ -171,7 +171,7 @@ The Warden instance's configuration lives in a **YAML file**, `WARDEN_DATA_DIR/w
 - **Jars added by hand:** recognised by their fingerprint (Modrinth hashes, CurseForge fingerprints) during the check, with their project and update badge; one Warden cannot tell can be linked to a project through the search. "Update" on such a jar disables it (renamed, never deleted) and adds the project as a pinned entry.
 - **Seeing what runs:** each `.jar` in `mods/` or `plugins/` is described from its own metadata (name, version, authors, description, icon, dependencies), grouped by origin: added in Warden, dependency, modpack, added by hand. Jars added by hand are never deleted by Warden. The mod count appears under the server name everywhere.
 - **Disable, re-enable, remove** an entry (applies on the next start); a file added by hand is disabled by renaming it to `.jar.disabled`, or deleted. Disabling a mod others depend on says so first.
-- **Modpacks:** create from a Modrinth modpack (link, ID or `.mrpack`) or a CurseForge one (link or server `.zip`, with the pack's Minecraft version, which picks Java). Its mods are listed read-only.
+- **Modpacks:** found by name or link on Modrinth or CurseForge, then created in a version picked from a list (the latest release by default); the Minecraft version comes with it and picks Java. A server is only created from a modpack that was found, or from its file: a `.mrpack` for Modrinth, the main `.zip` for CurseForge (not the server one, which has no manifest). That zip is required when the author forbids automatic downloads, and such a pack cannot change version from Warden. Without a CurseForge key, the link and Minecraft version are typed and not checked. Its mods are listed read-only.
 - **Image errors in plain words:** if the container stops before Minecraft opened `logs/latest.log`, the image could not prepare the server. This signal depends on no text. The server stays stopped: Warden does not restart it, neither right away nor when the machine reboots. A missing dependency reported by Fabric counts too. When the log holds a known message, the page names the mod and offers the action that unblocks it:
   - a mod not found or without a compatible version: remove it;
   - a missing dependency: add it;
@@ -182,7 +182,7 @@ The Warden instance's configuration lives in a **YAML file**, `WARDEN_DATA_DIR/w
 - **Per-server `compose.yaml`:** a readable copy of what Warden gives Docker, shown (passwords masked) and downloadable in Configuration › Warden. It lets you run the server without Warden (`docker compose up -d` in its folder, with Warden stopped).
 
 ### 3.9 Changing the Minecraft version (or the modpack's)
-1. The user picks the target version (or the pack version).
+1. The user picks the target version (or the pack version, from the list of its versions).
 2. Warden says what will happen: a backup first, then a compatibility report, one line per mod: moves to version X, no compatible version (will be disabled), stays (locked), stays but may crash (locked on a version not made for the target), cannot be checked (a jar added by hand Warden does not know), or site unreachable (keeps its version). Jars added by hand are reported, never changed. The confirm button says how many mods will be disabled.
 3. After confirmation, Warden stops the server, takes an `upgrade` backup, re-pins the mods that follow and their dependencies, disables those with no version for the target ("Disabled: no version for Minecraft 26.4", turned back on in one click once a version exists), changes the version and re-creates the container.
 4. **"Go back to …"** restores the `upgrade` backup, the previous version and the previous mod list (disabled mods back on) in one click, after a confirmation that says what will be lost.
