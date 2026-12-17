@@ -2,13 +2,19 @@
 
 package servers_test
 
+// Real Docker, real Minecraft. Starting a server costs about 30 s, nearly all
+// of it Java and the world, so there is one world per server type: its test
+// walks through it in steps. Add a step to a world before adding a world.
+
 import (
 	"context"
 	"fmt"
 	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -20,22 +26,41 @@ import (
 	"warden/internal/store"
 )
 
-// freeMinecraftPort finds a free TCP port at or above 25565.
+// catalog is shared: the version lists are downloaded once per run.
+var catalog = &mcversions.Catalog{}
+
+var nextPort atomic.Int32
+
+// freeMinecraftPort finds a free TCP port above 25565, never the same twice:
+// worlds run in parallel.
 func freeMinecraftPort(t *testing.T) int {
 	t.Helper()
-	for p := 25565; p < 25700; p++ {
+	for {
+		p := 25565 + int(nextPort.Add(1))
+		if p >= 25640 { // the end-to-end tests start there
+			t.Fatal("no free port")
+		}
 		if l, err := net.Listen("tcp", fmt.Sprintf(":%d", p)); err == nil {
 			_ = l.Close()
 			return p
 		}
 	}
-	t.Fatal("no free port")
-	return 0
 }
 
-// realEnv wires a Service to the real Docker daemon and Mojang's catalog.
-// realEnv: a Service on real Docker; extra adds WARDEN_* variables.
-func realEnv(t *testing.T, extra ...string) (*servers.Service, docker.Engine, int, string) {
+func asAdmin() context.Context { return audit.WithActor(context.Background(), "integration") }
+
+// step runs one part of a world's story. The next ones need the state it
+// leaves, so a failure ends the test.
+func step(t *testing.T, name string, f func(t *testing.T)) {
+	t.Helper()
+	if !t.Run(name, f) {
+		t.FailNow()
+	}
+}
+
+// online creates a server on real Docker and waits until it is online; extra
+// adds WARDEN_* variables. Its container is removed when the test ends.
+func online(t *testing.T, in servers.CreateInput, extra ...string) (*servers.Service, string) {
 	t.Helper()
 	port := freeMinecraftPort(t)
 	dataDir := t.TempDir()
@@ -57,140 +82,115 @@ func realEnv(t *testing.T, extra ...string) (*servers.Service, docker.Engine, in
 	if err != nil {
 		t.Fatal(err)
 	}
-	cat := &mcversions.Catalog{}
-	latest, _, err := cat.List(context.Background(), false)
+	svc := &servers.Service{DB: db, Engine: eng, Catalog: catalog, Config: config.NewLive(cfg, environ), DataDir: dataDir, Audit: &audit.Recorder{DB: db}}
+
+	// Names are capped at 40 characters.
+	in.Name = fmt.Sprintf("IT %.20s %d", strings.TrimPrefix(t.Name(), "Test"), time.Now().UnixNano()%1e6)
+	in.Port, in.EULA = port, true
+	v, err := svc.Create(asAdmin(), in)
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc := &servers.Service{DB: db, Engine: eng, Catalog: cat, Config: config.NewLive(cfg, environ), DataDir: dataDir, Audit: &audit.Recorder{DB: db}}
-	t.Cleanup(svc.Wait)
-	return svc, eng, port, latest
+	t.Cleanup(func() {
+		svc.Wait()
+		if t.Failed() {
+			out, _ := exec.Command("docker", "logs", "--tail", "60", servers.ContainerName(v.ID)).CombinedOutput()
+			t.Logf("container output:\n%s", out)
+		}
+		_ = eng.Remove(context.Background(), servers.ContainerName(v.ID))
+	})
+	waitState(t, svc, v.ID, servers.StateOnline, 12*time.Minute)
+	return svc, v.ID
 }
 
-func waitState(t *testing.T, svc *servers.Service, id, want string, within time.Duration) servers.View {
+// waitView polls the server until ok says so.
+func waitView(t *testing.T, svc *servers.Service, id string, within time.Duration, what string, ok func(servers.View) bool) servers.View {
 	t.Helper()
 	deadline := time.Now().Add(within)
 	for {
-		v, err := svc.Get(audit.WithActor(context.Background(), "integration"), id)
+		v, err := svc.Get(asAdmin(), id)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if v.State == want {
+		if ok(v) {
 			return v
 		}
-		if v.State == servers.StateCrashed || time.Now().After(deadline) {
-			t.Fatalf("waiting for %s: %+v", want, v)
+		if time.Now().After(deadline) {
+			t.Fatalf("waiting for %s: %+v", what, v)
 		}
-		time.Sleep(3 * time.Second)
+		time.Sleep(500 * time.Millisecond)
 	}
 }
 
-func TestRealVanillaServer(t *testing.T) {
-	ctx := audit.WithActor(context.Background(), "integration")
-	svc, eng, port, latest := realEnv(t)
-	dataDir := svc.DataDir
-	name := fmt.Sprintf("IT %d", time.Now().Unix())
-	t.Cleanup(func() { _ = eng.Remove(context.Background(), servers.ContainerName(servers.Slugify(name))) })
-
-	v, err := svc.Create(ctx, servers.CreateInput{Name: name, Version: latest, MemoryMB: 1024, Port: port, EULA: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Logf("created %s (%s) on port %d", v.ID, latest, port)
-
-	deadline := time.Now().Add(5 * time.Minute)
-	for {
-		v, err = svc.Get(ctx, v.ID)
-		if err != nil {
-			t.Fatal(err)
+// waitState fails at once on a crash.
+func waitState(t *testing.T, svc *servers.Service, id, want string, within time.Duration) servers.View {
+	t.Helper()
+	return waitView(t, svc, id, within, want, func(v servers.View) bool {
+		if v.State != want && v.State == servers.StateCrashed {
+			t.Fatalf("crashed while waiting for %s: %+v\n%s", want, v, logTail(svc, id))
 		}
-		if v.State == servers.StateOnline {
-			break
-		}
-		if v.State == servers.StateCrashed || time.Now().After(deadline) {
-			t.Fatalf("server did not come online: %+v", v)
-		}
-		time.Sleep(3 * time.Second)
-	}
-
-	out, err := svc.Command(ctx, v.ID, "list")
-	if err != nil || !strings.Contains(out, "players online") {
-		t.Fatalf("list: %q %v", out, err)
-	}
-	if out, err := svc.Command(ctx, v.ID, `/say "hello from warden"`); err != nil {
-		t.Fatalf("say with quotes: %q %v", out, err)
-	}
-
-	if err := svc.Stop(ctx, v.ID); err != nil {
-		t.Fatal(err)
-	}
-	svc.Wait()
-	if v, _ = svc.Get(ctx, v.ID); v.State != servers.StateStopped {
-		t.Fatalf("after stop: %+v", v)
-	}
-	if err := svc.Delete(ctx, v.ID, name); err != nil {
-		t.Fatal(err)
-	}
-	archives, _ := filepath.Glob(filepath.Join(dataDir, "backups", v.ID, "*.tar.zst"))
-	if len(archives) != 1 {
-		t.Fatalf("archives = %v", archives)
-	}
-	if st, _ := eng.Inspect(ctx, servers.ContainerName(v.ID)); st.Exists {
-		t.Fatal("container still exists")
-	}
+		return v.State == want
+	})
 }
 
-func TestConfigPersistsAcrossRestart(t *testing.T) {
-	ctx := audit.WithActor(context.Background(), "integration")
-	svc, eng, port, latest := realEnv(t)
-	name := fmt.Sprintf("Config %d", time.Now().Unix())
-	t.Cleanup(func() { _ = eng.Remove(context.Background(), servers.ContainerName(servers.Slugify(name))) })
-	v, err := svc.Create(ctx, servers.CreateInput{Name: name, Version: latest, MemoryMB: 1024, Port: port, EULA: true})
+// logTail is the end of Minecraft's log, to tell why a server crashed.
+func logTail(svc *servers.Service, id string) string {
+	b, _ := os.ReadFile(filepath.Join(svc.DataDir, "servers", id, "data", "logs", "latest.log"))
+	return tail(string(b), 40)
+}
+
+func stop(t *testing.T, svc *servers.Service, id string) {
+	t.Helper()
+	if err := svc.Stop(asAdmin(), id); err != nil {
+		t.Fatal(err)
+	}
+	svc.Wait()
+	waitState(t, svc, id, servers.StateStopped, 2*time.Minute)
+}
+
+func command(t *testing.T, svc *servers.Service, id, cmd string) string {
+	t.Helper()
+	out, err := svc.Command(asAdmin(), id, cmd)
+	if err != nil {
+		t.Fatalf("%s: %q %v", cmd, out, err)
+	}
+	return out
+}
+
+// supervise runs the crash supervisor for the rest of the test.
+func supervise(t *testing.T, svc *servers.Service) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { svc.Supervise(ctx); close(done) }()
+	t.Cleanup(func() { cancel(); <-done })
+}
+
+func countEvents(t *testing.T, svc *servers.Service, id, kind string) int {
+	t.Helper()
+	var n int
+	if err := svc.DB.QueryRow(`SELECT COUNT(*) FROM events WHERE server_id = ? AND kind = ?`, id, kind).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func waitEvent(t *testing.T, svc *servers.Service, id, kind string, within time.Duration) {
+	t.Helper()
+	waitView(t, svc, id, within, kind+" event", func(servers.View) bool { return countEvents(t, svc, id, kind) > 0 })
+}
+
+func countBackups(t *testing.T, svc *servers.Service, id, kind string) int {
+	t.Helper()
+	list, err := svc.ListBackups(asAdmin(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitState(t, svc, v.ID, servers.StateOnline, 5*time.Minute) // first start generates server.properties
-
-	// Edited while stopped.
-	_ = svc.Stop(ctx, v.ID)
-	svc.Wait()
-	motd := "§aSalut : là = ok"
-	if _, err := svc.UpdateConfig(ctx, v.ID, map[string]string{"difficulty": "hard", "max-players": "7", "motd": motd}); err != nil {
-		t.Fatal(err)
+	n := 0
+	for _, b := range list {
+		if b.Kind == kind {
+			n++
+		}
 	}
-	_ = svc.Start(ctx, v.ID)
-	waitState(t, svc, v.ID, servers.StateOnline, 3*time.Minute)
-	c, err := svc.GetConfig(ctx, v.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if c.Values["difficulty"] != "hard" || c.Values["max-players"] != "7" || c.Values["motd"] != motd {
-		t.Fatalf("after restart: difficulty=%q max-players=%q motd=%q", c.Values["difficulty"], c.Values["max-players"], c.Values["motd"])
-	}
-	out, err := svc.Command(ctx, v.ID, "list")
-	if err != nil || !strings.Contains(out, "max of 7 players") {
-		t.Fatalf("max-players not effective: %q %v", out, err)
-	}
-
-	// Edited while running, then restarted.
-	if _, err := svc.UpdateConfig(ctx, v.ID, map[string]string{"difficulty": "normal"}); err != nil {
-		t.Fatal(err)
-	}
-	if v2, _ := svc.Get(ctx, v.ID); !v2.NeedsRestart {
-		t.Fatal("running server should need a restart")
-	}
-	_ = svc.Restart(ctx, v.ID)
-	svc.Wait()
-	v2 := waitState(t, svc, v.ID, servers.StateOnline, 3*time.Minute)
-	if v2.NeedsRestart {
-		t.Fatal("still needs restart after restarting")
-	}
-	if c, _ := svc.GetConfig(ctx, v.ID); c.Values["difficulty"] != "normal" || c.Values["max-players"] != "7" {
-		t.Fatalf("after second restart: difficulty=%q max-players=%q", c.Values["difficulty"], c.Values["max-players"])
-	}
-	_ = svc.Stop(ctx, v.ID)
-	svc.Wait()
-	if err := svc.Delete(ctx, v.ID, name); err != nil {
-		t.Fatal(err)
-	}
+	return n
 }
