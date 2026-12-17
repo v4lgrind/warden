@@ -257,7 +257,7 @@ func TestCreateStartsContainerWithSpec(t *testing.T) {
 	if s.Labels["warden.managed"] != "true" || s.Labels["warden.server"] != "survie" {
 		t.Errorf("labels = %v", s.Labels)
 	}
-	if h := s.Health; h == nil || strings.Join(h.Cmd, " ") != "CMD-SHELL mc-health" || h.Interval.Seconds() != 5 || h.StartPeriod.Seconds() != 300 || h.Retries != 3 {
+	if h := s.Health; h == nil || strings.Join(h.Cmd, " ") != `CMD-SHELL mc-health || { grep -qE '^(enable-status=false|allowed-connection-ids=.)' /data/server.properties && rcon-cli list >/dev/null; }` || h.Interval.Seconds() != 5 || h.StartPeriod.Seconds() != 300 || h.Retries != 3 {
 		t.Errorf("health = %+v", s.Health)
 	}
 	if st, _ := os.Stat(s.DataDir); st == nil || !st.IsDir() {

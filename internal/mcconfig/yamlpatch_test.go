@@ -119,15 +119,19 @@ func TestYAMLSetRefusesMissingOrNonScalar(t *testing.T) {
 
 func TestPaperSchemaPathsExistInRealFiles(t *testing.T) {
 	fields := mcconfig.PaperSchema()
-	if len(fields) != 14 {
-		t.Fatalf("paper schema has %d fields, want 14", len(fields))
+	if len(fields) != 23 {
+		t.Fatalf("paper schema has %d fields, want 14 and the 9 that moved in 26.4", len(fields))
 	}
 	for _, f := range fields {
 		file, path := mcconfig.SplitPaperKey(f.Key)
-		doc := readFixture(t, "paper/"+file)
+		from := "paper/"
+		if f.Replaces != "" {
+			from = "paper264/"
+		}
+		doc := readFixture(t, from+file)
 		v, ok := mcconfig.YAMLGet(doc, path)
 		if !ok {
-			t.Errorf("%s: path missing in real Paper 26.3 file", f.Key)
+			t.Errorf("%s: path missing in the real %s file", f.Key, from)
 			continue
 		}
 		if err := mcconfig.Validate(f, v); err != nil {

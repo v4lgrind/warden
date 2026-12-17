@@ -22,9 +22,14 @@ func paperServer(t *testing.T) *env {
 
 func (e *env) withRealPaperFiles(t *testing.T) {
 	t.Helper()
+	e.copyPaperFiles(t, "paper", "bukkit.yml", "spigot.yml", "config/paper-world-defaults.yml")
+}
+
+func (e *env) copyPaperFiles(t *testing.T, from string, files ...string) {
+	t.Helper()
 	data := filepath.Join(e.dataDir, "servers", "survie", "data")
-	for _, f := range []string{"bukkit.yml", "spigot.yml", "config/paper-world-defaults.yml"} {
-		b, err := os.ReadFile("../mcconfig/testdata/paper/" + f)
+	for _, f := range files {
+		b, err := os.ReadFile("../mcconfig/testdata/" + from + "/" + f)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -45,6 +50,23 @@ func TestPaperSettingsReadRealFiles(t *testing.T) {
 	if len(ps.Fields) != 14 || ps.Values["bukkit.yml:spawn-limits.monsters"] != "70" ||
 		ps.Values["config/paper-world-defaults.yml:misc.redstone-implementation"] != "VANILLA" {
 		t.Fatalf("fields=%d values=%v", len(ps.Fields), ps.Values)
+	}
+}
+
+// Paper 26.4 dropped bukkit.yml and spigot.yml: their settings moved to
+// config/paper-world-defaults.yml, under other names.
+func TestPaperSettingsAfterBukkitAndSpigotFilesWereDropped(t *testing.T) {
+	e := paperServer(t)
+	e.copyPaperFiles(t, "paper264", "config/paper-world-defaults.yml")
+	ps, err := e.svc.PaperSettings(ctx(), "survie")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ps.Fields) != 14 || ps.Values["config/paper-world-defaults.yml:entities.spawning.spawn-limits.monster"] != "70" {
+		t.Fatalf("fields=%d values=%v", len(ps.Fields), ps.Values)
+	}
+	if _, err := e.svc.UpdatePaperSettings(ctx(), "survie", map[string]string{"config/paper-world-defaults.yml:entities.behavior.merge-radius.item": "2.5"}); err != nil {
+		t.Fatal(err)
 	}
 }
 

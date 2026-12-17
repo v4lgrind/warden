@@ -130,6 +130,21 @@ func TestSuperviseCleanExitStopsServer(t *testing.T) {
 	}
 }
 
+// Minecraft also exits with 0 when its settings stop it from starting
+// (enable-code-of-conduct without its folder, TLS without a keystore).
+func TestSuperviseFailedStartIsACrash(t *testing.T) {
+	e := newEnv(t)
+	running(t, e)
+	supervised(t, e)
+	e.eng.Emit("warden-survie", "[12:11:26] [ServerMain/ERROR]: Failed to start the minecraft server")
+	e.eng.Emit("warden-survie", "java.lang.IllegalArgumentException: Code of Conduct folder does not exist: codeofconduct")
+	e.eng.Exit("warden-survie", 0)
+	waitFor(t, "relaunch", func() bool { return e.attempts(t) == 1 })
+	if n := e.events(t, "stopped_ingame"); n != 0 {
+		t.Fatal("reported as stopped in game")
+	}
+}
+
 func TestSuperviseFrozenServerRestarted(t *testing.T) {
 	e := newEnv(t)
 	running(t, e)
@@ -197,7 +212,7 @@ func TestImageFailureIsNotRelaunched(t *testing.T) {
 	e.eng.Emit("warden-survie", "\x1b[1;31m[mc-image-helper] 10:05:23.345 ERROR : Invalid parameter provided for 'modrinth' command: "+
 		"No files are available for the project 'Phosphor' for loader fabric and Minecraft version 26.3")
 	e.eng.Exit("warden-survie", 2)
-	waitFor(t, "image failure", func() bool { return e.state(t, "survie").State == servers.StateCrashed })
+	waitFor(t, "image failure", func() bool { return e.state(t, "survie").ImageFailure != nil })
 	time.Sleep(50 * time.Millisecond) // several sweeps: still no relaunch
 	v := e.state(t, "survie")
 	if e.running("warden-survie") || e.attempts(t) != 0 {
@@ -246,8 +261,9 @@ func TestExitBeforeMinecraftIsAnImageFailure(t *testing.T) {
 				t.Fatal(err)
 			}
 			e.eng.Exit("warden-survie", 1)
-			waitFor(t, "image failure", func() bool { return e.state(t, "survie").State == servers.StateCrashed })
-			time.Sleep(50 * time.Millisecond)
+			// The state is already "crashed" before the supervisor has looked at the exit.
+			waitFor(t, "image failure", func() bool { return e.state(t, "survie").ImageFailure != nil })
+			time.Sleep(50 * time.Millisecond) // long enough for a wrong relaunch
 			v := e.state(t, "survie")
 			if e.running("warden-survie") || e.attempts(t) != 0 || v.Crash != "image:setup_failed" || v.ImageFailure == nil {
 				t.Fatalf("attempts=%d crash=%q image=%+v", e.attempts(t), v.Crash, v.ImageFailure)

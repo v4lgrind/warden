@@ -9,6 +9,16 @@
   "max": 500
  },
  {
+  "key": "config/paper-world-defaults.yml:entities.spawning.spawn-limits.monster",
+  "type": "int",
+  "default": "",
+  "category": "spawning",
+  "advanced": false,
+  "min": 0,
+  "max": 500,
+  "replaces": "bukkit.yml:spawn-limits.monsters"
+ },
+ {
   "key": "bukkit.yml:spawn-limits.animals",
   "type": "int",
   "default": "",
@@ -16,6 +26,16 @@
   "advanced": false,
   "min": 0,
   "max": 500
+ },
+ {
+  "key": "config/paper-world-defaults.yml:entities.spawning.spawn-limits.creature",
+  "type": "int",
+  "default": "",
+  "category": "spawning",
+  "advanced": false,
+  "min": 0,
+  "max": 500,
+  "replaces": "bukkit.yml:spawn-limits.animals"
  },
  {
   "key": "bukkit.yml:spawn-limits.water-animals",
@@ -27,6 +47,16 @@
   "max": 500
  },
  {
+  "key": "config/paper-world-defaults.yml:entities.spawning.spawn-limits.water_creature",
+  "type": "int",
+  "default": "",
+  "category": "spawning",
+  "advanced": false,
+  "min": 0,
+  "max": 500,
+  "replaces": "bukkit.yml:spawn-limits.water-animals"
+ },
+ {
   "key": "bukkit.yml:spawn-limits.ambient",
   "type": "int",
   "default": "",
@@ -34,6 +64,16 @@
   "advanced": false,
   "min": 0,
   "max": 500
+ },
+ {
+  "key": "config/paper-world-defaults.yml:entities.spawning.spawn-limits.ambient",
+  "type": "int",
+  "default": "",
+  "category": "spawning",
+  "advanced": false,
+  "min": 0,
+  "max": 500,
+  "replaces": "bukkit.yml:spawn-limits.ambient"
  },
  {
   "key": "bukkit.yml:ticks-per.monster-spawns",
@@ -45,6 +85,16 @@
   "max": 6000
  },
  {
+  "key": "config/paper-world-defaults.yml:entities.spawning.ticks-per-spawn.monster",
+  "type": "int",
+  "default": "",
+  "category": "spawning",
+  "advanced": false,
+  "min": 0,
+  "max": 6000,
+  "replaces": "bukkit.yml:ticks-per.monster-spawns"
+ },
+ {
   "key": "spigot.yml:world-settings.default.mob-spawn-range",
   "type": "int",
   "default": "",
@@ -52,6 +102,16 @@
   "advanced": false,
   "min": 0,
   "max": 64
+ },
+ {
+  "key": "config/paper-world-defaults.yml:entities.spawning.mob-spawn-range",
+  "type": "int",
+  "default": "",
+  "category": "spawning",
+  "advanced": false,
+  "min": 0,
+  "max": 64,
+  "replaces": "spigot.yml:world-settings.default.mob-spawn-range"
  },
  {
   "key": "config/paper-world-defaults.yml:entities.spawning.per-player-mob-spawns",
@@ -70,6 +130,16 @@
   "max": 256
  },
  {
+  "key": "config/paper-world-defaults.yml:entities.activation-range.monsters",
+  "type": "int",
+  "default": "",
+  "category": "performance",
+  "advanced": false,
+  "min": 0,
+  "max": 256,
+  "replaces": "spigot.yml:world-settings.default.entity-activation-range.monsters"
+ },
+ {
   "key": "spigot.yml:world-settings.default.entity-activation-range.animals",
   "type": "int",
   "default": "",
@@ -79,6 +149,16 @@
   "max": 256
  },
  {
+  "key": "config/paper-world-defaults.yml:entities.activation-range.animals",
+  "type": "int",
+  "default": "",
+  "category": "performance",
+  "advanced": false,
+  "min": 0,
+  "max": 256,
+  "replaces": "spigot.yml:world-settings.default.entity-activation-range.animals"
+ },
+ {
   "key": "spigot.yml:world-settings.default.merge-radius.item",
   "type": "number",
   "default": "",
@@ -86,6 +166,16 @@
   "advanced": false,
   "min": 0,
   "max": 32
+ },
+ {
+  "key": "config/paper-world-defaults.yml:entities.behavior.merge-radius.item",
+  "type": "number",
+  "default": "",
+  "category": "performance",
+  "advanced": false,
+  "min": 0,
+  "max": 32,
+  "replaces": "spigot.yml:world-settings.default.merge-radius.item"
  },
  {
   "key": "config/paper-world-defaults.yml:environment.optimize-explosions",

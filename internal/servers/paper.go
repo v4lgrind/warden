@@ -49,6 +49,9 @@ func (s *Service) PaperSettings(ctx context.Context, id string) (PaperConfig, er
 			doc, _ = mcconfig.ReadFile(root, file)
 			docs[file] = doc
 		}
+		if _, old := pc.Values[f.Replaces]; old {
+			continue
+		}
 		if v, ok := mcconfig.YAMLGet(doc, path); ok {
 			pc.Fields = append(pc.Fields, f)
 			pc.Values[f.Key] = v

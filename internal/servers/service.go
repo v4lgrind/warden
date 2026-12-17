@@ -715,11 +715,15 @@ func (s *Service) spec(sv Server, image, rcon string, extra map[string]string) d
 		DataDir:       s.hostPath(filepath.Join(s.serverDir(sv.ID), "data")),
 		MemoryLimitMB: sv.MemoryMB * 5 / 4,
 		Health: &docker.HealthSpec{
-			Cmd: []string{"CMD-SHELL", "mc-health"}, Interval: 5 * time.Second,
+			Cmd: []string{"CMD-SHELL", healthCmd}, Interval: 5 * time.Second,
 			StartPeriod: 300 * time.Second, Retries: 3,
 		},
 	}
 }
+
+// healthCmd asks RCON when the settings make Minecraft ignore the status ping
+// mc-health sends: the server would never be seen online.
+const healthCmd = `mc-health || { grep -qE '^(enable-status=false|allowed-connection-ids=.)' /data/server.properties && rcon-cli list >/dev/null; }`
 
 func (s *Service) setLastError(ctx context.Context, id, code string) {
 	var v any

@@ -104,7 +104,11 @@
         "minecraft:flat": "Superflat",
         "minecraft:large_biomes": "Large biomes",
         "minecraft:amplified": "Amplified",
-        "minecraft:single_biome_surface": "Single biome"
+        "minecraft:single_biome_surface": "Single biome",
+        "default": "Normal",
+        "flat": "Superflat",
+        "largeBiomes": "Large biomes",
+        "amplified": "Amplified"
       }
     },
     "generate-structures": {
@@ -158,7 +162,7 @@
     },
     "enable-code-of-conduct": {
       "label": "Code of conduct",
-      "help": "Loads files from the codeofconduct folder."
+      "help": "Loads the files of the codeofconduct folder. Create it first: without it, the server does not start."
     },
     "bug-report-link": {
       "label": "Bug report link",
@@ -218,7 +222,7 @@
     },
     "resource-pack-prompt": {
       "label": "Pack prompt",
-      "help": "Text shown when the pack is requested."
+      "help": "Text shown when the pack is requested. A JSON text component also works."
     },
     "server-port": {
       "label": "Server port",
@@ -226,7 +230,7 @@
     },
     "server-ip": {
       "label": "Listen address",
-      "help": "Leave empty in a container."
+      "help": "Leave empty: any other address makes the server unreachable."
     },
     "enable-rcon": {
       "label": "RCON",
@@ -246,11 +250,11 @@
     },
     "broadcast-console-to-ops": {
       "label": "Broadcast console to operators",
-      "help": "Operators see console commands."
+      "help": "Operators see the commands of the server's own console. Warden's go through RCON: see the previous setting."
     },
     "enable-query": {
       "label": "Query protocol",
-      "help": "Exposes information through the query protocol (UDP)."
+      "help": "Exposes information through the query protocol (UDP). Warden only opens the game port: only other containers on the same Docker network can reach it."
     },
     "query.port": {
       "label": "Query port",
@@ -282,7 +286,7 @@
     },
     "management-server-enabled": {
       "label": "Management protocol",
-      "help": "Enables the Minecraft server management protocol."
+      "help": "Enables the Minecraft server management protocol. Warden only opens the game port: only other containers on the same Docker network can reach it."
     },
     "management-server-host": {
       "label": "Management host",
@@ -298,7 +302,7 @@
     },
     "management-server-tls-enabled": {
       "label": "Management TLS",
-      "help": "Encrypts the management protocol."
+      "help": "Encrypts the management protocol. Without a keystore, a server with the management protocol enabled does not start."
     },
     "management-server-tls-keystore": {
       "label": "TLS keystore",
@@ -322,7 +326,15 @@
       "label": "Monster limit",
       "help": "Maximum monsters per player."
     },
+    "config/paper-world-defaults.yml:entities.spawning.spawn-limits.monster": {
+      "label": "Monster limit",
+      "help": "Maximum monsters per player."
+    },
     "bukkit.yml:spawn-limits.animals": {
+      "label": "Animal limit",
+      "help": "Maximum animals per player."
+    },
+    "config/paper-world-defaults.yml:entities.spawning.spawn-limits.creature": {
       "label": "Animal limit",
       "help": "Maximum animals per player."
     },
@@ -330,7 +342,15 @@
       "label": "Water animal limit",
       "help": "Maximum water creatures per player."
     },
+    "config/paper-world-defaults.yml:entities.spawning.spawn-limits.water_creature": {
+      "label": "Water animal limit",
+      "help": "Maximum water creatures per player."
+    },
     "bukkit.yml:spawn-limits.ambient": {
+      "label": "Ambient limit",
+      "help": "Maximum bats per player."
+    },
+    "config/paper-world-defaults.yml:entities.spawning.spawn-limits.ambient": {
       "label": "Ambient limit",
       "help": "Maximum bats per player."
     },
@@ -338,7 +358,15 @@
       "label": "Monster spawn interval",
       "help": "Ticks between attempts (higher = less work)."
     },
+    "config/paper-world-defaults.yml:entities.spawning.ticks-per-spawn.monster": {
+      "label": "Monster spawn interval",
+      "help": "Ticks between attempts (higher = less work)."
+    },
     "spigot.yml:world-settings.default.mob-spawn-range": {
+      "label": "Mob spawn range",
+      "help": "Radius in chunks where mobs spawn."
+    },
+    "config/paper-world-defaults.yml:entities.spawning.mob-spawn-range": {
       "label": "Mob spawn range",
       "help": "Radius in chunks where mobs spawn."
     },
@@ -350,11 +378,23 @@
       "label": "Monster activation range",
       "help": "Distance in blocks within which monsters are active."
     },
+    "config/paper-world-defaults.yml:entities.activation-range.monsters": {
+      "label": "Monster activation range",
+      "help": "Distance in blocks within which monsters are active."
+    },
     "spigot.yml:world-settings.default.entity-activation-range.animals": {
       "label": "Animal activation range",
       "help": "Distance in blocks within which animals are active."
     },
+    "config/paper-world-defaults.yml:entities.activation-range.animals": {
+      "label": "Animal activation range",
+      "help": "Distance in blocks within which animals are active."
+    },
     "spigot.yml:world-settings.default.merge-radius.item": {
+      "label": "Item merge radius",
+      "help": "Radius in which identical items merge (reduces lag)."
+    },
+    "config/paper-world-defaults.yml:entities.behavior.merge-radius.item": {
       "label": "Item merge radius",
       "help": "Radius in which identical items merge (reduces lag)."
     },
