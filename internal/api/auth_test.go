@@ -48,11 +48,11 @@ func TestSetupThenMe(t *testing.T) {
 func TestSetupValidationErrors(t *testing.T) {
 	d, _ := authDeps(t)
 	h := api.NewRouter(d)
-	rec := send(t, h, req{method: "POST", path: "/api/setup", body: `{"username":"salim","password":"short"}`})
+	rec := send(t, h, req{method: "POST", path: "/api/setup", body: `{"username":"salim","password":"short","code":"` + setupCode + `"}`})
 	if rec.Code != 422 || body(rec) != `{"error":{"code":"password_too_short","field":"password"}}` {
 		t.Fatalf("%d %s", rec.Code, body(rec))
 	}
-	rec = send(t, h, req{method: "POST", path: "/api/setup", body: `{"username":"  ","password":"long enough pw"}`})
+	rec = send(t, h, req{method: "POST", path: "/api/setup", body: `{"username":"  ","password":"long enough pw","code":"` + setupCode + `"}`})
 	if rec.Code != 422 || body(rec) != `{"error":{"code":"username_required","field":"username"}}` {
 		t.Fatalf("%d %s", rec.Code, body(rec))
 	}
@@ -124,7 +124,7 @@ func TestForeignOriginIs403(t *testing.T) {
 func TestSecureCookieBehindHTTPSProxy(t *testing.T) {
 	d, _ := authDeps(t)
 	h := api.NewRouter(d)
-	rec := send(t, h, req{method: "POST", path: "/api/setup", body: `{"username":"salim","password":"long enough pw"}`,
+	rec := send(t, h, req{method: "POST", path: "/api/setup", body: `{"username":"salim","password":"long enough pw","code":"` + setupCode + `"}`,
 		headers: map[string]string{"X-Forwarded-Proto": "https"}})
 	if c := sessionCookie(t, rec); !c.Secure {
 		t.Fatal("cookie not Secure behind an HTTPS proxy")

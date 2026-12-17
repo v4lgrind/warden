@@ -118,7 +118,7 @@ func newSSOEnv(t *testing.T, extra string) *ssoEnv {
 	d.Settings = config.NewLive(loaded, nil)
 	d.OIDC = &auth.OIDC{HTTP: idp.srv.Client()}
 	e := &ssoEnv{h: api.NewRouter(d), idp: idp, d: d, live: d.Settings}
-	rec := send(t, e.h, req{method: "POST", path: "/api/setup", body: `{"username":"salim","password":"correct horse battery"}`})
+	rec := send(t, e.h, req{method: "POST", path: "/api/setup", body: `{"username":"salim","password":"correct horse battery","code":"` + setupCode + `"}`})
 	if rec.Code != 201 {
 		t.Fatalf("setup %d", rec.Code)
 	}

@@ -101,6 +101,15 @@ func run(ctx context.Context, environ []string, stderr io.Writer) error {
 		go svc.RunMods(ctx)
 	}
 
+	accounts := &auth.Store{DB: db}
+	var setupCode string
+	if need, err := accounts.NeedsSetup(ctx); err != nil {
+		return fmt.Errorf("database: %w", err)
+	} else if need {
+		setupCode = auth.NewSetupCode()
+		_, _ = fmt.Fprintf(stderr, "no admin account yet, create it in the web interface with this setup code: %s\n", setupCode)
+	}
+
 	ln, err := net.Listen("tcp", cfg.Config.Server.Listen)
 	if err != nil {
 		return err
@@ -109,7 +118,8 @@ func run(ctx context.Context, environ []string, stderr io.Writer) error {
 		Handler: api.NewRouter(api.Deps{
 			Version:      version,
 			Static:       web.DistFS(),
-			Auth:         &auth.Store{DB: db},
+			Auth:         accounts,
+			SetupCode:    setupCode,
 			Audit:        rec,
 			LoginLimiter: auth.NewLimiter(5, time.Minute),
 			Servers:      svc,
@@ -120,6 +130,7 @@ func run(ctx context.Context, environ []string, stderr io.Writer) error {
 			FlowKey:      auth.NewKey(),
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       2 * time.Minute,
 	}
 	_, _ = fmt.Fprintf(stderr, "listening on %s\n", ln.Addr())
 

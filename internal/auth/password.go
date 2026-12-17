@@ -3,6 +3,7 @@
 package auth
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/base64"
@@ -20,6 +21,26 @@ const (
 	argonKeyLen  = 32
 	saltLen      = 16
 )
+
+// hashSlots bounds the hashes computed at once: each takes 64 MiB, and anyone
+// who reaches the login page can ask for one.
+var hashSlots = make(chan struct{}, 2)
+
+func withHashSlot(ctx context.Context, f func() error) error {
+	select {
+	case hashSlots <- struct{}{}:
+		defer func() { <-hashSlots }()
+		return f()
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// verify is VerifyPassword within the hash slots.
+func verify(ctx context.Context, encoded, pw string) (ok bool, err error) {
+	err = withHashSlot(ctx, func() (err error) { ok, err = VerifyPassword(encoded, pw); return err })
+	return ok, err
+}
 
 var b64 = base64.RawStdEncoding
 

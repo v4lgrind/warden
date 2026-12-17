@@ -144,6 +144,8 @@
     "setup": {
       "title": "Welcome to Warden",
       "lead": "Create the admin account. It is the only account, so keep your password safe.",
+      "code": "Setup code",
+      "code_hint": "It is in Warden’s logs: docker compose logs warden",
       "submit": "Create account"
     },
     "login": {
@@ -161,6 +163,8 @@
     "rate_limited": "Too many attempts. Try again in a minute.",
     "password_too_short": "The password must be at least 10 characters.",
     "username_required": "Choose a username.",
+    "setup_code_invalid": "Wrong setup code. It changes each time Warden restarts: use the last one shown in its logs.",
+    "current_password_wrong": "Wrong current password.",
     "already_set_up": "The admin account already exists. Sign in.",
     "csrf_failed": "Request refused. Reload the page.",
     "unauthenticated": "Your session expired. Sign in again.",
@@ -619,6 +623,8 @@
         "setup": "Admin account created.",
         "login": "Signed in.",
         "login_failed": "Sign-in attempt refused.",
+        "password_change": "You changed your password.",
+        "logout_others": "You signed your other devices out.",
         "logout": "Signed out.",
         "oidc_login": "Signed in with SSO.",
         "oidc_link": "You linked your SSO account.",
@@ -886,6 +892,15 @@
     "restart_required": "Restart Warden to apply the listen address or the data folder.",
     "config_error_line": "warden.yaml was not reloaded (line {line}): {reason} Warden keeps the previous settings.",
     "config_error": "warden.yaml was not reloaded: {reason} Warden keeps the previous settings.",
+    "account": {
+      "title": "Account",
+      "lead": "Changing the password signs your other devices out.",
+      "current": "Current password",
+      "new": "New password",
+      "changed": "Password changed. Your other devices are signed out.",
+      "logout_others": "Sign out other devices",
+      "others_done": "Your other devices are signed out."
+    },
     "sso": {
       "title": "Sign-in",
       "lead": "Sign in with an OpenID Connect provider (Pocket ID…). The password always stays available.",
@@ -1009,6 +1024,7 @@
       },
       "server": {
         "listen_invalid": "The listen address is not valid.",
+        "trusted_proxies_invalid": "Trusted proxies must be IP addresses or networks separated by commas, for example 172.18.0.1, 10.0.0.0/8.",
         "public_url_invalid": "The public address must start with https:// (or http://), for example https://warden.example.org."
       },
       "data": {

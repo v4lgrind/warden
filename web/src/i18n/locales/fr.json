@@ -144,6 +144,8 @@
     "setup": {
       "title": "Bienvenue sur Warden",
       "lead": "Crée le compte administrateur. C'est le seul compte : garde bien ton mot de passe.",
+      "code": "Code d’installation",
+      "code_hint": "Il est dans les logs de Warden : docker compose logs warden",
       "submit": "Créer le compte"
     },
     "login": {
@@ -161,6 +163,8 @@
     "rate_limited": "Trop d’essais. Réessaie dans une minute.",
     "password_too_short": "Le mot de passe doit faire au moins 10 caractères.",
     "username_required": "Choisis un identifiant.",
+    "setup_code_invalid": "Code d’installation incorrect. Il change à chaque redémarrage de Warden : reprends le dernier affiché dans ses logs.",
+    "current_password_wrong": "Mot de passe actuel incorrect.",
     "already_set_up": "Le compte administrateur existe déjà. Connecte-toi.",
     "csrf_failed": "Requête refusée. Recharge la page.",
     "unauthenticated": "Ta session a expiré. Reconnecte-toi.",
@@ -619,6 +623,8 @@
         "setup": "Compte administrateur créé.",
         "login": "Connexion.",
         "login_failed": "Tentative de connexion refusée.",
+        "password_change": "Tu as changé ton mot de passe.",
+        "logout_others": "Tu as déconnecté tes autres appareils.",
         "logout": "Déconnexion.",
         "oidc_login": "Connexion par SSO.",
         "oidc_link": "Tu as lié ton compte SSO.",
@@ -886,6 +892,15 @@
     "restart_required": "Redémarre Warden pour appliquer l’adresse d’écoute ou le dossier des données.",
     "config_error_line": "warden.yaml n’a pas été rechargé (ligne {line}) : {reason} Warden garde les réglages précédents.",
     "config_error": "warden.yaml n’a pas été rechargé : {reason} Warden garde les réglages précédents.",
+    "account": {
+      "title": "Compte",
+      "lead": "Changer le mot de passe déconnecte tes autres appareils.",
+      "current": "Mot de passe actuel",
+      "new": "Nouveau mot de passe",
+      "changed": "Mot de passe changé. Tes autres appareils sont déconnectés.",
+      "logout_others": "Déconnecter les autres appareils",
+      "others_done": "Tes autres appareils sont déconnectés."
+    },
     "sso": {
       "title": "Connexion",
       "lead": "Connexion avec un fournisseur OpenID Connect (Pocket ID…). Le mot de passe reste toujours disponible.",
@@ -1009,6 +1024,7 @@
       },
       "server": {
         "listen_invalid": "L’adresse d’écoute n’est pas valide.",
+        "trusted_proxies_invalid": "Les proxys de confiance doivent être des adresses IP ou des réseaux séparés par des virgules, par exemple 172.18.0.1, 10.0.0.0/8.",
         "public_url_invalid": "L’adresse publique doit commencer par https:// (ou http://), par exemple https://warden.example.org."
       },
       "data": {

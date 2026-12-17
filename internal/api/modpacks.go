@@ -5,6 +5,7 @@ import (
 	"io"
 	"mime/multipart"
 	"net/http"
+	"time"
 
 	"warden/internal/servers"
 )
@@ -42,6 +43,7 @@ func (d Deps) handlePackVersions(w http.ResponseWriter, r *http.Request) {
 
 // filePart returns the "file" part of a multipart upload.
 func filePart(w http.ResponseWriter, r *http.Request) (*multipart.Part, bool) {
+	_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(uploadTimeout))
 	r.Body = http.MaxBytesReader(w, r.Body, maxUploadBody)
 	mr, err := r.MultipartReader()
 	if err != nil {

@@ -60,6 +60,10 @@ func (d Deps) handleVitals(w http.ResponseWriter, r *http.Request) {
 		case <-ctx.Done():
 			return
 		case <-ping.C:
+			if d.sessionEnded(ctx, r) {
+				_ = conn.Close(closeUnauthenticated, "session ended")
+				return
+			}
 			if conn.Ping(ctx) != nil {
 				return
 			}

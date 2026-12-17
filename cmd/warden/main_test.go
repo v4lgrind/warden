@@ -44,8 +44,10 @@ func TestRunServesHealth(t *testing.T) {
 	}()
 
 	var addr string
+	var setupCode bool
 	sc := bufio.NewScanner(pr)
 	for sc.Scan() {
+		setupCode = setupCode || strings.Contains(sc.Text(), "setup code: ")
 		if a, ok := strings.CutPrefix(sc.Text(), "listening on "); ok {
 			addr = a
 			break
@@ -54,6 +56,9 @@ func TestRunServesHealth(t *testing.T) {
 	go func() { _, _ = io.Copy(io.Discard, pr) }()
 	if addr == "" {
 		t.Fatalf("no listening line; run returned %v", <-done)
+	}
+	if !setupCode {
+		t.Fatal("a fresh Warden did not print its setup code")
 	}
 
 	resp, err := http.Get("http://" + addr + "/api/health")

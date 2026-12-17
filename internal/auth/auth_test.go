@@ -173,3 +173,92 @@ func TestLimiter(t *testing.T) {
 		t.Fatal("refused after the window")
 	}
 }
+
+func TestLimiterUndo(t *testing.T) {
+	l := auth.NewLimiter(1, time.Minute)
+	if !l.Allow("a") {
+		t.Fatal("first refused")
+	}
+	l.Undo("a")
+	if !l.Allow("a") {
+		t.Fatal("refused after Undo")
+	}
+	if l.Allow("a") {
+		t.Fatal("limit lost after Undo")
+	}
+	l.Undo("never seen") // must not panic
+}
+
+// However often it is used, a session ends 90 days after signing in.
+func TestSessionHasAnAbsoluteEnd(t *testing.T) {
+	s, c, _ := newStore(t)
+	ctx := context.Background()
+	_ = s.CreateAdmin(ctx, "salim", "long enough pw")
+	token, _, _ := s.Login(ctx, "salim", "long enough pw")
+	start := c.now()
+	for range 4 { // days 20, 40, 60, 80: used, so renewed
+		c.advance(20 * 24 * time.Hour)
+		_, renewed, err := s.Authenticate(ctx, token)
+		if err != nil || renewed == nil {
+			t.Fatalf("at %s: renewed=%v err=%v", c.now().Sub(start), renewed, err)
+		}
+		if end := start.Add(auth.SessionMaxAge); renewed.After(end) {
+			t.Fatalf("renewed until %s, past the end %s", renewed, end)
+		}
+	}
+	c.advance(11 * 24 * time.Hour)
+	if _, _, err := s.Authenticate(ctx, token); !errors.Is(err, auth.ErrInvalidSession) {
+		t.Fatalf("day 91: err = %v", err)
+	}
+}
+
+func TestChangePassword(t *testing.T) {
+	s, _, _ := newStore(t)
+	ctx := context.Background()
+	_ = s.CreateAdmin(ctx, "salim", "long enough pw")
+	mine, _, _ := s.Login(ctx, "salim", "long enough pw")
+	other, _, _ := s.Login(ctx, "salim", "long enough pw")
+	u, _, _ := s.Authenticate(ctx, mine)
+
+	if err := s.ChangePassword(ctx, u.ID, "wrong wrong wrong", "another long pw", mine); !errors.Is(err, auth.ErrInvalidCredentials) {
+		t.Fatalf("wrong current: %v", err)
+	}
+	if err := s.ChangePassword(ctx, u.ID, "long enough pw", "short", mine); !errors.Is(err, auth.ErrWeakPassword) {
+		t.Fatalf("weak: %v", err)
+	}
+	if err := s.Check(ctx, other); err != nil {
+		t.Fatalf("a refused change signed the other session out: %v", err)
+	}
+	if err := s.ChangePassword(ctx, u.ID, "long enough pw", "another long pw", mine); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Check(ctx, mine); err != nil {
+		t.Fatalf("own session: %v", err)
+	}
+	if err := s.Check(ctx, other); !errors.Is(err, auth.ErrInvalidSession) {
+		t.Fatalf("other session survived: %v", err)
+	}
+	if _, _, err := s.Login(ctx, "salim", "long enough pw"); !errors.Is(err, auth.ErrInvalidCredentials) {
+		t.Fatalf("old password: %v", err)
+	}
+	if _, _, err := s.Login(ctx, "salim", "another long pw"); err != nil {
+		t.Fatalf("new password: %v", err)
+	}
+}
+
+// Check looks at a session without extending it: an open console would
+// otherwise renew it forever.
+func TestCheckDoesNotRenew(t *testing.T) {
+	s, c, _ := newStore(t)
+	ctx := context.Background()
+	_ = s.CreateAdmin(ctx, "salim", "long enough pw")
+	token, _, _ := s.Login(ctx, "salim", "long enough pw")
+	c.advance(29 * 24 * time.Hour)
+	if err := s.Check(ctx, token); err != nil {
+		t.Fatal(err)
+	}
+	c.advance(2 * 24 * time.Hour)
+	if err := s.Check(ctx, token); !errors.Is(err, auth.ErrInvalidSession) {
+		t.Fatalf("err = %v", err)
+	}
+}

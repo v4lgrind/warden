@@ -201,6 +201,7 @@ func TestValidationOfOtherValues(t *testing.T) {
 		{"journal:\n  retention_days: 0\n", "journal.retention_days", "journal.retention_invalid", 2},
 		// Without a scheme, every link Warden builds (SSO return, notifications) breaks.
 		{"server:\n  public_url: warden.example.org\n", "server.public_url", "server.public_url_invalid", 2},
+		{"server:\n  trusted_proxies: 10.0.0.0/8, caddy\n", "server.trusted_proxies", "server.trusted_proxies_invalid", 2},
 	}
 	for _, c := range cases {
 		t.Run(c.path, func(t *testing.T) {

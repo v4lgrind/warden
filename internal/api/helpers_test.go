@@ -34,8 +34,12 @@ func authDeps(t *testing.T) (api.Deps, *sql.DB) {
 		Auth:         &auth.Store{DB: db},
 		Audit:        &audit.Recorder{DB: db},
 		LoginLimiter: auth.NewLimiter(5, time.Minute),
+		SetupCode:    setupCode,
 	}, db
 }
+
+// setupCode is what Warden printed at start, in the tests.
+const setupCode = "ABCD-EFGH-JKLM"
 
 type req struct {
 	method, path, body string
@@ -83,7 +87,7 @@ func sessionCookie(t *testing.T, rec *httptest.ResponseRecorder) *http.Cookie {
 // setupAdmin creates the admin and returns its session cookie.
 func setupAdmin(t *testing.T, h http.Handler) *http.Cookie {
 	t.Helper()
-	rec := send(t, h, req{method: "POST", path: "/api/setup", body: `{"username":"salim","password":"long enough pw"}`})
+	rec := send(t, h, req{method: "POST", path: "/api/setup", body: `{"username":"salim","password":"long enough pw","code":"` + setupCode + `"}`})
 	if rec.Code != 201 {
 		t.Fatalf("setup: %d %s", rec.Code, rec.Body)
 	}

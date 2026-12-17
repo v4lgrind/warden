@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { getSettings, type WardenSettings } from '@/api/wardenSettings'
 import { useSettingsError } from '@/composables/settingsError'
+import AccountSettings from '@/components/settings/AccountSettings.vue'
 import GeneralSettings from '@/components/settings/GeneralSettings.vue'
 import NotificationSettings from '@/components/settings/NotificationSettings.vue'
 import SsoSettings from '@/components/settings/SsoSettings.vue'
@@ -47,6 +48,7 @@ const configError = computed(() => {
     <template v-if="settings">
       <p v-if="settings.restartRequired" class="banner" role="status" data-test="restart-required">{{ $t('settings.restart_required') }}</p>
       <p v-if="configError" class="banner bad" role="alert" data-test="config-error">{{ configError }}</p>
+      <AccountSettings />
       <SsoSettings :settings="settings" :message="ssoMessage" @saved="settings = $event" />
       <NotificationSettings :settings="settings" @saved="settings = $event" />
       <GeneralSettings :settings="settings" @saved="settings = $event" />

@@ -16,6 +16,8 @@ import (
 const (
 	// SessionTTL is how long a session lives without use.
 	SessionTTL = 30 * 24 * time.Hour
+	// SessionMaxAge is how long a session lives however often it is used.
+	SessionMaxAge = 90 * 24 * time.Hour
 	// renewAfter limits session renewals (and cookie rewrites) to once a day.
 	renewAfter = 24 * time.Hour
 	// MinPasswordLen is the minimum admin password length, in characters.
@@ -77,8 +79,8 @@ func (s *Store) CreateAdmin(ctx context.Context, username, pw string) error {
 	} else if !need {
 		return ErrAlreadySetUp
 	}
-	hash, err := hashPassword(pw)
-	if err != nil {
+	var hash string
+	if err := withHashSlot(ctx, func() (err error) { hash, err = hashPassword(pw); return err }); err != nil {
 		return err
 	}
 	// The NOT EXISTS guard makes concurrent setups race-safe: only one row lands.
@@ -104,13 +106,15 @@ func (s *Store) Login(ctx context.Context, username, pw string) (string, time.Ti
 		strings.TrimSpace(username)).Scan(&id, &hash)
 	if errors.Is(err, sql.ErrNoRows) {
 		// Spend the same time as a real check so usernames can't be probed by timing.
-		_, _ = VerifyPassword(dummyHash, pw)
+		if _, err := verify(ctx, dummyHash, pw); err != nil {
+			return "", time.Time{}, err
+		}
 		return "", time.Time{}, ErrInvalidCredentials
 	}
 	if err != nil {
 		return "", time.Time{}, err
 	}
-	ok, err := VerifyPassword(hash, pw)
+	ok, err := verify(ctx, hash, pw)
 	if err != nil {
 		return "", time.Time{}, err
 	}
@@ -142,37 +146,98 @@ func (s *Store) newSession(ctx context.Context, id int64) (string, time.Time, er
 // more than a day ago, it is extended and the new expiry is returned so the
 // caller can refresh the cookie.
 func (s *Store) Authenticate(ctx context.Context, token string) (User, *time.Time, error) {
-	var u User
-	var expStr, renewedStr string
-	err := s.DB.QueryRowContext(ctx,
-		`SELECT u.id, u.username, s.expires_at, s.renewed_at
-		 FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`,
-		hashToken(token)).Scan(&u.ID, &u.Username, &expStr, &renewedStr)
-	if errors.Is(err, sql.ErrNoRows) {
-		return User{}, nil, ErrInvalidSession
-	}
+	u, renewed, end, err := s.session(ctx, token)
 	if err != nil {
 		return User{}, nil, err
 	}
-	exp, err1 := time.Parse(time.RFC3339Nano, expStr)
-	renewed, err2 := time.Parse(time.RFC3339Nano, renewedStr)
-	if err := errors.Join(err1, err2); err != nil {
-		return User{}, nil, err
-	}
 	now := s.now()
-	if !now.Before(exp) {
-		_, _ = s.DB.ExecContext(ctx, `DELETE FROM sessions WHERE token_hash = ?`, hashToken(token))
-		return User{}, nil, ErrInvalidSession
-	}
 	if now.Sub(renewed) < renewAfter {
 		return u, nil, nil
 	}
 	newExp := now.Add(SessionTTL)
+	if newExp.After(end) {
+		newExp = end
+	}
 	if _, err := s.DB.ExecContext(ctx, `UPDATE sessions SET expires_at = ?, renewed_at = ? WHERE token_hash = ?`,
 		ts(newExp), ts(now), hashToken(token)); err != nil {
 		return User{}, nil, err
 	}
 	return u, &newExp, nil
+}
+
+// Check reports whether a session is still open, without extending it: an
+// open WebSocket asks again and again, and must not keep its session alive.
+func (s *Store) Check(ctx context.Context, token string) error {
+	_, _, _, err := s.session(ctx, token)
+	return err
+}
+
+// session reads a live session: its user, when it was last renewed, and the
+// date it ends whatever happens. An expired one is deleted.
+func (s *Store) session(ctx context.Context, token string) (u User, renewed, end time.Time, err error) {
+	var createdStr, expStr, renewedStr string
+	err = s.DB.QueryRowContext(ctx,
+		`SELECT u.id, u.username, s.created_at, s.expires_at, s.renewed_at
+		 FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`,
+		hashToken(token)).Scan(&u.ID, &u.Username, &createdStr, &expStr, &renewedStr)
+	if errors.Is(err, sql.ErrNoRows) {
+		return User{}, time.Time{}, time.Time{}, ErrInvalidSession
+	}
+	if err != nil {
+		return User{}, time.Time{}, time.Time{}, err
+	}
+	created, err1 := time.Parse(time.RFC3339Nano, createdStr)
+	exp, err2 := time.Parse(time.RFC3339Nano, expStr)
+	renewed, err3 := time.Parse(time.RFC3339Nano, renewedStr)
+	if err := errors.Join(err1, err2, err3); err != nil {
+		return User{}, time.Time{}, time.Time{}, err
+	}
+	end = created.Add(SessionMaxAge)
+	if now := s.now(); !now.Before(exp) || !now.Before(end) {
+		_, _ = s.DB.ExecContext(ctx, `DELETE FROM sessions WHERE token_hash = ?`, hashToken(token))
+		return User{}, time.Time{}, time.Time{}, ErrInvalidSession
+	}
+	return u, renewed, end, nil
+}
+
+// ChangePassword replaces the password after checking the current one, and
+// closes every session but the one holding keep.
+func (s *Store) ChangePassword(ctx context.Context, userID int64, current, pw, keep string) error {
+	if utf8.RuneCountInString(pw) < MinPasswordLen {
+		return ErrWeakPassword
+	}
+	var hash string
+	if err := s.DB.QueryRowContext(ctx, `SELECT password_hash FROM users WHERE id = ?`, userID).Scan(&hash); err != nil {
+		return err
+	}
+	if ok, err := verify(ctx, hash, current); err != nil {
+		return err
+	} else if !ok {
+		return ErrInvalidCredentials
+	}
+	if err := withHashSlot(ctx, func() (err error) { hash, err = hashPassword(pw); return err }); err != nil {
+		return err
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `UPDATE users SET password_hash = ? WHERE id = ?`, hash, userID); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, logoutOthers, userID, hashToken(keep)); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+const logoutOthers = `DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?`
+
+// LogoutOthers closes every session of the user but the one holding keep.
+func (s *Store) LogoutOthers(ctx context.Context, userID int64, keep string) error {
+	_, err := s.DB.ExecContext(ctx, logoutOthers, userID, hashToken(keep))
+	return err
 }
 
 // Logout deletes the session server-side, so a copied cookie stops working.
