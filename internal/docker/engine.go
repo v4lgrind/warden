@@ -27,6 +27,18 @@ type ContainerSpec struct {
 	Health        *HealthSpec // nil keeps the image's healthcheck
 }
 
+// What every Minecraft container is created with. The image starts as root to
+// hand /data over to the server's user, then drops to it: it keeps only the
+// capabilities that takes, and can gain none.
+var (
+	securityOpt = []string{"no-new-privileges:true"}
+	capDrop     = []string{"ALL"}
+	capAdd      = []string{"CHOWN", "DAC_OVERRIDE", "FOWNER", "KILL", "SETGID", "SETUID"}
+)
+
+// pidsLimit stops a fork bomb; a large modded server uses a few hundred threads.
+const pidsLimit int64 = 4096
+
 // HealthSpec overrides the image healthcheck.
 type HealthSpec struct {
 	Cmd         []string // e.g. {"CMD-SHELL", "mc-health"}
@@ -41,6 +53,7 @@ type State struct {
 	Health                string // "", "starting", "healthy", "unhealthy"
 	ExitCode              int
 	OOMKilled             bool
+	Hardened              bool // created with the restrictions above
 	StartedAt, FinishedAt time.Time
 }
 

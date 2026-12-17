@@ -60,8 +60,16 @@ func TestMobyLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	st, err := e.Inspect(ctx, name)
-	if err != nil || !st.Exists || !st.Running {
+	if err != nil || !st.Exists || !st.Running || !st.Hardened {
 		t.Fatalf("state = %+v err = %v", st, err)
+	}
+	// What the kernel really applies: no new privileges, six capabilities.
+	status, err := e.Exec(ctx, name, "cat", "/proc/1/status")
+	if err != nil || !strings.Contains(status, "NoNewPrivs:\t1") || !strings.Contains(status, "CapBnd:\t00000000000000eb") {
+		t.Fatalf("status = %s err = %v", status, err)
+	}
+	if pids, err := e.Exec(ctx, name, "cat", "/sys/fs/cgroup/pids.max"); err != nil || pids != "4096\n" {
+		t.Fatalf("pids.max = %q err = %v", pids, err)
 	}
 
 	var logs string

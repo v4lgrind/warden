@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -66,11 +67,16 @@ func (m *moby) Create(ctx context.Context, s ContainerSpec) error {
 			StartPeriod: s.Health.StartPeriod, Retries: s.Health.Retries,
 		}
 	}
+	pids := pidsLimit
 	host := &container.HostConfig{
+		SecurityOpt:  securityOpt,
+		CapDrop:      capDrop,
+		CapAdd:       capAdd,
 		PortBindings: network.PortMap{port: {{HostPort: strconv.Itoa(s.HostPort)}}},
 		Binds:        binds(s),
 	}
 	host.Memory = int64(s.MemoryLimitMB) * 1024 * 1024
+	host.PidsLimit = &pids
 	_, err = m.c.ContainerCreate(ctx, client.ContainerCreateOptions{Name: s.Name, Config: cfg, HostConfig: host})
 	return err
 }
@@ -114,6 +120,9 @@ func (m *moby) Inspect(ctx context.Context, name string) (State, error) {
 		return State{}, err
 	}
 	st := State{Exists: true}
+	if h := res.Container.HostConfig; h != nil {
+		st.Hardened = slices.Equal(h.SecurityOpt, securityOpt)
+	}
 	if s := res.Container.State; s != nil {
 		st.Running = s.Running
 		st.ExitCode = s.ExitCode
