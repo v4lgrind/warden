@@ -133,7 +133,7 @@ The Warden instance's configuration lives in a **YAML file**, `WARDEN_DATA_DIR/w
   - Writing is atomic (temporary file, then `rename`), and a `server.properties.bak` copy of the previous version is kept.
   - If the file changed on disk since the form was opened (Minecraft rewrites it on start), Warden detects the conflict, reads the file again and re-applies only the user's changes.
 - The same rules apply to Paper and Spigot YAML (`Node` API of `yaml.v3`).
-- **Paper / Spigot:** form for the main settings of `paper-global.yml`, `paper-world-defaults.yml`, `spigot.yml` and `bukkit.yml` (view/simulation distance, anti-xray, entity limits…).
+- **Paper / Spigot:** form for the main settings of `paper-world-defaults.yml`, `spigot.yml` and `bukkit.yml` (anti-xray, entity limits, redstone engine…). Paper 26.4 moved the last two into `paper-world-defaults.yml`: the form follows the files present on disk.
 - **Lists:** whitelist, ops and bans (players and IPs) edited as lists. Name → UUID resolution goes through the Mojang API.
 - **Fallback editor** for mod and plugin configuration files (YAML, TOML, JSON), with a syntax check before saving.
 - Changes that need a restart are flagged by a "Restart to apply" banner.

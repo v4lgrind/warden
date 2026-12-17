@@ -75,14 +75,16 @@
   "type": "bool",
   "default": "false",
   "category": "players",
-  "advanced": true
+  "advanced": true,
+  "minVersion": "1.18"
  },
  {
   "key": "enforce-secure-profile",
   "type": "bool",
   "default": "true",
   "category": "players",
-  "advanced": true
+  "advanced": true,
+  "minVersion": "1.19"
  },
  {
   "key": "prevent-proxy-connections",
@@ -104,6 +106,7 @@
   "default": "10",
   "category": "players",
   "advanced": true,
+  "minVersion": "26.2",
   "min": 0
  },
  {
@@ -112,6 +115,7 @@
   "default": "10",
   "category": "players",
   "advanced": true,
+  "minVersion": "26.2",
   "min": 0
  },
  {
@@ -162,6 +166,7 @@
   "default": "60",
   "category": "gameplay",
   "advanced": false,
+  "minVersion": "1.21.2",
   "min": -1
  },
  {
@@ -225,6 +230,7 @@
   "default": "vanilla",
   "category": "world",
   "advanced": true,
+  "minVersion": "1.19.3",
   "worldgen": true
  },
  {
@@ -233,6 +239,7 @@
   "default": "",
   "category": "world",
   "advanced": true,
+  "minVersion": "1.19.3",
   "worldgen": true
  },
  {
@@ -241,6 +248,7 @@
   "default": "deflate",
   "category": "world",
   "advanced": true,
+  "minVersion": "1.20.5",
   "values": [
    "deflate",
    "lz4",
@@ -281,14 +289,16 @@
   "type": "bool",
   "default": "false",
   "category": "display",
-  "advanced": true
+  "advanced": true,
+  "minVersion": "1.21.9"
  },
  {
   "key": "bug-report-link",
   "type": "string",
   "default": "",
   "category": "display",
-  "advanced": true
+  "advanced": true,
+  "minVersion": "1.21"
  },
  {
   "key": "status-contact-details",
@@ -303,7 +313,8 @@
   "type": "bool",
   "default": "true",
   "category": "display",
-  "advanced": true
+  "advanced": true,
+  "minVersion": "1.20.2"
  },
  {
   "key": "view-distance",
@@ -320,6 +331,7 @@
   "default": "10",
   "category": "performance",
   "advanced": false,
+  "minVersion": "1.18",
   "min": 3,
   "max": 32
  },
@@ -353,7 +365,8 @@
   "type": "int",
   "default": "1000000",
   "category": "performance",
-  "advanced": true
+  "advanced": true,
+  "minVersion": "1.19"
  },
  {
   "key": "use-native-transport",
@@ -381,21 +394,24 @@
   "type": "string",
   "default": "",
   "category": "resourcepack",
-  "advanced": true
+  "advanced": true,
+  "minVersion": "1.20.3"
  },
  {
   "key": "require-resource-pack",
   "type": "bool",
   "default": "false",
   "category": "resourcepack",
-  "advanced": true
+  "advanced": true,
+  "minVersion": "1.17"
  },
  {
   "key": "resource-pack-prompt",
   "type": "string",
   "default": "",
   "category": "resourcepack",
-  "advanced": true
+  "advanced": true,
+  "minVersion": "1.17"
  },
  {
   "key": "server-port",
@@ -476,7 +492,8 @@
   "type": "bool",
   "default": "false",
   "category": "network",
-  "advanced": true
+  "advanced": true,
+  "minVersion": "1.20.5"
  },
  {
   "key": "allowed-connection-ids",
@@ -515,6 +532,7 @@
   "default": "0",
   "category": "network",
   "advanced": true,
+  "minVersion": "1.21.2",
   "min": 0,
   "max": 1
  },
@@ -523,14 +541,16 @@
   "type": "bool",
   "default": "false",
   "category": "management",
-  "advanced": true
+  "advanced": true,
+  "minVersion": "1.21.9"
  },
  {
   "key": "management-server-host",
   "type": "string",
   "default": "localhost",
   "category": "management",
-  "advanced": true
+  "advanced": true,
+  "minVersion": "1.21.9"
  },
  {
   "key": "management-server-port",
@@ -538,6 +558,7 @@
   "default": "0",
   "category": "management",
   "advanced": true,
+  "minVersion": "1.21.9",
   "min": 0,
   "max": 65535
  },
@@ -547,6 +568,7 @@
   "default": "",
   "category": "management",
   "advanced": true,
+  "minVersion": "1.21.9",
   "secret": true
  },
  {
@@ -554,14 +576,16 @@
   "type": "bool",
   "default": "true",
   "category": "management",
-  "advanced": true
+  "advanced": true,
+  "minVersion": "1.21.9"
  },
  {
   "key": "management-server-tls-keystore",
   "type": "string",
   "default": "",
   "category": "management",
-  "advanced": true
+  "advanced": true,
+  "minVersion": "1.21.9"
  },
  {
   "key": "management-server-tls-keystore-password",
@@ -569,6 +593,7 @@
   "default": "",
   "category": "management",
   "advanced": true,
+  "minVersion": "1.21.9",
   "secret": true
  },
  {
@@ -576,7 +601,8 @@
   "type": "string",
   "default": "",
   "category": "management",
-  "advanced": true
+  "advanced": true,
+  "minVersion": "1.21.11"
  },
  {
   "key": "status-heartbeat-interval",
@@ -584,6 +610,7 @@
   "default": "0",
   "category": "management",
   "advanced": true,
+  "minVersion": "1.21.9",
   "min": 0
  }
 ]

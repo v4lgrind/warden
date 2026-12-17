@@ -42,6 +42,50 @@ func TestSchemaHidesFutureKeys(t *testing.T) {
 	}
 }
 
+// First release whose --initSettings writes each key, read from the real server
+// jars (1.16.5 to 26.4). An older server ignores the key: it must not be offered.
+func TestSchemaHidesKeysTheVersionIgnores(t *testing.T) {
+	for _, c := range []struct {
+		before, first string
+		keys          []string
+	}{
+		{"1.16.5", "1.17", []string{"require-resource-pack", "resource-pack-prompt"}},
+		{"1.17.1", "1.18", []string{"hide-online-players", "simulation-distance"}},
+		{"1.18.2", "1.19", []string{"enforce-secure-profile", "max-chained-neighbor-updates"}},
+		{"1.19.2", "1.19.3", []string{"initial-enabled-packs", "initial-disabled-packs"}},
+		{"1.20.1", "1.20.2", []string{"log-ips"}},
+		{"1.20.2", "1.20.3", []string{"resource-pack-id"}},
+		{"1.20.4", "1.20.5", []string{"accepts-transfers", "region-file-compression"}},
+		{"1.20.6", "1.21", []string{"bug-report-link"}},
+		{"1.21.1", "1.21.2", []string{"pause-when-empty-seconds", "text-filtering-version"}},
+		{"1.21.8", "1.21.9", []string{"enable-code-of-conduct", "management-server-enabled", "management-server-host", "management-server-port",
+			"management-server-secret", "management-server-tls-enabled", "management-server-tls-keystore",
+			"management-server-tls-keystore-password", "status-heartbeat-interval"}},
+		{"1.21.10", "1.21.11", []string{"management-server-allowed-origins"}},
+		{"26.1.2", "26.2", []string{"chat-spam-threshold-seconds", "command-spam-threshold-seconds"}},
+	} {
+		before, first := keysOf(mcconfig.Schema(c.before)), keysOf(mcconfig.Schema(c.first))
+		for _, k := range c.keys {
+			if _, ok := before[k]; ok {
+				t.Errorf("%s offered for %s, which ignores it", k, c.before)
+			}
+			if _, ok := first[k]; !ok {
+				t.Errorf("%s missing for %s", k, c.first)
+			}
+		}
+	}
+}
+
+func TestSchemaUsesTheOldWorldTypeNames(t *testing.T) {
+	old := keysOf(mcconfig.Schema("1.18.2"))["level-type"]
+	if old.Default != "default" || mcconfig.Validate(old, "largeBiomes") != nil || mcconfig.Validate(old, "minecraft:flat") == nil {
+		t.Fatalf("1.18.2: %+v", old)
+	}
+	if f := keysOf(mcconfig.Schema("1.19"))["level-type"]; f.Default != "minecraft:normal" || mcconfig.Validate(f, "minecraft:flat") != nil {
+		t.Fatalf("1.19: %+v", f)
+	}
+}
+
 func TestCompareVersions(t *testing.T) {
 	for _, c := range []struct {
 		a, b string

@@ -32,10 +32,14 @@ func worldProperties(version string, world map[string]string) (*mcconfig.Propert
 		if !slices.Contains(WorldOptions, k) || i < 0 {
 			return nil, FieldError{"world." + k, "config.not_allowed"}
 		}
-		if err := mcconfig.Validate(fields[i], world[k]); err != nil {
+		v := world[k]
+		if k == "level-type" {
+			v = mcconfig.WorldType(version, v)
+		}
+		if err := mcconfig.Validate(fields[i], v); err != nil {
 			return nil, FieldError{"world." + k, err.Error()}
 		}
-		p.Set(k, world[k])
+		p.Set(k, v)
 	}
 	return p, nil
 }

@@ -26,6 +26,9 @@ type Field struct {
 	// Secret values are never sent to the browser.
 	Secret     bool   `json:"secret,omitempty"`
 	MinVersion string `json:"minVersion,omitempty"`
+	// Replaces is the key a Paper setting had before: while the old one is on
+	// disk, it is the one Paper reads.
+	Replaces string `json:"replaces,omitempty"`
 }
 
 //go:embed serverprops.json
@@ -48,7 +51,9 @@ var (
 )
 
 // PaperSchema returns the main Paper, Spigot and Bukkit settings. Each key is
-// "<file>:<dotted.yaml.path>", e.g. "bukkit.yml:spawn-limits.monsters".
+// "<file>:<dotted.yaml.path>", e.g. "bukkit.yml:spawn-limits.monsters". Paper
+// 26.4 merged bukkit.yml and spigot.yml into its own files: a setting that moved
+// is listed under both keys, the new one naming the key it Replaces.
 func PaperSchema() []Field { return slices.Clone(paperFields) }
 
 // SplitPaperKey splits a Paper setting key into its file and YAML path.
@@ -57,10 +62,28 @@ func SplitPaperKey(key string) (string, []string) {
 	return file, strings.Split(path, ".")
 }
 
+// oldWorldTypes are the names Minecraft gave the world types before 1.19. It
+// takes any other name for a normal world.
+var oldWorldTypes = map[string]string{
+	"minecraft:normal": "default", "minecraft:flat": "flat",
+	"minecraft:large_biomes": "largeBiomes", "minecraft:amplified": "amplified",
+}
+
+// WorldType returns the name mcVersion gives to a level-type of the schema.
+func WorldType(mcVersion, value string) string {
+	if old, ok := oldWorldTypes[value]; ok && CompareVersions(mcVersion, "1.19") < 0 {
+		return old
+	}
+	return value
+}
+
 // Schema returns the server.properties fields that exist in mcVersion.
 func Schema(mcVersion string) []Field {
 	out := make([]Field, 0, len(allFields))
 	for _, f := range allFields {
+		if f.Key == "level-type" && CompareVersions(mcVersion, "1.19") < 0 {
+			f.Default, f.Values = "default", []string{"default", "flat", "largeBiomes", "amplified"}
+		}
 		if f.MinVersion == "" || CompareVersions(mcVersion, f.MinVersion) >= 0 {
 			out = append(out, f)
 		}

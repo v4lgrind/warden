@@ -104,7 +104,11 @@
         "minecraft:flat": "Plat",
         "minecraft:large_biomes": "Grands biomes",
         "minecraft:amplified": "Amplifié",
-        "minecraft:single_biome_surface": "Biome unique"
+        "minecraft:single_biome_surface": "Biome unique",
+        "default": "Normal",
+        "flat": "Plat",
+        "largeBiomes": "Grands biomes",
+        "amplified": "Amplifié"
       }
     },
     "generate-structures": {
@@ -158,7 +162,7 @@
     },
     "enable-code-of-conduct": {
       "label": "Code de conduite",
-      "help": "Charge les fichiers du dossier codeofconduct."
+      "help": "Charge les fichiers du dossier codeofconduct. Le créer d'abord : sans lui, le serveur ne démarre pas."
     },
     "bug-report-link": {
       "label": "Lien de signalement",
@@ -218,7 +222,7 @@
     },
     "resource-pack-prompt": {
       "label": "Message du pack",
-      "help": "Texte affiché quand le pack est demandé."
+      "help": "Texte affiché quand le pack est demandé. Un composant de texte JSON est aussi accepté."
     },
     "server-port": {
       "label": "Port du serveur",
@@ -226,7 +230,7 @@
     },
     "server-ip": {
       "label": "Adresse d'écoute",
-      "help": "À laisser vide dans un conteneur."
+      "help": "À laisser vide : toute autre adresse rend le serveur injoignable."
     },
     "enable-rcon": {
       "label": "RCON",
@@ -246,11 +250,11 @@
     },
     "broadcast-console-to-ops": {
       "label": "Relayer la console aux opérateurs",
-      "help": "Les opérateurs voient les commandes de la console."
+      "help": "Les opérateurs voient les commandes de la console du serveur. Celles de Warden passent par RCON : voir le réglage précédent."
     },
     "enable-query": {
       "label": "Protocole Query",
-      "help": "Expose des informations via le protocole query (UDP)."
+      "help": "Expose des informations via le protocole query (UDP). Warden n'ouvre que le port du jeu : seuls les autres conteneurs du même réseau Docker y accèdent."
     },
     "query.port": {
       "label": "Port Query",
@@ -282,7 +286,7 @@
     },
     "management-server-enabled": {
       "label": "Protocole de gestion",
-      "help": "Active le protocole de gestion du serveur Minecraft."
+      "help": "Active le protocole de gestion du serveur Minecraft. Warden n'ouvre que le port du jeu : seuls les autres conteneurs du même réseau Docker y accèdent."
     },
     "management-server-host": {
       "label": "Hôte de gestion",
@@ -298,7 +302,7 @@
     },
     "management-server-tls-enabled": {
       "label": "TLS de gestion",
-      "help": "Chiffre le protocole de gestion."
+      "help": "Chiffre le protocole de gestion. Sans keystore, un serveur dont le protocole de gestion est activé ne démarre pas."
     },
     "management-server-tls-keystore": {
       "label": "Keystore TLS",
@@ -322,7 +326,15 @@
       "label": "Limite de monstres",
       "help": "Monstres max par joueur."
     },
+    "config/paper-world-defaults.yml:entities.spawning.spawn-limits.monster": {
+      "label": "Limite de monstres",
+      "help": "Monstres max par joueur."
+    },
     "bukkit.yml:spawn-limits.animals": {
+      "label": "Limite d'animaux",
+      "help": "Animaux max par joueur."
+    },
+    "config/paper-world-defaults.yml:entities.spawning.spawn-limits.creature": {
       "label": "Limite d'animaux",
       "help": "Animaux max par joueur."
     },
@@ -330,7 +342,15 @@
       "label": "Limite d'animaux aquatiques",
       "help": "Créatures aquatiques max par joueur."
     },
+    "config/paper-world-defaults.yml:entities.spawning.spawn-limits.water_creature": {
+      "label": "Limite d'animaux aquatiques",
+      "help": "Créatures aquatiques max par joueur."
+    },
     "bukkit.yml:spawn-limits.ambient": {
+      "label": "Limite d'ambiance",
+      "help": "Chauves-souris max par joueur."
+    },
+    "config/paper-world-defaults.yml:entities.spawning.spawn-limits.ambient": {
       "label": "Limite d'ambiance",
       "help": "Chauves-souris max par joueur."
     },
@@ -338,7 +358,15 @@
       "label": "Fréquence d'apparition des monstres",
       "help": "Ticks entre deux tentatives (plus grand = moins de calcul)."
     },
+    "config/paper-world-defaults.yml:entities.spawning.ticks-per-spawn.monster": {
+      "label": "Fréquence d'apparition des monstres",
+      "help": "Ticks entre deux tentatives (plus grand = moins de calcul)."
+    },
     "spigot.yml:world-settings.default.mob-spawn-range": {
+      "label": "Portée d'apparition",
+      "help": "Rayon en chunks où les monstres apparaissent."
+    },
+    "config/paper-world-defaults.yml:entities.spawning.mob-spawn-range": {
       "label": "Portée d'apparition",
       "help": "Rayon en chunks où les monstres apparaissent."
     },
@@ -350,11 +378,23 @@
       "label": "Activation des monstres",
       "help": "Distance en blocs où les monstres sont actifs."
     },
+    "config/paper-world-defaults.yml:entities.activation-range.monsters": {
+      "label": "Activation des monstres",
+      "help": "Distance en blocs où les monstres sont actifs."
+    },
     "spigot.yml:world-settings.default.entity-activation-range.animals": {
       "label": "Activation des animaux",
       "help": "Distance en blocs où les animaux sont actifs."
     },
+    "config/paper-world-defaults.yml:entities.activation-range.animals": {
+      "label": "Activation des animaux",
+      "help": "Distance en blocs où les animaux sont actifs."
+    },
     "spigot.yml:world-settings.default.merge-radius.item": {
+      "label": "Fusion des objets au sol",
+      "help": "Rayon de fusion des objets identiques (réduit le lag)."
+    },
+    "config/paper-world-defaults.yml:entities.behavior.merge-radius.item": {
       "label": "Fusion des objets au sol",
       "help": "Rayon de fusion des objets identiques (réduit le lag)."
     },
