@@ -99,6 +99,39 @@ func TestUpdateConfigOnlyChangesGivenKeys(t *testing.T) {
 	}
 }
 
+// Minecraft reads the prompt as a JSON text and drops anything else.
+func TestUpdateConfigWritesThePackPromptAsJSON(t *testing.T) {
+	e := createdServer(t)
+	for in, want := range map[string]string{
+		"Pack \"requis\" é":               `"Pack \"requis\" é"`,
+		"123":                             `"123"`,
+		`"déjà"`:                          `"déjà"`,
+		`{"text":"Pack","color":"green"}`: `{"text":"Pack","color":"green"}`,
+		"":                                "",
+	} {
+		c, err := e.svc.UpdateConfig(ctx(), "survie", map[string]string{"resource-pack-prompt": in})
+		if err != nil || c.Values["resource-pack-prompt"] != want {
+			t.Errorf("%q written as %q, want %q (%v)", in, c.Values["resource-pack-prompt"], want, err)
+		}
+	}
+}
+
+// These settings silence the ping mc-health relies on: a container made before
+// Warden had another way to check must be rebuilt.
+func TestUpdateConfigHidingTheStatusRebuildsTheContainer(t *testing.T) {
+	e := createdServer(t)
+	pending := func() (n int) {
+		_ = e.svc.DB.QueryRow(`SELECT recreate_pending FROM servers WHERE id = 'survie'`).Scan(&n)
+		return n
+	}
+	if _, err := e.svc.UpdateConfig(ctx(), "survie", map[string]string{"motd": "x"}); err != nil || pending() != 0 {
+		t.Fatalf("pending = %d, err = %v", pending(), err)
+	}
+	if _, err := e.svc.UpdateConfig(ctx(), "survie", map[string]string{"enable-status": "false"}); err != nil || pending() != 1 {
+		t.Fatalf("pending = %d, err = %v", pending(), err)
+	}
+}
+
 func TestUpdateConfigSurvivesRewriteBetweenReadAndWrite(t *testing.T) {
 	e := createdServer(t)
 	e.withRealProperties(t)

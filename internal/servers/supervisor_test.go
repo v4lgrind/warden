@@ -130,6 +130,21 @@ func TestSuperviseCleanExitStopsServer(t *testing.T) {
 	}
 }
 
+// Minecraft also exits with 0 when its settings stop it from starting
+// (enable-code-of-conduct without its folder, TLS without a keystore).
+func TestSuperviseFailedStartIsACrash(t *testing.T) {
+	e := newEnv(t)
+	running(t, e)
+	supervised(t, e)
+	e.eng.Emit("warden-survie", "[12:11:26] [ServerMain/ERROR]: Failed to start the minecraft server")
+	e.eng.Emit("warden-survie", "java.lang.IllegalArgumentException: Code of Conduct folder does not exist: codeofconduct")
+	e.eng.Exit("warden-survie", 0)
+	waitFor(t, "relaunch", func() bool { return e.attempts(t) == 1 })
+	if n := e.events(t, "stopped_ingame"); n != 0 {
+		t.Fatal("reported as stopped in game")
+	}
+}
+
 func TestSuperviseFrozenServerRestarted(t *testing.T) {
 	e := newEnv(t)
 	running(t, e)

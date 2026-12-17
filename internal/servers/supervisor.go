@@ -8,6 +8,7 @@ import (
 	"context"
 	"database/sql"
 	"io/fs"
+	"slices"
 	"strings"
 	"time"
 
@@ -123,6 +124,11 @@ func (s *Service) observe(ctx context.Context, id string) {
 			return // an operation is under way; decide once it is over
 		}
 		s.markExitSeen(ctx, id, st.FinishedAt)
+		if !obs.Expected && st.ExitCode == 0 {
+			obs.StartFailed = slices.ContainsFunc(s.logTail(ctx, id, st.StartedAt), func(l string) bool {
+				return strings.HasSuffix(l, "]: Failed to start the minecraft server")
+			})
+		}
 		if !obs.Expected && !st.OOMKilled && st.ExitCode != 0 {
 			// The log text only names what failed; the exit before Minecraft
 			// opened its log is what tells an image failure from a crash.

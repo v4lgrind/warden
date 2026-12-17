@@ -38,6 +38,9 @@ type observation struct {
 	EverHealthy bool // healthy at least once since St.StartedAt
 	Expected    bool // the stop was asked for (admin or Warden)
 	Attempts    int  // automatic restarts so far
+	// StartFailed: Minecraft logged that it could not start. It then exits with 0,
+	// like a /stop typed in game.
+	StartFailed bool
 	// Image is a download or mod-loading failure recognised in the log (nil: none).
 	Image *imagelog.Failure
 	// CrashReportAt is when the newest crash report of this run was written (zero: none).
@@ -72,7 +75,7 @@ func (w *watch) decide(o observation) verdict {
 			return w.crashed(o, "oom", verdictRelaunch)
 		case o.St.ExitCode != 0 && o.Image != nil:
 			return verdict{Kind: verdictImageFailed, Cause: "image:" + o.Image.Code, Image: o.Image}
-		case o.St.ExitCode != 0:
+		case o.St.ExitCode != 0 || o.StartFailed:
 			return w.crashed(o, fmt.Sprintf("exited:%d", o.St.ExitCode), verdictRelaunch)
 		default:
 			return verdict{Kind: verdictInGame}

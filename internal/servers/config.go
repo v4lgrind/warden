@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strings"
 	"time"
 
 	"warden/internal/mcconfig"
@@ -158,7 +159,11 @@ func (s *Service) UpdateConfig(ctx context.Context, id string, changes map[strin
 		}
 	}
 	for _, k := range keys {
-		p.Set(k, changes[k])
+		v := changes[k]
+		if k == "resource-pack-prompt" {
+			v = jsonText(v)
+		}
+		p.Set(k, v)
 	}
 	if err := mcconfig.WriteFileAtomic(root, "server.properties", p.Bytes()); err != nil {
 		return ServerConfig{}, err
@@ -166,8 +171,24 @@ func (s *Service) UpdateConfig(ctx context.Context, id string, changes map[strin
 	if err := s.markConfigChanged(ctx, id, prefixed("props.", keys)); err != nil {
 		return ServerConfig{}, err
 	}
+	// A container made before healthCmd existed only knows the status ping.
+	if slices.Contains(keys, "enable-status") || slices.Contains(keys, "allowed-connection-ids") {
+		if _, err := s.DB.ExecContext(ctx, `UPDATE servers SET recreate_pending = 1 WHERE id = ?`, id); err != nil {
+			return ServerConfig{}, err
+		}
+	}
 	s.record(ctx, "server.config", id, map[string]any{"keys": keys})
 	return s.GetConfig(ctx, id)
+}
+
+// jsonText returns v as the JSON text component Minecraft expects: it ignores
+// a plain sentence. A component already written in JSON is kept.
+func jsonText(v string) string {
+	if v == "" || (strings.ContainsRune(`{["`, rune(v[0])) && json.Valid([]byte(v))) {
+		return v
+	}
+	b, _ := json.Marshal(v) // a string always encodes
+	return string(b)
 }
 
 func isSchemaKey(k string) bool {
