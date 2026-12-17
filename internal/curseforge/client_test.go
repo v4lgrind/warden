@@ -62,6 +62,10 @@ func newFake(t *testing.T) (*fake, *curseforge.Client) {
 		case "/v1/games/432":
 			_, _ = w.Write([]byte(`{"data":{"id":432,"name":"Minecraft"}}`))
 		case "/v1/mods/search":
+			if r.URL.Query().Get("slug") == "nope" {
+				_, _ = w.Write([]byte(`{"data":[]}`))
+				return
+			}
 			if r.URL.Query().Get("slug") == "clumps" {
 				// The real answer: a Bukkit plugin shares the slug of the mod, and comes first.
 				_, _ = w.Write([]byte(`{"data":[{"id":1133055,"slug":"clumps","classId":5,"name":"Clumps Plugin"},` +
@@ -266,5 +270,25 @@ func TestRealCurseForge(t *testing.T) {
 	}
 	if _, err := curseforge.Fingerprint(strings.NewReader("not a jar")); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestSearchPacksAndPackBySlug(t *testing.T) {
+	f, c := newFake(t)
+	if _, err := c.SearchPacks(context.Background(), "all the mods", 7); err != nil {
+		t.Fatal(err)
+	}
+	q := f.last.Load().URL.Query()
+	if q.Get("classId") != "4471" || q.Get("searchFilter") != "all the mods" || q.Get("pageSize") != "7" || q.Get("modLoaderType") != "" {
+		t.Fatalf("query = %v", q)
+	}
+	if _, err := c.Pack(context.Background(), "atm10"); err != nil {
+		t.Fatal(err)
+	}
+	if q := f.last.Load().URL.Query(); q.Get("classId") != "4471" || q.Get("slug") != "atm10" {
+		t.Fatalf("query = %v", q)
+	}
+	if _, err := c.Pack(context.Background(), "nope"); !errors.Is(err, curseforge.ErrNotFound) {
+		t.Fatalf("err = %v", err)
 	}
 }

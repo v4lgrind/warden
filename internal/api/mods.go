@@ -1,12 +1,10 @@
 package api
 
 import (
-	"errors"
 	"net/http"
 	"strconv"
 	"strings"
 
-	"warden/internal/modrinth"
 	"warden/internal/mods"
 	"warden/internal/servers"
 )
@@ -29,14 +27,11 @@ func (d Deps) handleSearchMods(w http.ResponseWriter, r *http.Request) {
 	}
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 	hits, err := d.Servers.SearchMods(r.Context(), r.PathValue("id"), r.URL.Query().Get("source"), r.URL.Query().Get("q"), limit)
-	switch {
-	case errors.Is(err, modrinth.ErrUnavailable):
-		writeError(w, http.StatusBadGateway, "modrinth_unavailable")
-	case err != nil:
+	if err != nil {
 		writeServiceError(w, err)
-	default:
-		writeJSON(w, http.StatusOK, hits)
+		return
 	}
+	writeJSON(w, http.StatusOK, hits)
 }
 
 // handleAddMod: POST /api/servers/{id}/mods {input, label?}

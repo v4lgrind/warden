@@ -20,8 +20,10 @@ func withModrinth(t *testing.T, e *env) {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case "/v2/search":
+			_, _ = w.Write([]byte(`{"hits":[{"slug":"lightpack","project_id":"LpAcK001","title":"Light Pack","author":"Alex","server_side":"unsupported"}]}`))
 		case "/v2/project/lightpack", "/v2/project/LpAcK001":
-			_, _ = w.Write([]byte(`{"id":"LpAcK001","slug":"lightpack","title":"Light Pack"}`))
+			_, _ = w.Write([]byte(`{"id":"LpAcK001","slug":"lightpack","title":"Light Pack","project_type":"modpack"}`))
 		case "/v2/project/LpAcK001/version":
 			_, _ = w.Write([]byte(`[
 				{"id":"vBeta003","version_number":"3.0-beta","game_versions":["26.4-pre-3"],"loaders":["fabric"],"version_type":"beta"},

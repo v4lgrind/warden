@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { api } from '@/api/client'
+import { api, ApiError } from '@/api/client'
+import { getPackVersions, latestStable, type PackVersion } from '@/api/modpacks'
 import { changeVersion, previewVersion, rollbackVersion, type VersionPreview, type VersionTarget } from '@/api/versions'
+import type { ModSource } from '@/api/mods'
 import type { ServerSummary } from '@/domain/server'
 import { useErrorText } from '@/composables/errors'
 import { useFormat } from '@/composables/format'
@@ -19,14 +21,17 @@ const { dateTime } = useFormat()
 const store = useServersStore()
 
 const isPack = computed(() => props.server.type === 'modpack')
-// CurseForge does not say a pack's Minecraft version without a key: asked, as at creation.
-const isCurseForgePack = computed(() => isPack.value && props.server.pack?.source === 'curseforge')
+const packVersions = ref<PackVersion[] | null>(null)
+// CurseForge says nothing without a key: the version and its Minecraft version are typed, as at creation.
+const byHand = ref(false)
 const packMc = ref('')
-const current = computed(() =>
-  isPack.value && props.server.pack
-    ? t('version.line_pack', { name: props.server.pack.name, version: props.server.pack.versionLabel })
-    : t('version.line', { version: props.server.mcVersion }),
-)
+const current = computed(() => {
+  const pack = props.server.pack
+  if (!isPack.value || !pack) return t('version.line', { version: props.server.mcVersion })
+  // A CurseForge file is often named after its pack: the name is not said twice.
+  const name = pack.versionLabel.startsWith(pack.name) ? '' : pack.name
+  return t('version.line_pack', { name, version: pack.versionLabel }).replace(/ {2}/, ' ')
+})
 
 type Step = 'idle' | 'choose' | 'preview'
 const step = ref<Step>('idle')
@@ -41,12 +46,11 @@ async function open() {
   step.value = 'choose'
   error.value = ''
   target.value = ''
-  if (isPack.value && !isCurseForgePack.value) return
+  byHand.value = false
+  packVersions.value = null
   try {
-    if (isCurseForgePack.value) {
-      const list = await api<{ versions: { id: string }[] }>('GET', '/api/versions')
-      choices.value = list.versions.map((v) => v.id)
-      packMc.value = props.server.mcVersion
+    if (isPack.value) {
+      await openPack()
       return
     }
     const path = props.server.type === 'vanilla' ? '/api/versions' : `/api/versions?type=${props.server.type}`
@@ -58,11 +62,28 @@ async function open() {
   }
 }
 
-const body = (): VersionTarget => {
-  if (isCurseForgePack.value) return { packVersion: target.value.trim(), mcVersion: packMc.value }
-  return isPack.value ? { packVersion: target.value.trim() } : { mcVersion: target.value }
+async function openPack() {
+  const pack = props.server.pack
+  if (!pack?.ref) return
+  try {
+    const list = await getPackVersions(pack.source as ModSource, pack.ref)
+    packVersions.value = list.filter((v) => v.id !== pack.versionLabel && v.label !== pack.versionLabel)
+    target.value = latestStable(packVersions.value)?.id ?? ''
+  } catch (e) {
+    if (!(e instanceof ApiError && e.code === 'curseforge_key_missing')) throw e
+    byHand.value = true
+    const list = await api<{ versions: { id: string }[] }>('GET', '/api/versions')
+    choices.value = list.versions.map((v) => v.id)
+    packMc.value = props.server.mcVersion
+  }
 }
-const ready = computed(() => (isPack.value ? target.value.trim() !== '' && (!isCurseForgePack.value || packMc.value !== '') : target.value !== ''))
+
+const body = (): VersionTarget => {
+  if (!isPack.value) return { mcVersion: target.value }
+  const mc = byHand.value ? packMc.value : packVersions.value?.find((v) => v.id === target.value)?.mcVersion
+  return { packVersion: target.value.trim(), mcVersion: mc }
+}
+const ready = computed(() => target.value.trim() !== '' && (!byHand.value || packMc.value !== ''))
 
 async function run(f: () => Promise<void>) {
   busy.value = true
@@ -141,10 +162,20 @@ const rollbackQuestion = computed(() => {
 
     <div v-if="step === 'choose'" class="step">
       <div class="field">
-        <template v-if="isPack">
+        <template v-if="byHand">
           <label for="f-target-pack-version">{{ $t('version.pack_target') }}</label>
           <input id="f-target-pack-version" v-model="target" name="target-pack-version" autocomplete="off" spellcheck="false" />
-          <p class="hint">{{ $t(isCurseForgePack ? 'version.pack_target_hint_cf' : 'version.pack_target_hint') }}</p>
+          <p class="hint">{{ $t('version.pack_target_hint_cf') }}</p>
+        </template>
+        <p v-else-if="isPack && !server.pack?.ref" class="hint">{{ $t('version.pack_from_file') }}</p>
+        <p v-else-if="packVersions && !packVersions.length" class="hint">{{ $t('version.pack_no_other') }}</p>
+        <template v-else-if="isPack">
+          <label for="f-target-pack-version">{{ $t('version.pack_target') }}</label>
+          <select id="f-target-pack-version" v-model="target" name="target-pack-version" :disabled="!packVersions">
+            <option v-for="v in packVersions ?? []" :key="v.id" :value="v.id">
+              {{ $t(v.type === 'release' ? 'version.pack_option' : 'version.pack_option_beta', { label: v.label, mc: v.mcVersion }) }}
+            </option>
+          </select>
         </template>
         <template v-else>
           <label for="f-target-version">{{ $t('version.target') }}</label>
@@ -153,7 +184,7 @@ const rollbackQuestion = computed(() => {
           </select>
         </template>
       </div>
-      <div v-if="isCurseForgePack" class="field">
+      <div v-if="byHand" class="field">
         <label for="f-target-pack-mc">{{ $t('version.pack_mc') }}</label>
         <select id="f-target-pack-mc" v-model="packMc" name="target-pack-mcversion">
           <option v-for="v in choices" :key="v" :value="v">{{ v }}</option>

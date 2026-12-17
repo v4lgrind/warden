@@ -31,7 +31,7 @@ func TestCreateModpackAPI(t *testing.T) {
 	mr := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/v2/project/lightpack", "/v2/project/LpAcK001":
-			_, _ = w.Write([]byte(`{"id":"LpAcK001","slug":"lightpack","title":"Light Pack"}`))
+			_, _ = w.Write([]byte(`{"id":"LpAcK001","slug":"lightpack","title":"Light Pack","project_type":"modpack"}`))
 		case "/v2/project/LpAcK001/version":
 			_, _ = w.Write([]byte(`[{"id":"vRel0002","version_number":"2.0","game_versions":["26.3"],"loaders":["fabric"],"version_type":"release"}]`))
 		default:
@@ -41,15 +41,24 @@ func TestCreateModpackAPI(t *testing.T) {
 	t.Cleanup(mr.Close)
 	e.svc.Modrinth = &modrinth.Client{BaseURL: mr.URL, HTTP: mr.Client(), UserAgent: "warden/test"}
 
-	code, out := raw(t, e, "GET", "/api/modpacks/preview?source=modrinth&ref=https://modrinth.com/modpack/lightpack", "", "")
-	if code != 200 || !strings.Contains(out, `"mcVersion":"26.3"`) || !strings.Contains(out, `"projectTitle":"Light Pack"`) {
-		t.Fatalf("preview %d %s", code, out)
+	link := "https://modrinth.com/modpack/lightpack/version/2.0"
+	code, out := raw(t, e, "GET", "/api/modpacks/search?source=curseforge&q="+link, "", "")
+	if code != 200 || !strings.Contains(out, `"source":"modrinth"`) || !strings.Contains(out, `"title":"Light Pack"`) || !strings.Contains(out, `"version":"2.0"`) {
+		t.Fatalf("link %d %s", code, out)
 	}
-	if code, out := raw(t, e, "GET", "/api/modpacks/preview?source=curseforge&ref=atm9", "", ""); code != 422 || !strings.Contains(out, "preview_unavailable") {
-		t.Fatalf("cf preview %d %s", code, out)
+	if code, out := raw(t, e, "GET", "/api/modpacks/search?source=modrinth&q=https://modrinth.com/modpack/nope", "", ""); code != 422 || !strings.Contains(out, "pack_not_found") {
+		t.Fatalf("unknown link %d %s", code, out)
 	}
-	if code, out := raw(t, e, "GET", "/api/modpacks/preview?source=modrinth&ref=nope", "", ""); code != 422 || !strings.Contains(out, "pack_not_found") {
-		t.Fatalf("unknown preview %d %s", code, out)
+	if code, out := raw(t, e, "GET", "/api/modpacks/search?source=curseforge&q=atm", "", ""); code != 409 || !strings.Contains(out, "curseforge_key_missing") {
+		t.Fatalf("no key %d %s", code, out)
+	}
+	code, out = raw(t, e, "GET", "/api/modpacks/versions?source=modrinth&ref=lightpack", "", "")
+	if code != 200 || out != `[{"id":"vRel0002","label":"2.0","mcVersion":"26.3","loader":"fabric","type":"release"}]` {
+		t.Fatalf("versions %d %s", code, out)
+	}
+	mr.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(500) })
+	if code, out := raw(t, e, "GET", "/api/modpacks/search?source=modrinth&q=other", "", ""); code != 502 || !strings.Contains(out, "modrinth_unavailable") {
+		t.Fatalf("down %d %s", code, out)
 	}
 
 	var zbuf bytes.Buffer

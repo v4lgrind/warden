@@ -13,7 +13,7 @@
 
 Warden runs each Minecraft server in its own [`itzg/minecraft-server`](https://github.com/itzg/docker-minecraft-server) container and gives you one place to create, configure and watch them all. You should never need to edit a file or open a terminal in normal use.
 
-- **Servers** — Vanilla, Paper, Fabric and NeoForge, or straight from a Modrinth or CurseForge modpack. Start, stop, restart, delete; ports and memory picked for you.
+- **Servers** — Vanilla, Paper, Fabric and NeoForge, or straight from a modpack you search by name on Modrinth or CurseForge. Start, stop, restart, delete; ports and memory picked for you.
 - **Configuration as forms** — every `server.properties` key and the main Paper/Spigot settings, with help text. Comments, order and unknown keys in your files are never lost. Whitelist, ops and bans as lists.
 - **Mods and plugins** — search Modrinth or CurseForge (with your free CurseForge key), or paste a link; Warden pins every mod and dependency to an exact version. Update badges and one-click updates with a backup first, jars you copied by hand recognised, and a per-mod compatibility report before a version change. See what actually runs, disable or remove a mod, and get a plain explanation when one breaks the start.
 - **Version changes** — move to another Minecraft version with an automatic backup and a one-click "Go back".
@@ -22,9 +22,13 @@ Warden runs each Minecraft server in its own [`itzg/minecraft-server`](https://g
 - **Comfort** — sign in with Pocket ID (or any OpenID Connect provider), notifications to Discord, ntfy, Gotify or a signed webhook, alerts on log patterns, scheduled restarts and commands with in-game warnings, quick player actions (message, game mode, teleport, kick, ban…).
 - **Phone first-class** — the whole interface works on a phone; actions sit under your thumb. French and English, light and dark.
 
-| Server page and console | On a phone | Notifications |
-|---|---|---|
-| ![Server page with vitals and console, dark theme](docs/images/server.png) | ![Server page on a phone](docs/images/phone.png) | ![Notification destinations in Settings](docs/images/settings.png) |
+| Server page and console | On a phone |
+|---|---|
+| ![Server page with vitals and console, dark theme](docs/images/server.png) | ![Server page on a phone](docs/images/phone.png) |
+
+| Create from a modpack | Notifications |
+|---|---|
+| ![Creating a server: modpack search results for "cobblemon"](docs/images/modpacks.png) | ![Notification destinations in Settings](docs/images/settings.png) |
 
 ## What it is not
 
