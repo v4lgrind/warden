@@ -10,6 +10,9 @@ server:
   listen: ":8080"
   # Public URL, as players' browsers see it (required for SSO and notification links).
   public_url: ""
+  # Reverse proxies whose X-Forwarded-* headers are believed: addresses or networks,
+  # comma separated (e.g. "172.18.0.1, 10.0.0.0/8"). Empty: any private address.
+  trusted_proxies: ""
 
 # UID/GID owning the Minecraft server files.
 data:

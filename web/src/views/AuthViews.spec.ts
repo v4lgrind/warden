@@ -59,6 +59,7 @@ describe('authentification', () => {
 
   it('setup : mot de passe de 9 caractères → message sous le champ, rien envoyé', async () => {
     const { wrapper, calls } = await mountAt('/setup', { 'GET /api/setup': () => [200, { needsSetup: true }] })
+    await wrapper.get('input[name="code"]').setValue('ABCD-EFGH-JKLM')
     await wrapper.get('input[name="username"]').setValue('salim')
     await wrapper.get('input[name="password"]').setValue('123456789')
     await wrapper.get('form').trigger('submit')
@@ -68,15 +69,32 @@ describe('authentification', () => {
   })
 
   it('setup : réussite → tableau de bord', async () => {
-    const { wrapper, router } = await mountAt('/setup', {
+    const { wrapper, router, calls } = await mountAt('/setup', {
       'GET /api/setup': () => [200, { needsSetup: true }],
       'POST /api/setup': () => [201, { username: 'salim' }],
     })
+    await wrapper.get('input[name="code"]').setValue(' ABCD-EFGH-JKLM ')
     await wrapper.get('input[name="username"]').setValue('salim')
     await wrapper.get('input[name="password"]').setValue('long enough pw')
     await wrapper.get('form').trigger('submit')
     await flushPromises()
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ code: 'ABCD-EFGH-JKLM', username: 'salim', password: 'long enough pw' })
     expect(router.currentRoute.value.path).toBe('/')
+  })
+
+  it('setup : mauvais code d’installation → message sous le champ', async () => {
+    const { wrapper, router } = await mountAt('/setup', {
+      'GET /api/setup': () => [200, { needsSetup: true }],
+      'POST /api/setup': () => [422, { error: { code: 'setup_code_invalid', field: 'code' } }],
+    })
+    expect(wrapper.text()).toContain('docker compose logs warden')
+    await wrapper.get('input[name="code"]').setValue('AAAA')
+    await wrapper.get('input[name="username"]').setValue('salim')
+    await wrapper.get('input[name="password"]').setValue('long enough pw')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('[data-test="error-code"]').text()).toContain('Code d’installation incorrect')
+    expect(router.currentRoute.value.path).toBe('/setup')
   })
 
   it('login : invalid_credentials puis rate_limited → messages clairs', async () => {

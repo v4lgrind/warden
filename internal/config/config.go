@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io/fs"
 	"net"
+	"net/netip"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -35,6 +36,9 @@ type Config struct {
 	Server struct {
 		Listen    string `yaml:"listen"`
 		PublicURL string `yaml:"public_url"`
+		// TrustedProxies are the peers whose X-Forwarded-* headers are believed:
+		// addresses and networks, comma separated. Empty: any private address.
+		TrustedProxies string `yaml:"trusted_proxies"`
 	} `yaml:"server"`
 	Data struct {
 		UID int `yaml:"uid"`
@@ -256,6 +260,9 @@ func validate(cfg *Config, doc *yaml.Node, locked map[string]bool) error {
 	if cfg.Server.PublicURL != "" && !validURL(cfg.Server.PublicURL) {
 		return fail("server.public_url", "server.public_url_invalid")
 	}
+	if _, err := ParseProxies(cfg.Server.TrustedProxies); err != nil {
+		return fail("server.trusted_proxies", "server.trusted_proxies_invalid")
+	}
 	if cfg.Data.UID < 0 {
 		return fail("data.uid", "data.id_negative")
 	}
@@ -319,6 +326,23 @@ func validate(cfg *Config, doc *yaml.Node, locked map[string]bool) error {
 		seen[d.ID] = true
 	}
 	return nil
+}
+
+// ParseProxies reads server.trusted_proxies ("172.18.0.1, 10.0.0.0/8").
+func ParseProxies(s string) ([]netip.Prefix, error) {
+	var out []netip.Prefix
+	for _, f := range strings.FieldsFunc(s, func(r rune) bool { return r == ',' || r == ' ' }) {
+		p, err := netip.ParsePrefix(f)
+		if err != nil {
+			a, err := netip.ParseAddr(f)
+			if err != nil {
+				return nil, err
+			}
+			p = netip.PrefixFrom(a, a.BitLen())
+		}
+		out = append(out, p)
+	}
+	return out, nil
 }
 
 // lineOf returns the line of the key at a dotted path, or 0 if absent.

@@ -81,6 +81,16 @@ func (e *Engine) SetHealth(name, health string) {
 	}
 }
 
+// Soften makes a container look like one created by an older Warden, without
+// today's restrictions.
+func (e *Engine) Soften(name string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if c, ok := e.containers[name]; ok {
+		c.State.Hardened = false
+	}
+}
+
 // Exit makes a running container exit with code.
 func (e *Engine) Exit(name string, code int) {
 	e.mu.Lock()
@@ -253,7 +263,7 @@ func (e *Engine) Create(_ context.Context, s docker.ContainerSpec) error {
 	if _, ok := e.containers[s.Name]; ok {
 		return fmt.Errorf("fake: container %s already exists", s.Name)
 	}
-	e.containers[s.Name] = &Container{Spec: s, State: docker.State{Exists: true}}
+	e.containers[s.Name] = &Container{Spec: s, State: docker.State{Exists: true, Hardened: true}}
 	return nil
 }
 

@@ -24,8 +24,8 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  async function setup(name: string, password: string): Promise<void> {
-    username.value = (await api<{ username: string }>('POST', '/api/setup', { username: name, password })).username
+  async function setup(code: string, name: string, password: string): Promise<void> {
+    username.value = (await api<{ username: string }>('POST', '/api/setup', { code, username: name, password })).username
     status.value = 'authenticated'
   }
 

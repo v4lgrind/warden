@@ -13,6 +13,7 @@ type Limiter struct {
 
 	mu     sync.Mutex
 	events map[string][]time.Time
+	swept  time.Time
 }
 
 // NewLimiter returns a limiter allowing n events per window.
@@ -28,6 +29,7 @@ func (l *Limiter) Allow(key string) bool {
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	l.sweep(now)
 	kept := l.events[key][:0]
 	for _, t := range l.events[key] {
 		if now.Sub(t) < l.Per {
@@ -62,6 +64,29 @@ func (l *Limiter) Hit(key string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.events[key] = append(l.events[key], now)
+}
+
+// Undo takes back the last event of key (a login that turned out right).
+func (l *Limiter) Undo(key string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if ev := l.events[key]; len(ev) > 0 {
+		l.events[key] = ev[:len(ev)-1]
+	}
+}
+
+// sweep forgets keys with no recent event, so that a stream of new addresses
+// cannot grow the map forever. It runs at most once per window.
+func (l *Limiter) sweep(now time.Time) {
+	if now.Sub(l.swept) < l.Per {
+		return
+	}
+	l.swept = now
+	for k, ev := range l.events {
+		if len(ev) == 0 || now.Sub(ev[len(ev)-1]) >= l.Per {
+			delete(l.events, k)
+		}
+	}
 }
 
 func (l *Limiter) now() time.Time {

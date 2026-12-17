@@ -4,14 +4,16 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
 	"warden/internal/audit"
 	"warden/internal/auth"
+	"warden/internal/config"
 )
 
 const sessionCookieName = "warden_session"
@@ -34,7 +36,9 @@ func actor(r *http.Request) string {
 }
 
 func isHTTPS(r *http.Request) bool {
-	return r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https"
+	// A chain of proxies sends a list: the first value is the browser's side.
+	proto, _, _ := strings.Cut(r.Header.Get("X-Forwarded-Proto"), ",")
+	return r.TLS != nil || strings.EqualFold(strings.TrimSpace(proto), "https")
 }
 
 func setSessionCookie(w http.ResponseWriter, r *http.Request, token string, exp time.Time) {
@@ -84,32 +88,42 @@ func requireUser(next http.Handler) http.Handler {
 	})
 }
 
+// peer is the address of the direct connection.
+func peer(r *http.Request) netip.Addr {
+	ap, _ := netip.ParseAddrPort(r.RemoteAddr)
+	return ap.Addr().Unmap().WithZone("")
+}
+
 // trustedPeer reports whether the direct peer is a reverse proxy we trust:
-// loopback or a private network (the bundled Caddy, a proxy on the same host,
-// the compose network). Only then are X-Forwarded-* headers believed.
-func trustedPeer(r *http.Request) bool {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		host = r.RemoteAddr
+// one of server.trusted_proxies, or when that is empty loopback or a private
+// network (the bundled Caddy, a proxy on the same host, the compose network).
+// Only then are X-Forwarded-* headers believed.
+func (d Deps) trustedPeer(r *http.Request) bool {
+	ip := peer(r)
+	if d.Settings != nil {
+		// Validated when warden.yaml was loaded.
+		if proxies, _ := config.ParseProxies(d.Settings.Get().Server.TrustedProxies); len(proxies) > 0 {
+			return slices.ContainsFunc(proxies, func(p netip.Prefix) bool { return p.Contains(ip) })
+		}
 	}
-	ip := net.ParseIP(host)
-	return ip != nil && (ip.IsLoopback() || ip.IsPrivate())
+	return ip.IsLoopback() || ip.IsPrivate()
 }
 
 // clientIP is the address used for rate limiting: the peer, or behind a
-// trusted proxy the last address it appended to X-Forwarded-For.
-func clientIP(r *http.Request) string {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		host = r.RemoteAddr
-	}
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" && trustedPeer(r) {
-		parts := strings.Split(xff, ",")
-		if ip := net.ParseIP(strings.TrimSpace(parts[len(parts)-1])); ip != nil {
-			return ip.String()
+// trusted proxy the last address it appended to X-Forwarded-For. An IPv6
+// client is its /64: it can pick any address inside.
+func (d Deps) clientIP(r *http.Request) string {
+	ip := peer(r)
+	if xff := r.Header.Get("X-Forwarded-For"); xff != "" && d.trustedPeer(r) {
+		if a, err := netip.ParseAddr(strings.TrimSpace(xff[strings.LastIndex(xff, ",")+1:])); err == nil {
+			ip = a.Unmap().WithZone("")
 		}
 	}
-	return host
+	if ip.Is6() {
+		p, _ := ip.Prefix(64)
+		return p.String()
+	}
+	return ip.String()
 }
 
 // publicURL is warden.yaml's server.public_url ("" when unset).
@@ -127,7 +141,7 @@ func (d Deps) allowedHosts(r *http.Request) []string {
 	if u, err := url.Parse(d.publicURL()); err == nil && u.Host != "" {
 		hosts = append(hosts, u.Host)
 	}
-	if fh := r.Header.Get("X-Forwarded-Host"); fh != "" && trustedPeer(r) {
+	if fh := r.Header.Get("X-Forwarded-Host"); fh != "" && d.trustedPeer(r) {
 		hosts = append(hosts, strings.TrimSpace(strings.Split(fh, ",")[0]))
 	}
 	return hosts
@@ -191,12 +205,23 @@ func (d Deps) handleSetupStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 func (d Deps) handleSetup(w http.ResponseWriter, r *http.Request) {
-	if d.LoginLimiter != nil && !d.LoginLimiter.Allow("setup|"+clientIP(r)) {
+	if d.LoginLimiter != nil && !d.LoginLimiter.Allow("setup|"+d.clientIP(r)) {
 		writeError(w, http.StatusTooManyRequests, "rate_limited")
 		return
 	}
-	var c credentials
-	if !decodeJSON(w, r, &c) {
+	var in struct {
+		credentials
+		Code string `json:"code"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	c := in.credentials
+	if need, err := d.Auth.NeedsSetup(r.Context()); err != nil {
+		writeError(w, http.StatusInternalServerError, "internal")
+		return
+	} else if need && !auth.SetupCodeMatches(d.SetupCode, in.Code) {
+		writeFieldError(w, http.StatusUnprocessableEntity, "setup_code_invalid", "code")
 		return
 	}
 	switch err := d.Auth.CreateAdmin(r.Context(), c.Username, c.Password); {
@@ -218,18 +243,20 @@ func (d Deps) handleSetup(w http.ResponseWriter, r *http.Request) {
 }
 
 func (d Deps) handleLogin(w http.ResponseWriter, r *http.Request) {
-	// Only failures count: an admin signing in often is never locked out.
-	ip := clientIP(r)
-	if d.LoginLimiter != nil && d.LoginLimiter.Blocked(ip) {
-		writeError(w, http.StatusTooManyRequests, "rate_limited")
-		return
-	}
 	var c credentials
 	if !decodeJSON(w, r, &c) {
 		return
 	}
-	if !d.startSession(w, r, c, http.StatusOK) && d.LoginLimiter != nil {
-		d.LoginLimiter.Hit(ip)
+	// Counted before the password is checked, so that parallel attempts cannot
+	// all pass. Only failures stay counted: an admin signing in often is never
+	// locked out.
+	ip := d.clientIP(r)
+	if d.LoginLimiter != nil && !d.LoginLimiter.Allow(ip) {
+		writeError(w, http.StatusTooManyRequests, "rate_limited")
+		return
+	}
+	if d.startSession(w, r, c, http.StatusOK) && d.LoginLimiter != nil {
+		d.LoginLimiter.Undo(ip)
 	}
 }
 
@@ -260,6 +287,67 @@ func (d Deps) handleLogout(w http.ResponseWriter, r *http.Request) {
 	}
 	clearSessionCookie(w, r)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// handleChangePassword replaces the admin's password and signs the other
+// devices out.
+func (d Deps) handleChangePassword(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Current  string `json:"current"`
+		Password string `json:"password"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	key := "password|" + d.clientIP(r)
+	if d.LoginLimiter != nil && !d.LoginLimiter.Allow(key) {
+		writeError(w, http.StatusTooManyRequests, "rate_limited")
+		return
+	}
+	u, _ := UserFrom(r.Context())
+	err := d.Auth.ChangePassword(r.Context(), u.ID, in.Current, in.Password, sessionToken(r))
+	if errors.Is(err, auth.ErrInvalidCredentials) {
+		writeFieldError(w, http.StatusUnprocessableEntity, "current_password_wrong", "current")
+		return
+	}
+	if d.LoginLimiter != nil {
+		d.LoginLimiter.Undo(key)
+	}
+	if errors.Is(err, auth.ErrWeakPassword) {
+		writeFieldError(w, http.StatusUnprocessableEntity, "password_too_short", "password")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal")
+		return
+	}
+	_ = d.Audit.Record(r.Context(), u.Username, "auth.password_change", "", nil)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// handleLogoutOthers closes every session but this one.
+func (d Deps) handleLogoutOthers(w http.ResponseWriter, r *http.Request) {
+	u, _ := UserFrom(r.Context())
+	if err := d.Auth.LogoutOthers(r.Context(), u.ID, sessionToken(r)); err != nil {
+		writeError(w, http.StatusInternalServerError, "internal")
+		return
+	}
+	_ = d.Audit.Record(r.Context(), u.Username, "auth.logout_others", "", nil)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func sessionToken(r *http.Request) string {
+	c, err := r.Cookie(sessionCookieName)
+	if err != nil {
+		return ""
+	}
+	return c.Value
+}
+
+// sessionEnded reports whether the session that opened r is over (signed out,
+// expired). A database hiccup does not end it.
+func (d Deps) sessionEnded(ctx context.Context, r *http.Request) bool {
+	return d.Auth == nil || errors.Is(d.Auth.Check(ctx, sessionToken(r)), auth.ErrInvalidSession)
 }
 
 func (d Deps) handleMe(w http.ResponseWriter, r *http.Request) {

@@ -11,6 +11,8 @@ export const AUTH_STATE = 'e2e/.auth/admin.json'
 // it, so a test can copy a jar into a server's mods folder, as an admin would.
 process.env.E2E_DATA_DIR ??= mkdtempSync(join(tmpdir(), 'warden-e2e-'))
 export const DATA_DIR = process.env.E2E_DATA_DIR
+/** Warden's output: the setup code is read there, as an admin would. */
+export const WARDEN_LOG = join(DATA_DIR, 'warden.log')
 
 // End-to-end tests run against the real Go binary (embedded build, real Docker)
 // with a brand-new data directory, so the first test of the run goes through setup.
@@ -19,14 +21,15 @@ export default defineConfig({
   timeout: 30_000,
   expect: { timeout: 5_000 },
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 1 : 0,
+  // No retry: the server left by the first try keeps its name, so a second one cannot pass.
+  retries: 0,
   // One Warden, one admin, shared servers: run tests one at a time.
   workers: 1,
   fullyParallel: false,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: `http://127.0.0.1:${PORT}`,
-    trace: 'on-first-retry',
+    trace: 'retain-on-failure',
     testIdAttribute: 'data-test',
   },
   projects: [
@@ -55,7 +58,7 @@ export default defineConfig({
       'cd ..',
       'go build -o bin/warden ./cmd/warden',
       `WARDEN_DATA_DIR=${DATA_DIR} WARDEN_SERVER_LISTEN=127.0.0.1:${PORT} WARDEN_PORTS_MIN=25640 WARDEN_PORTS_MAX=25660 ` +
-        'WARDEN_DATA_UID=$(id -u) WARDEN_DATA_GID=$(id -g) ./bin/warden',
+        `WARDEN_DATA_UID=$(id -u) WARDEN_DATA_GID=$(id -g) ./bin/warden 2>&1 | tee ${WARDEN_LOG}`,
     ].join(' && '),
     url: `http://127.0.0.1:${PORT}/api/health`,
     reuseExistingServer: false,

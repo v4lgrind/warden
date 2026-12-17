@@ -10,6 +10,7 @@ Warden creates `$WARDEN_DATA_DIR/warden.yaml` on first start from a commented te
 |---|---|---|
 | `server.listen` | `:8080` | Address Warden listens on inside its container (restart needed) |
 | `server.public_url` | empty | Public URL, e.g. `https://warden.example.org`. Needed for SSO and for links in notifications. Must start with `http://` or `https://` |
+| `server.trusted_proxies` | empty | Reverse proxies whose `X-Forwarded-*` headers are believed: addresses or networks, comma separated, e.g. `172.18.0.1, 10.0.0.0/8`. Empty: any private address. Give the address **Warden** sees: for a proxy on the host, with Warden in Docker, that is the gateway of Warden's Docker network |
 | `data.uid`, `data.gid` | `1000` | Owner of the Minecraft server files (restart needed). Set them with `WARDEN_DATA_UID` / `WARDEN_DATA_GID`: Warden itself then runs as that user too |
 | `ports.min`, `ports.max` | `25565`, `25664` | Port range handed to new servers |
 | `defaults.memory_mb.<type>` | 2048 / 2048 / 3072 / 4096 / 6144 | Memory offered when creating a Vanilla / Paper / Fabric / NeoForge / modpack server |

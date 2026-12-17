@@ -32,6 +32,8 @@ services:
       # Localhost only by default: reach it through the bundled Caddy (--profile proxy)
       # or your own reverse proxy on this host. Set WARDEN_HTTP_BIND=0.0.0.0 only behind HTTPS.
       - "${WARDEN_HTTP_BIND:-127.0.0.1}:${WARDEN_HTTP_PORT:-8080}:8080"
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped
 
   caddy:

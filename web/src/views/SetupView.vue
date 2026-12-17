@@ -15,6 +15,7 @@ const router = useRouter()
 const auth = useAuthStore()
 const errorText = useErrorText()
 
+const code = ref('')
 const username = ref('')
 const password = ref('')
 const errors = ref<Record<string, string>>({})
@@ -24,12 +25,13 @@ const busy = ref(false)
 async function submit() {
   errors.value = {}
   formError.value = ''
+  if (!code.value.trim()) errors.value.code = t('errors.setup_code_invalid')
   if (!username.value.trim()) errors.value.username = t('errors.username_required')
   if ([...password.value].length < MIN_PASSWORD) errors.value.password = t('errors.password_too_short')
   if (Object.keys(errors.value).length) return
   busy.value = true
   try {
-    await auth.setup(username.value.trim(), password.value)
+    await auth.setup(code.value.trim(), username.value.trim(), password.value)
     await router.replace('/')
   } catch (e) {
     if (e instanceof ApiError && e.field) errors.value[e.field] = errorText(e)
@@ -43,6 +45,7 @@ async function submit() {
 <template>
   <AuthCard :title="$t('auth.setup.title')" :lead="$t('auth.setup.lead')">
     <form class="form" novalidate @submit.prevent="submit">
+      <TextField v-model="code" name="code" :label="$t('auth.setup.code')" autocomplete="off" :hint="$t('auth.setup.code_hint')" :error="errors.code" />
       <TextField v-model="username" name="username" :label="$t('auth.username')" autocomplete="username" :error="errors.username" />
       <TextField
         v-model="password"

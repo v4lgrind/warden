@@ -465,3 +465,60 @@ func TestAuditOnLifecycle(t *testing.T) {
 		t.Fatalf("audit = %v", got)
 	}
 }
+
+// The activity log says a private message was sent, never what it said; the
+// game still gets the whole command.
+func TestCommandHidesPrivateTextFromTheAudit(t *testing.T) {
+	e := newEnv(t)
+	_, _ = e.svc.Create(ctx(), valid())
+	e.svc.Wait()
+	e.eng.SetHealth("warden-survie", "healthy")
+	var got []string
+	e.eng.ExecFunc = func(_ string, cmd []string) (string, error) { got = cmd; return "", nil }
+	if _, err := e.svc.Command(ctx(), "survie", "/tell Steve mon secret"); err != nil {
+		t.Fatal(err)
+	}
+	if got[len(got)-1] != "tell Steve mon secret" {
+		t.Fatalf("exec = %q", got)
+	}
+	var details string
+	if err := e.svc.DB.QueryRow(`SELECT details FROM audit_events WHERE action = 'server.command'`).Scan(&details); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(details, "secret") || !strings.Contains(details, "tell Steve …") {
+		t.Fatalf("details = %s", details)
+	}
+}
+
+// A container made by an older Warden gets the restrictions at its next start.
+func TestStartRebuildsAContainerWithoutRestrictions(t *testing.T) {
+	e := newEnv(t)
+	_, _ = e.svc.Create(ctx(), valid())
+	e.svc.Wait()
+	_ = e.svc.Stop(ctx(), "survie")
+	e.svc.Wait()
+	removed := func() int {
+		n := 0
+		for _, c := range e.eng.Calls {
+			if c == "remove warden-survie" {
+				n++
+			}
+		}
+		return n
+	}
+	before := removed()
+	_ = e.svc.Start(ctx(), "survie")
+	e.svc.Wait()
+	if removed() != before {
+		t.Fatal("an up-to-date container was rebuilt")
+	}
+	_ = e.svc.Stop(ctx(), "survie")
+	e.svc.Wait()
+	e.eng.Soften("warden-survie")
+	_ = e.svc.Start(ctx(), "survie")
+	e.svc.Wait()
+	c, _ := e.eng.Container("warden-survie")
+	if removed() != before+1 || !c.State.Hardened || !c.State.Running {
+		t.Fatalf("calls = %v state = %+v", e.eng.Calls, c.State)
+	}
+}

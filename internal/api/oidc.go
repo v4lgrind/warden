@@ -87,7 +87,7 @@ func ssoRedirect(w http.ResponseWriter, r *http.Request, page, code string) {
 
 // handleOIDCStart sends the browser to the provider to sign in.
 func (d Deps) handleOIDCStart(w http.ResponseWriter, r *http.Request) {
-	if d.LoginLimiter != nil && d.LoginLimiter.Blocked(clientIP(r)) {
+	if d.LoginLimiter != nil && d.LoginLimiter.Blocked(d.clientIP(r)) {
 		ssoRedirect(w, r, "/login", "rate_limited")
 		return
 	}
@@ -137,7 +137,7 @@ func (d Deps) handleOIDCUnlink(w http.ResponseWriter, r *http.Request) {
 
 // handleOIDCCallback is where the provider sends the browser back.
 func (d Deps) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
-	ip := clientIP(r)
+	ip := d.clientIP(r)
 	fail := func(page, code string) {
 		if d.LoginLimiter != nil && code != "sso_expired" && code != "sso_unavailable" {
 			d.LoginLimiter.Hit(ip)

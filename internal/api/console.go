@@ -18,12 +18,14 @@ import (
 const (
 	consoleBacklog = 200
 	maxCommandLen  = 256
-	// pingEvery keeps idle sockets alive through proxies that drop silent
-	// connections (nginx closes them after 60 s by default).
-	pingEvery = 30 * time.Second
 	// closeUnauthenticated tells the client its session ended.
 	closeUnauthenticated websocket.StatusCode = 4401
 )
+
+// pingEvery keeps idle sockets alive through proxies that drop silent
+// connections (nginx closes them after 60 s by default). Each time, the
+// session is checked too: a socket must not outlive it.
+var pingEvery = 30 * time.Second
 
 type consoleMsg struct {
 	Type string `json:"type"`
@@ -70,6 +72,11 @@ func (d Deps) handleConsole(w http.ResponseWriter, r *http.Request) {
 			case <-ctx.Done():
 				return
 			case <-t.C:
+				if d.sessionEnded(ctx, r) {
+					_ = conn.Close(closeUnauthenticated, "session ended")
+					cancel()
+					return
+				}
 				if conn.Ping(ctx) != nil {
 					cancel()
 					return
@@ -77,7 +84,6 @@ func (d Deps) handleConsole(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}()
-	cookie, _ := r.Cookie(sessionCookieName)
 
 	for {
 		_, b, err := conn.Read(ctx)
@@ -94,10 +100,7 @@ func (d Deps) handleConsole(w http.ResponseWriter, r *http.Request) {
 		}
 		// The handshake checked the session; check again so a logout or an
 		// expired session also ends an already open console.
-		if cookie == nil || d.Auth == nil {
-			return
-		}
-		if _, _, err := d.Auth.Authenticate(ctx, cookie.Value); err != nil {
+		if d.Auth == nil || d.Auth.Check(ctx, sessionToken(r)) != nil {
 			_ = send(consoleMsg{Type: "error", Code: "unauthenticated"})
 			_ = conn.Close(closeUnauthenticated, "session ended")
 			return

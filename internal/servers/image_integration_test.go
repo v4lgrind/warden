@@ -3,7 +3,8 @@
 package servers_test
 
 // Facts about the itzg image that its documentation does not give, checked on
-// real Docker and real Modrinth/CurseForge before J4 builds on them.
+// real Docker and real Modrinth/CurseForge. What the image installs is checked
+// with SETUP_ONLY: it prepares everything and exits without starting Minecraft.
 // WARDEN_RECORD_IMAGE_LOGS=1 rewrites internal/imagelog/testdata/*.log.
 
 import (
@@ -38,7 +39,7 @@ func newImageRun(t *testing.T) *imageRun {
 	if err != nil {
 		t.Fatal(err)
 	}
-	major, err := (&mcversions.Catalog{}).JavaMajor(context.Background(), imageTestVersion)
+	major, err := catalog.JavaMajor(context.Background(), imageTestVersion)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +85,7 @@ func (r *imageRun) start(t *testing.T, extra map[string]string) (healthy bool, e
 			healthy, exit = st.Health == "healthy", st.ExitCode
 			break
 		}
-		time.Sleep(3 * time.Second)
+		time.Sleep(500 * time.Millisecond)
 	}
 	rc, err := r.eng.Logs(ctx, r.name, 400, false)
 	if err != nil {
@@ -96,6 +97,15 @@ func (r *imageRun) start(t *testing.T, extra map[string]string) (healthy bool, e
 		_ = r.eng.Stop(ctx, r.name, 60*time.Second)
 	}
 	return healthy, exit, string(b)
+}
+
+// prepare lets the image install what env asks for, without Minecraft.
+func (r *imageRun) prepare(t *testing.T, env map[string]string) {
+	t.Helper()
+	env["SETUP_ONLY"] = "TRUE"
+	if _, exit, log := r.start(t, env); exit != 0 {
+		t.Fatalf("%v: exit %d\n%s", env, exit, tail(log, 40))
+	}
 }
 
 func (r *imageRun) jars(t *testing.T) []string {
@@ -155,19 +165,16 @@ func manualJar(t *testing.T) []byte {
 }
 
 func TestImageKeepsManualJars(t *testing.T) {
+	t.Parallel()
 	r := newImageRun(t)
 	if err := os.WriteFile(filepath.Join(r.dataDir, "mods", "warden-manual.jar"), manualJar(t), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if ok, exit, log := r.start(t, map[string]string{"MODRINTH_PROJECTS": "lithium"}); !ok {
-		t.Fatalf("with lithium: exit %d\n%s", exit, tail(log, 40))
-	}
+	r.prepare(t, map[string]string{"MODRINTH_PROJECTS": "lithium"})
 	if j := r.jars(t); !hasJar(j, "lithium") || !hasJar(j, "warden-manual") {
 		t.Fatalf("after adding lithium: %v", j)
 	}
-	if ok, exit, log := r.start(t, map[string]string{"MODRINTH_PROJECTS": ""}); !ok {
-		t.Fatalf("with an empty list: exit %d\n%s", exit, tail(log, 40))
-	}
+	r.prepare(t, map[string]string{"MODRINTH_PROJECTS": ""})
 	j := r.jars(t)
 	if hasJar(j, "lithium") {
 		t.Errorf("FACT: an emptied MODRINTH_PROJECTS does not remove lithium: %v", j)
@@ -178,18 +185,17 @@ func TestImageKeepsManualJars(t *testing.T) {
 }
 
 func TestImageDependenciesRequired(t *testing.T) {
+	t.Parallel()
 	r := newImageRun(t)
 	// chunky requires fabric-api (Modrinth project P7dR8mSH).
-	ok, exit, log := r.start(t, map[string]string{"MODRINTH_PROJECTS": "chunky", "MODRINTH_DOWNLOAD_DEPENDENCIES": "required"})
-	if !ok {
-		t.Fatalf("exit %d\n%s", exit, tail(log, 40))
-	}
+	r.prepare(t, map[string]string{"MODRINTH_PROJECTS": "chunky", "MODRINTH_DOWNLOAD_DEPENDENCIES": "required"})
 	if j := r.jars(t); !hasJar(j, "chunky") || !hasJar(j, "fabric-api") {
 		t.Fatalf("jars: %v", j)
 	}
 }
 
 func TestImageNoCompatibleVersion(t *testing.T) {
+	t.Parallel()
 	r := newImageRun(t)
 	// phosphor stops at Minecraft 1.19.4.
 	ok, exit, log := r.start(t, map[string]string{"MODRINTH_PROJECTS": "phosphor"})
@@ -198,6 +204,7 @@ func TestImageNoCompatibleVersion(t *testing.T) {
 }
 
 func TestImageUnknownProject(t *testing.T) {
+	t.Parallel()
 	r := newImageRun(t)
 	ok, exit, log := r.start(t, map[string]string{"MODRINTH_PROJECTS": "warden-does-not-exist-xyz"})
 	t.Logf("FACT: unknown project → healthy=%v exit=%d", ok, exit)
@@ -205,18 +212,15 @@ func TestImageUnknownProject(t *testing.T) {
 }
 
 func TestImageCurseForgeByLink(t *testing.T) {
+	t.Parallel()
 	r := newImageRun(t)
-	ok, exit, log := r.start(t, map[string]string{"CURSEFORGE_FILES": "https://www.curseforge.com/minecraft/mc-mods/lithium"})
-	if !ok {
-		recordImageLog(t, "cf_by_link_failed.log", log)
-		t.Fatalf("FACT CONTRADICTS THE DESIGN? CurseForge by link without CF_API_KEY: exit %d", exit)
-	}
+	r.prepare(t, map[string]string{"CURSEFORGE_FILES": "https://www.curseforge.com/minecraft/mc-mods/lithium"})
 	if j := r.jars(t); !hasJar(j, "lithium") {
 		t.Fatalf("jars: %v", j)
 	}
 	// chunky needs fabric-api, which CURSEFORGE_FILES does not resolve.
 	r2 := newImageRun(t)
-	ok, exit, log = r2.start(t, map[string]string{"CURSEFORGE_FILES": "https://www.curseforge.com/minecraft/mc-mods/chunky-pregenerator"})
+	ok, exit, log := r2.start(t, map[string]string{"CURSEFORGE_FILES": "https://www.curseforge.com/minecraft/mc-mods/chunky-pregenerator"})
 	t.Logf("FACT: CurseForge missing dependency → healthy=%v exit=%d jars=%v", ok, exit, r2.jars(t))
 	recordImageLog(t, "cf_missing_dependency.log", log)
 }

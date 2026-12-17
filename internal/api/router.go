@@ -23,6 +23,8 @@ type Deps struct {
 	Auth         *auth.Store
 	Audit        *audit.Recorder
 	LoginLimiter *auth.Limiter
+	// SetupCode must be given to create the admin account (empty: refused).
+	SetupCode string
 	// Servers is nil when Docker was unreachable at startup: server routes answer 503.
 	Servers *servers.Service
 	Catalog *mcversions.Catalog
@@ -55,6 +57,8 @@ func NewRouter(d Deps) http.Handler {
 		mux.HandleFunc("POST /api/setup", d.handleSetup)
 		mux.HandleFunc("POST /api/auth/login", d.handleLogin)
 		mux.HandleFunc("POST /api/auth/logout", d.handleLogout)
+		mux.Handle("PUT /api/auth/password", requireUser(http.HandlerFunc(d.handleChangePassword)))
+		mux.Handle("POST /api/auth/logout-others", requireUser(http.HandlerFunc(d.handleLogoutOthers)))
 		mux.Handle("GET /api/auth/me", requireUser(http.HandlerFunc(d.handleMe)))
 		mux.HandleFunc("GET /api/auth/methods", d.handleAuthMethods)
 		mux.HandleFunc("GET /api/auth/oidc/start", d.handleOIDCStart)
@@ -148,7 +152,7 @@ func NewRouter(d Deps) http.Handler {
 	if d.Static != nil {
 		mux.Handle("/", spaHandler(d.Static))
 	}
-	return d.withCSRF(d.withSession(mux))
+	return d.withSecurityHeaders(withDeadlines(d.withCSRF(d.withSession(mux))))
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

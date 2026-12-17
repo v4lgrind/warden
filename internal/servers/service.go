@@ -11,6 +11,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -766,8 +767,9 @@ func (s *Service) provisionAndStart(ctx context.Context, sv Server, image, rcon 
 	if !st.Running {
 		s.modsBackupBeforeStart(ctx, sv)
 	}
-	if st.Exists && !st.Running && s.recreatePending(ctx, sv.ID) {
-		// The memory changed: the container is rebuilt, the data folder stays.
+	if st.Exists && !st.Running && (!st.Hardened || s.recreatePending(ctx, sv.ID)) {
+		// The memory changed, or an older Warden made it without today's
+		// restrictions: the container is rebuilt, the data folder stays.
 		if err := s.Engine.Remove(ctx, containerName(sv.ID)); err != nil {
 			s.setLastError(ctx, sv.ID, "docker_error")
 			return
@@ -968,6 +970,12 @@ func (s *Service) Delete(ctx context.Context, id, confirmName string) error {
 	return nil
 }
 
+var privateMessage = regexp.MustCompile(`(?is)^((?:.*\brun\s+)?(?:minecraft:)?(?:tell|msg|w)\s+\S+\s).+$`)
+
+// withoutPrivateText hides what a private message says: the activity log
+// keeps that one was sent, and to whom.
+func withoutPrivateText(cmd string) string { return privateMessage.ReplaceAllString(cmd, "${1}…") }
+
 // Command sends a console command through rcon-cli and returns its output.
 // The command is passed as one argument so quotes and JSON survive verbatim.
 func (s *Service) Command(ctx context.Context, id, cmd string) (string, error) {
@@ -979,6 +987,6 @@ func (s *Service) Command(ctx context.Context, id, cmd string) (string, error) {
 		return "", ErrNotRunning
 	}
 	cmd = strings.TrimPrefix(strings.TrimSpace(cmd), "/")
-	s.record(ctx, "server.command", id, map[string]any{"command": cmd})
+	s.record(ctx, "server.command", id, map[string]any{"command": withoutPrivateText(cmd)})
 	return s.Engine.Exec(ctx, containerName(id), "rcon-cli", "--", cmd)
 }

@@ -32,6 +32,10 @@ func TestComposeMatchesSpec(t *testing.T) {
 			Ports         []string          `yaml:"ports"`
 			Volumes       []string          `yaml:"volumes"`
 			MemLimit      string            `yaml:"mem_limit"`
+			PidsLimit     int               `yaml:"pids_limit"`
+			SecurityOpt   []string          `yaml:"security_opt"`
+			CapDrop       []string          `yaml:"cap_drop"`
+			CapAdd        []string          `yaml:"cap_add"`
 			Labels        map[string]string `yaml:"labels"`
 			Healthcheck   struct {
 				Test        []string `yaml:"test"`
@@ -61,6 +65,9 @@ func TestComposeMatchesSpec(t *testing.T) {
 	h := s.Healthcheck
 	if strings.Join(h.Test, " ") != "CMD-SHELL mc-health" || h.Interval != "5s" || h.StartPeriod != "300s" || h.Retries != 3 {
 		t.Fatalf("healthcheck = %+v", h)
+	}
+	if s.PidsLimit != 4096 || strings.Join(s.SecurityOpt, ",") != "no-new-privileges:true" || strings.Join(s.CapDrop, ",") != "ALL" || len(s.CapAdd) != 6 {
+		t.Fatalf("restrictions = %+v", s)
 	}
 	// Run outside Warden: no Warden container name or labels to collide with.
 	if s.ContainerName != "" || len(s.Labels) != 0 {

@@ -23,6 +23,10 @@ type composeService struct {
 	Ports       []string            `yaml:"ports"`
 	Volumes     []string            `yaml:"volumes"`
 	MemLimit    string              `yaml:"mem_limit,omitempty"`
+	PidsLimit   int64               `yaml:"pids_limit"`
+	SecurityOpt []string            `yaml:"security_opt"`
+	CapDrop     []string            `yaml:"cap_drop"`
+	CapAdd      []string            `yaml:"cap_add"`
 	Healthcheck *composeHealthcheck `yaml:"healthcheck,omitempty"`
 }
 
@@ -57,6 +61,10 @@ func ComposeYAML(service string, s ContainerSpec, generatedAt time.Time) []byte 
 		Environment: env,
 		Ports:       []string{strconv.Itoa(s.HostPort) + ":" + strconv.Itoa(s.ContainerPort)},
 		Volumes:     binds(s),
+		PidsLimit:   pidsLimit,
+		SecurityOpt: securityOpt,
+		CapDrop:     capDrop,
+		CapAdd:      capAdd,
 	}
 	if s.MemoryLimitMB > 0 {
 		svc.MemLimit = strconv.Itoa(s.MemoryLimitMB) + "m"

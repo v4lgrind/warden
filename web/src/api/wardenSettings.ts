@@ -48,6 +48,8 @@ export const testCurseForgeKey = (key?: string) =>
   api<{ status: CurseForgeKeyStatus }>('POST', '/api/settings/curseforge/test', key ? { key } : {})
 export const linkSso = () => api<{ url: string }>('POST', '/api/auth/oidc/link')
 export const unlinkSso = () => api('DELETE', '/api/auth/oidc/link')
+export const changePassword = (current: string, password: string) => api('PUT', '/api/auth/password', { current, password })
+export const logoutOthers = () => api('POST', '/api/auth/logout-others')
 export const authMethods = () => api<{ sso: { enabled: boolean; name: string } }>('GET', '/api/auth/methods')
 
 /** The secret fields of each destination type. */
