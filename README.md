@@ -52,7 +52,7 @@ mkdir data
 docker compose up -d
 ```
 
-Open <http://127.0.0.1:8080> on that machine and create your admin account. On a remote machine, put Warden behind HTTPS first: the bundled Caddy does it in one line (see [Installation](docs/installation.md)).
+Open <http://127.0.0.1:8080> on that machine and create your admin account, with the setup code shown by `docker compose logs warden`. On a remote machine, put Warden behind HTTPS first: the bundled Caddy does it in one line (see [Installation](docs/installation.md)).
 
 > [!WARNING]
 > Warden controls Docker, which is **root-equivalent access to the host**. Never expose its web interface without HTTPS, and keep your admin password strong.

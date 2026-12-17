@@ -79,7 +79,11 @@
 
 - Access to `docker.sock` is root access to the host: the interface must be protected and never exposed without HTTPS.
 - Passwords hashed with **argon2id**. Session cookie `HttpOnly`, `Secure`, `SameSite=Lax`, with CSRF protection on state-changing requests.
-- Login attempts are rate limited (5 per minute per IP).
+- Creating the admin account needs the setup code Warden prints in its logs.
+- Login attempts are rate limited (5 failures per minute per IPv4 address or IPv6 /64), counted before the password is checked; at most two passwords are hashed at once (64 MiB each).
+- A session ends after 30 days without use, and 90 days after signing in at the latest. Changing the password closes the other sessions; open consoles check theirs every 30 s.
+- Responses carry a Content-Security-Policy (own scripts only, no framing), `nosniff`, a referrer policy, and HSTS on an HTTPS `public_url`.
+- Minecraft containers run with `no-new-privileges`, only the six capabilities the image needs to start, and a process limit.
 - Secrets (OIDC secret, notification webhooks and tokens): stored in `warden.yaml` (§ 2.5) or passed as environment variables. `warden.yaml` and `warden.db` are `0600`.
 
 ### 2.5 Warden's configuration: `warden.yaml`
@@ -107,7 +111,7 @@ The Warden instance's configuration lives in a **YAML file**, `WARDEN_DATA_DIR/w
 ## 3. Features
 
 ### 3.1 Authentication
-- **First start:** a wizard creates the admin account (username and password).
+- **First start:** a wizard creates the admin account (setup code from the logs, username and password).
 - **Username / password** always available, which is the fallback when the SSO provider is down.
 - **Generic OIDC SSO** (issuer, client ID, secret, display name — "Pocket ID" by default), set in the Settings page. Code flow with PKCE, `state` and `nonce` in a short encrypted cookie; callback `<server.public_url>/api/auth/oidc/callback` (public URL required, behind the HTTPS reverse proxy).
 - **Linking the account:** signed in with the password, the admin clicks "Link my <name> account"; Warden stores the issuer and the account's `sub`. Only that account opens a session; any other is refused (clear message, audit entry). When `oidc.allowed_subject` is set in `warden.yaml`, it wins and the button disappears.

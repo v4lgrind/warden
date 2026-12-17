@@ -64,7 +64,13 @@ docker compose --profile proxy up -d
 docker compose up -d
 ```
 
-Then open the interface and create the admin account. That account is the only one; the first visitor to reach a fresh Warden creates it, so do this right away.
+Then open the interface and create the admin account, the only one. Warden asks for a **setup code**, so that nobody else can create it before you. It is in the logs:
+
+```sh
+docker compose logs warden | grep "setup code"
+```
+
+The code changes each time Warden restarts, until the account exists.
 
 Finally, in **Settings › General**, set the **public URL** (e.g. `https://warden.example.org`): sign-in with SSO and the links in notifications need it.
 
@@ -74,9 +80,10 @@ Proxy to `127.0.0.1:8080` (or `WARDEN_HTTP_PORT`). Warden needs:
 
 - **WebSockets** (console and live vitals);
 - `X-Forwarded-Proto: https`, so the session cookie is marked `Secure`;
-- the original `Host`, or `X-Forwarded-Host`.
+- the original `Host`, or `X-Forwarded-Host`;
+- `X-Forwarded-For` **set by the proxy**, with the visitor's address last. Sign-in attempts are limited per address: a proxy that passes on the visitor's own header lets an attacker guess passwords without limit.
 
-Caddy:
+Caddy (it sets all of them by itself):
 
 ```
 warden.example.org {
@@ -94,9 +101,14 @@ location / {
     proxy_set_header Connection "upgrade";
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-For $remote_addr;
     proxy_read_timeout 1h;
 }
 ```
+
+**Coming from Warden 0.2.1 or earlier with nginx:** the example had no `X-Forwarded-For` line. Add it to your own configuration; updating Warden does not.
+
+Warden believes these headers from any private address. If other machines or containers can reach its port directly, name your proxy in `warden.yaml` so that only it is believed: see `server.trusted_proxies` in [configuration.md](configuration.md).
 
 ## Players and firewall
 
@@ -111,6 +123,12 @@ docker compose up -d
 ```
 
 With a pinned `WARDEN_IMAGE`, change the version in `.env` first. Read the [release notes](https://github.com/v4lgrind/warden/releases) for changes to `compose.yaml` itself.
+
+To check that an image was really built by this repository (releases after 0.2.1), with the [GitHub CLI](https://cli.github.com):
+
+```sh
+gh attestation verify oci://ghcr.io/v4lgrind/warden:latest --repo v4lgrind/warden
+```
 
 Database migrations run on start. Your Minecraft servers keep running while Warden restarts.
 

@@ -25,7 +25,7 @@ WARDEN_DATA_UID=$(id -u) WARDEN_DATA_GID=$(id -g) \
 ./bin/warden
 ```
 
-Open <http://127.0.0.1:8090>. The user running it needs access to the Docker socket. `WARDEN_DATA_UID`/`GID` let Minecraft containers write into a folder you own.
+Open <http://127.0.0.1:8090> and create the account with the setup code printed in the terminal. The user running it needs access to the Docker socket. `WARDEN_DATA_UID`/`GID` let Minecraft containers write into a folder you own.
 
 After a change in `web/`, run `cd web && npm run build-only` and restart the binary.
 
@@ -76,7 +76,7 @@ The full picture is in the [specification](spec.md); the visual system (colours,
 
 ## Releasing
 
-Pushing a tag `vX.Y.Z` runs `.github/workflows/release.yml`: it builds the image for `linux/amd64` and `linux/arm64` (Go cross-compiles, no emulation), pushes it to `ghcr.io/v4lgrind/warden` as `X.Y.Z`, `X.Y` and `latest`, then creates a GitHub release with generated notes.
+Pushing a tag `vX.Y.Z` runs `.github/workflows/release.yml`: it builds the image for `linux/amd64` and `linux/arm64` (Go cross-compiles, no emulation), pushes it to `ghcr.io/v4lgrind/warden` as `X.Y.Z`, `X.Y` and `latest`, attaches a signed proof of origin, then creates a GitHub release with generated notes.
 
 ```sh
 git tag v0.1.0

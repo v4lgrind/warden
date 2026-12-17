@@ -24,5 +24,7 @@ Out of scope: attacks that need the admin account or access to the host, the Doc
 ## Running Warden safely
 
 - Never expose the web interface without HTTPS (see [docs/installation.md](docs/installation.md)), and keep it published on `127.0.0.1` behind your reverse proxy.
+- With your own reverse proxy, make it set `X-Forwarded-For` ([docs/installation.md](docs/installation.md#your-own-reverse-proxy)): the sign-in limit depends on it.
+- If you think a session was stolen, change the password in **Settings › Account**: it signs every other device out.
 - Use a long admin password, or SSO with a linked account ([docs/sso.md](docs/sso.md)).
 - Keep `WARDEN_DATA_DIR` readable by Warden's user only: `warden.yaml` and `warden.db` hold secrets.
