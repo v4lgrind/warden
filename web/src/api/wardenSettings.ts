@@ -38,6 +38,7 @@ export interface TestResult {
   status?: number
 }
 
+export const getVersion = () => api<{ version: string }>('GET', '/api/health')
 export const getSettings = () => api<WardenSettings>('GET', '/api/settings')
 export const patchSettings = (changes: Record<string, unknown>) => api<WardenSettings>('PATCH', '/api/settings', changes)
 export const testDestination = (destination: DestinationInput) =>

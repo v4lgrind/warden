@@ -7,7 +7,7 @@ Thanks for your interest! Warden is a small project with one maintainer, so a sh
 Open an issue with:
 
 - what you did, what you expected, and what happened;
-- your Warden version (`curl -s http://127.0.0.1:8080/api/health` shows it) or commit, the server type and Minecraft version;
+- your Warden version (at the bottom of the Settings page, or `curl -s http://127.0.0.1:8080/api/health`) or commit, the server type and Minecraft version;
 - the relevant lines of `docker logs` for Warden and the server, **with any token, webhook address or password removed**.
 
 Security problems go through [SECURITY.md](SECURITY.md) instead, never a public issue.
