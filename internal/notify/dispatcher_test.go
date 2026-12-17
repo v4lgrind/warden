@@ -141,18 +141,28 @@ func waitFor(t *testing.T, what string, cond func() bool) {
 	}
 }
 
-func settle() { time.Sleep(80 * time.Millisecond) }
+// settle waits until every destination has caught up with the journal. A new
+// one starts at the latest event: an event written before that is never sent.
+func settle(t *testing.T, w *world) {
+	t.Helper()
+	want := len(w.live.Get().EffectiveDestinations())
+	waitFor(t, "destinations caught up", func() bool {
+		var n int
+		err := w.db.QueryRow(`SELECT COUNT(*) FROM notify_cursors WHERE last_event_id = (SELECT COALESCE(MAX(id), 0) FROM events)`).Scan(&n)
+		return err == nil && n == want
+	})
+}
 
 func TestDispatcherSendsCheckedCategoriesOnly(t *testing.T) {
 	s := newSink(t)
 	w := newWorld(t, dest("amis", s.srv.URL, "crash"))
 	run(t, w.dispatcher())
-	settle()
+	settle(t, w)
 	w.event(t, "backup_done")
 	w.event(t, "crash")
 	w.event(t, "restore_done")
 	waitFor(t, "crash sent", func() bool { return len(s.got()) == 1 })
-	settle()
+	settle(t, w)
 	if got := s.got(); len(got) != 1 || got[0] != "Survie a planté" {
 		t.Fatalf("sent %q", got)
 	}
@@ -163,7 +173,7 @@ func TestNewDestinationStartsNow(t *testing.T) {
 	w := newWorld(t, dest("amis", s.srv.URL, "crash"))
 	w.event(t, "crash") // before the destination was ever seen
 	run(t, w.dispatcher())
-	settle()
+	settle(t, w)
 	if got := s.got(); len(got) != 0 {
 		t.Fatalf("history sent: %q", got)
 	}
@@ -175,12 +185,12 @@ func TestDispatcherResumesAfterRestart(t *testing.T) {
 	s := newSink(t)
 	w := newWorld(t, dest("amis", s.srv.URL, "crash"))
 	stop := run(t, w.dispatcher())
-	settle()
+	settle(t, w)
 	stop()
 	w.event(t, "crash") // stored while Warden was down
 	run(t, w.dispatcher())
 	waitFor(t, "sent after restart", func() bool { return len(s.got()) == 1 })
-	settle()
+	settle(t, w)
 	if len(s.got()) != 1 {
 		t.Fatalf("sent %d times", len(s.got()))
 	}
@@ -191,7 +201,7 @@ func TestDispatcherRetriesThenSends(t *testing.T) {
 	s.fail, s.status = 3, 503
 	w := newWorld(t, dest("amis", s.srv.URL, "crash, gave_up"))
 	run(t, w.dispatcher())
-	settle()
+	settle(t, w)
 	w.event(t, "crash")
 	w.event(t, "gave_up")
 	waitFor(t, "both sent", func() bool { return len(s.got()) == 2 })
@@ -222,7 +232,7 @@ func TestDispatcherGivesUpAfterAnHour(t *testing.T) {
 	w := newWorld(t, dest("amis", s.srv.URL, "crash, gave_up"))
 	start := w.clock()
 	run(t, w.dispatcher())
-	settle()
+	settle(t, w)
 	w.event(t, "crash")
 	waitFor(t, "give up", func() bool { return len(failedEvents(t, w.db)) == 1 })
 	if el := w.clock().Sub(start); el < time.Hour || el > 2*time.Hour {
@@ -245,7 +255,7 @@ func TestClientErrorGivesUpAtOnce(t *testing.T) {
 	w := newWorld(t, dest("amis", s.srv.URL, "crash"))
 	start := w.clock()
 	run(t, w.dispatcher())
-	settle()
+	settle(t, w)
 	w.event(t, "crash")
 	waitFor(t, "give up", func() bool { return len(failedEvents(t, w.db)) == 1 })
 	if el := w.clock().Sub(start); el > time.Minute {
@@ -258,7 +268,7 @@ func TestOneDeadDestinationDoesNotBlockOthers(t *testing.T) {
 	dead.fail, dead.status = 1000, 503
 	w := newWorld(t, dest("dead", dead.srv.URL, "crash")+dest("ok", ok.srv.URL, "crash"))
 	run(t, w.dispatcher())
-	settle()
+	settle(t, w)
 	w.event(t, "crash")
 	waitFor(t, "healthy destination", func() bool { return len(ok.got()) == 1 })
 }
@@ -269,7 +279,7 @@ func TestSendErrorHidesURL(t *testing.T) {
 	closed.Close()
 	w := newWorld(t, dest("amis", url, "crash"))
 	run(t, w.dispatcher())
-	settle()
+	settle(t, w)
 	w.event(t, "crash")
 	waitFor(t, "give up", func() bool { return len(failedEvents(t, w.db)) == 1 })
 	var all string
