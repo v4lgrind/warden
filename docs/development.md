@@ -41,7 +41,7 @@ After a change in `web/`, run `cd web && npm run build-only` and restart the bin
 | End-to-end | `cd web && npx playwright install chromium && npx playwright test` | Docker; builds and starts Warden on port 8099 |
 | Build from a clean export, as CI does | `make clean-check` | — |
 
-Integration tests are behind the `integration` build tag. `TestCurseForgePinned` needs a real CurseForge key and runs only locally: `WARDEN_TEST_CURSEFORGE_API_KEY='…' make integration` (CI skips it). End-to-end tests run on a desktop and a phone viewport; the long journeys with real servers run on one of the two (see `web/playwright.config.ts`).
+Integration tests are behind the `integration` build tag. `TestCurseForgePinned` needs a real CurseForge key and runs only locally: `WARDEN_TEST_CURSEFORGE_API_KEY='…' make integration` (CI skips it). A real server takes about 30 s to start, nearly all of it Java, so each server type has one world (`TestVanillaWorld`, `TestPaperWorld`, `TestFabricWorld`, `TestModpackWorld`) whose test goes through it in steps: add a step before adding a world. A check on what the image installs uses `SETUP_ONLY` and starts no Minecraft. End-to-end tests run on a desktop and a phone viewport; the long journeys with real servers run on one of the two (see `web/playwright.config.ts`).
 
 Everything above runs in CI on every pull request (`.github/workflows/ci.yml`).
 

@@ -21,14 +21,15 @@ export default defineConfig({
   timeout: 30_000,
   expect: { timeout: 5_000 },
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 1 : 0,
+  // No retry: the server left by the first try keeps its name, so a second one cannot pass.
+  retries: 0,
   // One Warden, one admin, shared servers: run tests one at a time.
   workers: 1,
   fullyParallel: false,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: `http://127.0.0.1:${PORT}`,
-    trace: 'on-first-retry',
+    trace: 'retain-on-failure',
     testIdAttribute: 'data-test',
   },
   projects: [
