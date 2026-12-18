@@ -6,9 +6,11 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -67,7 +69,7 @@ func (s *Service) ImportMod(ctx context.Context, id, name string, r io.Reader) (
 	defer func() { _ = os.RemoveAll(tmp) }()
 	upload := filepath.Join(tmp, "upload")
 	if err := writeBounded(upload, r, maxPackUpload); err != nil {
-		return nil, err
+		return nil, importError(err)
 	}
 	jars := []importJar{{name: base, path: upload}}
 	if ext == ".zip" {
@@ -95,7 +97,7 @@ func (s *Service) ImportMod(ctx context.Context, id, name string, r io.Reader) (
 	if err := s.markConfigChanged(ctx, id, names); err != nil {
 		return nil, err
 	}
-	s.record(ctx, "server.mods", id, map[string]any{"action": "import", "files": len(jars)})
+	s.record(ctx, "server.mods", id, map[string]any{"action": "import", "files": out})
 	return out, nil
 }
 
@@ -106,6 +108,9 @@ func extractJars(zipPath, dir string) ([]importJar, error) {
 		return nil, FieldError{"file", "mod_file_invalid"}
 	}
 	defer func() { _ = zr.Close() }()
+	if len(zr.File) > maxImportEntries {
+		return nil, tooLarge
+	}
 	var jars []importJar
 	var total uint64
 	seen := map[string]bool{}
@@ -119,7 +124,7 @@ func extractJars(zipPath, dir string) ([]importJar, error) {
 		}
 		seen[name] = true
 		if total += f.UncompressedSize64; len(jars) == maxImportJars || f.UncompressedSize64 > maxHashed || total > maxImportTotal {
-			return nil, FieldError{"file", "file_too_large"}
+			return nil, tooLarge
 		}
 		p := filepath.Join(dir, "jar-"+strconv.Itoa(len(jars)))
 		if err := extractOne(f, p); err != nil {
@@ -144,11 +149,24 @@ func extractOne(f *zip.File, to string) error {
 	if err := writeBounded(to, rc, maxHashed); err != nil {
 		var fe FieldError
 		if errors.As(err, &fe) {
-			return err
+			return importError(err)
 		}
 		return FieldError{"file", "mod_file_invalid"}
 	}
 	return nil
+}
+
+// maxImportEntries caps a zip's entries: archive/zip keeps them all in memory.
+const maxImportEntries = 10000
+
+// tooLarge: file_too_large is the file editor's (1 MiB).
+var tooLarge = FieldError{"file", "mod_file_too_large"}
+
+func importError(err error) error {
+	if fe := (FieldError{}); errors.As(err, &fe) && fe.Code == "file_too_large" {
+		return tooLarge
+	}
+	return err
 }
 
 // checkJar refuses anything that is not a mod or plugin jar Warden can read.
@@ -176,7 +194,7 @@ func (s *Service) placeJars(ctx context.Context, sv Server, jars []importJar) er
 	for i := range jars {
 		jars[i].dest, jars[i].as = modsFolder(sv), jars[i].name
 		for _, m := range holes {
-			if m.Fingerprint != 0 && m.Fingerprint == jars[i].sum.Fingerprint || m.FileName == jars[i].name {
+			if m.Fingerprint != 0 && m.Fingerprint == jars[i].sum.Fingerprint || m.Fingerprint == 0 && m.FileName == jars[i].name {
 				jars[i].dest, jars[i].as, jars[i].pack = "downloads", m.FileName, m.Name
 				break
 			}
@@ -206,8 +224,14 @@ func (s *Service) placeJars(ctx context.Context, sv Server, jars []importJar) er
 		}
 		return root, j.dest + "/" + j.as
 	}
+	targets := map[string]bool{}
 	for _, j := range jars {
 		r, p := in(j)
+		if t := j.dest + "/" + j.as; targets[t] {
+			return FieldError{"file", "mod_file_exists"} // two jars of a zip for one place
+		} else {
+			targets[t] = true
+		}
 		if _, err := r.Lstat(p); err == nil || !errors.Is(err, fs.ErrNotExist) {
 			return FieldError{"file", "mod_file_exists"}
 		}
@@ -215,9 +239,13 @@ func (s *Service) placeJars(ctx context.Context, sv Server, jars []importJar) er
 			return FieldError{"file", "mod_file_exists"}
 		}
 	}
-	for _, j := range jars {
+	for i, j := range jars {
 		r, p := in(j)
 		if err := copyInto(r, p, j.path); err != nil {
+			for _, done := range jars[:i] { // all or nothing
+				r, p := in(done)
+				_ = r.Remove(p)
+			}
 			return err
 		}
 	}
@@ -231,16 +259,23 @@ func (s *Service) packHoles(ctx context.Context, sv Server) []PackMod {
 		return nil
 	}
 	list, err := s.PackContent(ctx, sv.ID)
-	if err != nil || len(list) == 0 {
-		return nil
+	if err == nil && len(list) > 0 {
+		var files []jarFile
+		if files, err = s.scanJars(sv); err == nil {
+			return holesIn(sv, list, files)
+		}
 	}
-	files, err := s.scanJars(sv)
 	if err != nil {
-		return nil
+		slog.Warn("mods: import without the pack's content, jars go to the mods folder", "server", sv.ID, "error", err)
 	}
+	return nil
+}
+
+func holesIn(sv Server, list []PackMod, files []jarFile) []PackMod {
 	var holes []PackMod
 	for i, jar := range matchPack(list, files) {
-		if jar == "" && !list[i].Bundled && jarName(list[i].FileName) {
+		left := slices.ContainsFunc(sv.Pack.Exclude, func(x PackExclusion) bool { return x.ProjectID == list[i].ProjectID })
+		if jar == "" && !list[i].Bundled && !list[i].ClientOnly && !left && jarName(list[i].FileName) {
 			holes = append(holes, list[i])
 		}
 	}

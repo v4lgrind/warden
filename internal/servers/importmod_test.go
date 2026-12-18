@@ -79,11 +79,30 @@ func TestImportRefused(t *testing.T) {
 	for i := range 101 {
 		many[fmt.Sprintf("m%03d.jar", i)] = fabricJar(t, fmt.Sprintf("m%d", i), "M", "")
 	}
-	if _, err := e.svc.ImportMod(ctx(), "survie", "many.zip", bytes.NewReader(zipFiles(t, many))); fieldErr(t, err).Code != "file_too_large" {
+	if _, err := e.svc.ImportMod(ctx(), "survie", "many.zip", bytes.NewReader(zipFiles(t, many))); fieldErr(t, err).Code != "mod_file_too_large" {
 		t.Errorf("101 jars: %v", err)
+	}
+	if _, err := e.svc.ImportMod(ctx(), "survie", "twice.zip", bytes.NewReader(zipFiles(t, map[string][]byte{
+		"a/x.jar": fabricJar(t, "x", "X", ""), "b/x.jar": fabricJar(t, "y", "Y", "")}))); fieldErr(t, err).Code != "mod_file_exists" {
+		t.Errorf("same name twice in a zip: %v", err)
+	}
+	entries := map[string][]byte{"m.jar": fabricJar(t, "m", "M", "")}
+	for i := range 10001 {
+		entries[fmt.Sprintf("x/%d.txt", i)] = nil
+	}
+	if _, err := e.svc.ImportMod(ctx(), "survie", "crowded.zip", bytes.NewReader(zipFiles(t, entries))); fieldErr(t, err).Code != "mod_file_too_large" {
+		t.Errorf("10,002 entries: %v", err)
 	}
 	if entries, _ := os.ReadDir(modsDir(e)); len(entries) != 0 {
 		t.Fatalf("left behind: %v", entries)
+	}
+	if entries, _ := os.ReadDir(filepath.Join(e.dataDir, "uploads")); len(entries) != 0 {
+		t.Fatalf("left in uploads/: %v", entries)
+	}
+	// A disabled jar of that name is taken too.
+	putJar(t, e, "Mine.jar.disabled", fabricJar(t, "mine", "Mine", ""))
+	if _, err := e.svc.ImportMod(ctx(), "survie", "Mine.jar", bytes.NewReader(fabricJar(t, "mine", "Mine", ""))); fieldErr(t, err).Code != "mod_file_exists" {
+		t.Errorf("disabled jar there: %v", err)
 	}
 	e2 := newEnv(t)
 	if _, err := e2.svc.Create(ctx(), valid()); err != nil {
@@ -150,5 +169,64 @@ func TestImportFillsPackHole(t *testing.T) {
 	}
 	if m := packMod(t, v, "Subtle Effects"); m.Status != "ready" {
 		t.Fatalf("subtle = %+v", m)
+	}
+}
+
+// A pack mod already left out is no hole: its jar goes to mods/, where it runs.
+func TestImportExcludedPackMod(t *testing.T) {
+	e := newEnv(t)
+	withPackFake(t, e)
+	withCFKey(t, e, "test-key")
+	if _, err := e.svc.Create(ctx(), packInput(servers.PackInput{Source: "curseforge", Ref: "cfpack", Version: "300"})); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	if err := e.svc.SetPackExclusion(ctx(), "survie", "1023913", true); err != nil {
+		t.Fatal(err)
+	}
+	got, err := e.svc.ImportMod(ctx(), "survie", "SubtleEffects-1.15.3.jar", bytes.NewReader(fabricJar(t, "subtle_effects", "Subtle Effects", "")))
+	if err != nil || len(got) != 1 || got[0].Folder != "mods" {
+		t.Fatalf("got %+v %v", got, err)
+	}
+}
+
+// Two jars of a zip named like one hole: only the one with the pack's fingerprint fills it.
+func TestImportZipTwoJarsOneHole(t *testing.T) {
+	e := newEnv(t)
+	f := withPackFake(t, e)
+	withCFKey(t, e, "test-key")
+	jar := fabricJar(t, "subtle_effects", "Subtle Effects", "")
+	fp, _ := curseforge.Fingerprint(bytes.NewReader(jar))
+	f.subtleFP.Store(fp)
+	if _, err := e.svc.Create(ctx(), packInput(servers.PackInput{Source: "curseforge", Ref: "cfpack", Version: "300"})); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	body := zipFiles(t, map[string][]byte{"renamed.jar": jar, "SubtleEffects-1.15.3.jar": fabricJar(t, "subtle_effects", "Subtle Effects", `"x":"*"`)})
+	got, err := e.svc.ImportMod(ctx(), "survie", "both.zip", bytes.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	folders := map[string]string{}
+	for _, m := range got {
+		folders[m.Folder] = m.File
+	}
+	if folders["downloads"] != "SubtleEffects-1.15.3.jar" || folders["mods"] != "SubtleEffects-1.15.3.jar" {
+		t.Fatalf("got %+v", got)
+	}
+}
+
+// A jar named like a pack file whose fingerprint is known, but different, is not taken for it.
+func TestImportSameNameOtherFile(t *testing.T) {
+	e := newEnv(t)
+	withPackFake(t, e)
+	withCFKey(t, e, "test-key")
+	if _, err := e.svc.Create(ctx(), packInput(servers.PackInput{Source: "curseforge", Ref: "cfpack", Version: "300"})); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	got, err := e.svc.ImportMod(ctx(), "survie", "SubtleEffects-1.15.3.jar", bytes.NewReader(fabricJar(t, "other", "Other", "")))
+	if err != nil || len(got) != 1 || got[0].Folder != "mods" {
+		t.Fatalf("got %+v %v", got, err)
 	}
 }
