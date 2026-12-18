@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -290,5 +292,62 @@ func TestSearchPacksAndPackBySlug(t *testing.T) {
 	}
 	if _, err := c.Pack(context.Background(), "nope"); !errors.Is(err, curseforge.ErrNotFound) {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+// A big pack asks for hundreds of mods: one answer for all of them passed the
+// read cap (4 MiB for Homestead's 358 mods) and came back cut, so ids go in batches.
+func TestBatchedRequests(t *testing.T) {
+	var sizes []int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			ModIDs, FileIDs []int64
+			Fingerprints    []uint32
+		}
+		_ = json.NewDecoder(r.Body).Decode(&in)
+		var out []string
+		switch r.URL.Path {
+		case "/v1/mods":
+			for _, id := range in.ModIDs {
+				out = append(out, fmt.Sprintf(`{"id":%d}`, id))
+			}
+			sizes = append(sizes, len(in.ModIDs))
+		case "/v1/mods/files":
+			for _, id := range in.FileIDs {
+				out = append(out, fmt.Sprintf(`{"id":%d}`, id))
+			}
+			sizes = append(sizes, len(in.FileIDs))
+		case "/v1/fingerprints/432":
+			for _, fp := range in.Fingerprints {
+				out = append(out, fmt.Sprintf(`{"file":{"id":%d,"fileFingerprint":%d}}`, fp, fp))
+			}
+			sizes = append(sizes, len(in.Fingerprints))
+			_, _ = fmt.Fprintf(w, `{"data":{"exactMatches":[%s]}}`, strings.Join(out, ","))
+			return
+		}
+		_, _ = fmt.Fprintf(w, `{"data":[%s]}`, strings.Join(out, ","))
+	}))
+	t.Cleanup(srv.Close)
+	c := &curseforge.Client{BaseURL: srv.URL, Key: testKey}
+	ctx := context.Background()
+	ids := make([]int64, 250)
+	fps := make([]uint32, 250)
+	for i := range ids {
+		ids[i], fps[i] = int64(i+1), uint32(i+1)
+	}
+	mods, err := c.Mods(ctx, ids)
+	if err != nil || len(mods) != 250 || mods[249].ID != 250 {
+		t.Fatalf("mods = %d, %v", len(mods), err)
+	}
+	files, err := c.FilesByIDs(ctx, ids)
+	if err != nil || len(files) != 250 || files[249].ID != 250 {
+		t.Fatalf("files = %d, %v", len(files), err)
+	}
+	byFP, err := c.ByFingerprints(ctx, fps)
+	if err != nil || len(byFP) != 250 || byFP[250].ID != 250 {
+		t.Fatalf("fingerprints = %d, %v", len(byFP), err)
+	}
+	if want := []int{100, 100, 50, 100, 100, 50, 100, 100, 50}; !slices.Equal(sizes, want) {
+		t.Fatalf("batch sizes = %v, want %v", sizes, want)
 	}
 }

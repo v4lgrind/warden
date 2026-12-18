@@ -12,6 +12,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -33,6 +34,7 @@ const (
 	classPacks    = 4471
 	timeout       = 10 * time.Second
 	maxBody       = 4 << 20
+	batch         = 100 // ids per request: 358 mods in one answer passed maxBody
 	defaultWait   = 5 * time.Second
 	maxRetryAfter = 30 * time.Second
 )
@@ -238,13 +240,15 @@ func (c *Client) ModFor(ctx context.Context, idOrSlug string, plugins bool) (Mod
 
 // Mods reads several projects at once.
 func (c *Client) Mods(ctx context.Context, ids []int64) ([]Mod, error) {
-	var out struct{ Data []apiMod }
-	if err := c.do(ctx, http.MethodPost, "/v1/mods", map[string]any{"modIds": ids}, &out); err != nil {
-		return nil, err
-	}
-	mods := make([]Mod, 0, len(out.Data))
-	for _, m := range out.Data {
-		mods = append(mods, m.mod())
+	mods := make([]Mod, 0, len(ids))
+	for chunk := range slices.Chunk(ids, batch) {
+		var out struct{ Data []apiMod }
+		if err := c.do(ctx, http.MethodPost, "/v1/mods", map[string]any{"modIds": chunk}, &out); err != nil {
+			return nil, err
+		}
+		for _, m := range out.Data {
+			mods = append(mods, m.mod())
+		}
 	}
 	return mods, nil
 }
@@ -280,32 +284,36 @@ func (c *Client) File(ctx context.Context, modID, fileID int64) (File, error) {
 
 // FilesByIDs reads several files at once, of any project; unknown ones are absent.
 func (c *Client) FilesByIDs(ctx context.Context, ids []int64) ([]File, error) {
-	var out struct{ Data []apiFile }
-	if err := c.do(ctx, http.MethodPost, "/v1/mods/files", map[string]any{"fileIds": ids}, &out); err != nil {
-		return nil, err
-	}
-	files := make([]File, 0, len(out.Data))
-	for _, f := range out.Data {
-		files = append(files, f.file())
+	files := make([]File, 0, len(ids))
+	for chunk := range slices.Chunk(ids, batch) {
+		var out struct{ Data []apiFile }
+		if err := c.do(ctx, http.MethodPost, "/v1/mods/files", map[string]any{"fileIds": chunk}, &out); err != nil {
+			return nil, err
+		}
+		for _, f := range out.Data {
+			files = append(files, f.file())
+		}
 	}
 	return files, nil
 }
 
 // ByFingerprints finds the files with these fingerprints; unknown ones are absent.
 func (c *Client) ByFingerprints(ctx context.Context, fps []uint32) (map[uint32]File, error) {
-	var out struct {
-		Data struct {
-			ExactMatches []struct {
-				File apiFile `json:"file"`
-			} `json:"exactMatches"`
-		} `json:"data"`
-	}
-	if err := c.do(ctx, http.MethodPost, "/v1/fingerprints/"+strconv.Itoa(gameID), map[string]any{"fingerprints": fps}, &out); err != nil {
-		return nil, err
-	}
 	got := map[uint32]File{}
-	for _, m := range out.Data.ExactMatches {
-		got[m.File.FileFingerprint] = m.File.file()
+	for chunk := range slices.Chunk(fps, batch) {
+		var out struct {
+			Data struct {
+				ExactMatches []struct {
+					File apiFile `json:"file"`
+				} `json:"exactMatches"`
+			} `json:"data"`
+		}
+		if err := c.do(ctx, http.MethodPost, "/v1/fingerprints/"+strconv.Itoa(gameID), map[string]any{"fingerprints": chunk}, &out); err != nil {
+			return nil, err
+		}
+		for _, m := range out.Data.ExactMatches {
+			got[m.File.FileFingerprint] = m.File.file()
+		}
 	}
 	return got, nil
 }
