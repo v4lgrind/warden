@@ -92,7 +92,10 @@ const rollback = () =>
         <li v-for="f in failure.files" :key="f.url" data-test="manual-file">
           <span class="mod">{{ f.mod }}</span>
           <code>{{ f.file }}</code>
-          <a :href="f.url" target="_blank" rel="noopener noreferrer">{{ $t('image_failure.download_page') }}</a>
+          <!-- A refused download's link is the refused file itself. -->
+          <a v-if="failure.code === 'manual_download_needed'" :href="f.url" target="_blank" rel="noopener noreferrer">{{
+            $t('image_failure.download_page')
+          }}</a>
         </li>
       </ul>
       <p v-if="action.error.value" class="error">{{ action.error.value }}</p>

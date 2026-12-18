@@ -35,6 +35,8 @@ import { useAction } from '@/composables/action'
 import BaseButton from '@/components/BaseButton.vue'
 import InlineConfirm from '@/components/InlineConfirm.vue'
 import ModRow from '@/components/ModRow.vue'
+import ModImport from '@/components/ModImport.vue'
+import PackContent from '@/components/PackContent.vue'
 import EntryRow from '@/components/EntryRow.vue'
 import RestartBanner from '@/components/config/RestartBanner.vue'
 
@@ -58,6 +60,8 @@ async function load() {
   }
 }
 onMounted(() => moddable.value && load())
+// An import or a pack change also changes the restart banner.
+const reload = () => Promise.all([load(), store.refresh()])
 
 // "Chercher <mod>" from the image failure notice opens this tab with ?q=.
 const route = useRoute()
@@ -303,9 +307,9 @@ function toggleFile(m: InstalledMod) {
 // ---- what runs ----
 const ORIGINS: ModOrigin[] = ['entry', 'dependency', 'pack', 'manual']
 const groups = computed(() =>
-  ORIGINS.map((origin) => ({ origin, mods: (data.value?.installed ?? []).filter((m) => m.origin === origin) })).filter(
-    (g) => g.mods.length,
-  ),
+  ORIGINS.filter((o) => !(o === 'pack' && data.value?.pack)) // the pack card lists them
+    .map((origin) => ({ origin, mods: (data.value?.installed ?? []).filter((m) => m.origin === origin) }))
+    .filter((g) => g.mods.length),
 )
 const fileQuestion = (m: InstalledMod) => withDependents(t('mods.delete_question', { name: m.name || m.file }), m.dependencyOf)
 const fileDisableQuestion = (m: InstalledMod) => withDependents(t('mods.disable_question', { name: m.name || m.file }), m.dependencyOf)
@@ -398,7 +402,10 @@ const modsPending = computed(() =>
         </form>
         <p v-if="pasteError" class="error" role="alert" data-test="paste-error">{{ pasteError }}</p>
         <p id="paste-help" class="meta" data-test="cf-deps">{{ $t('mods.cf_deps') }}</p>
+        <ModImport :server-id="server.id" @changed="reload" />
       </section>
+
+      <PackContent v-if="data?.pack" :server-id="server.id" :pack="data.pack" :installed="data.installed" @changed="reload" />
 
       <p v-if="loadError" class="error" role="alert">{{ loadError }}</p>
 
