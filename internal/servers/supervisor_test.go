@@ -241,8 +241,10 @@ func TestImageFailureIsNotRelaunched(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.svc.Wait()
-	if v := e.state(t, "survie"); v.ImageFailure != nil || v.Crash != "" {
-		t.Fatalf("after start: crash=%q image=%+v", v.Crash, v.ImageFailure)
+	// The page shows no crash notice for an image failure once it is fixed,
+	// so the card's badge must go too: nothing would let the admin dismiss it.
+	if v := e.state(t, "survie"); v.ImageFailure != nil || v.Crash != "" || v.LastCrash != nil {
+		t.Fatalf("after start: crash=%q image=%+v lastCrash=%+v", v.Crash, v.ImageFailure, v.LastCrash)
 	}
 }
 
