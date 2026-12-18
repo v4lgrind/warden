@@ -1,0 +1,300 @@
+[0;39m[39m[mc-image-helper] 08:44:53.979 INFO  : Mod file ./mods/more-enchantment-info-0.2.0.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:53.984 INFO  : Mod file ./mods/mcw-paths-1.1.2-mc1.20.1fabric.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:53.986 INFO  : Mod file ./mods/JustOutdoorStuffs-1.20.1-fabric-v1.0.2.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:53.991 INFO  : Mod file ./mods/resourcefulconfig-fabric-1.20.1-2.1.3.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:53.997 INFO  : Mod file ./mods/Pehkui-3.8.2+1.14.4-1.20.6.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.001 INFO  : Mod file ./mods/cicada-lib-0.14.3+1.20.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.006 INFO  : Mod file ./mods/lithium-fabric-mc1.20.1-0.11.4.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.006 INFO  : Mod file ./mods/CraterLib-Fabric-1.20-3.1.3.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.008 INFO  : Mod file ./mods/ForgeConfigAPIPort-v8.0.3-1.20.1-Fabric.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.008 INFO  : Mod file ./mods/enchanter_fix-1.8+mc1.20-1.21.11.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.010 INFO  : Mod file ./mods/FarmersDelight-1.20.1-2.4.1+refabricated.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.014 INFO  : Mod file ./mods/simplehats-fabric-1.20.1-0.4.0a.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.016 INFO  : Mod file ./mods/betterthanmending-1.3.0.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.017 INFO  : Mod file ./mods/structure_layout_optimizer-fabric-1.0.10.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.018 INFO  : Mod file ./mods/Ribbits-1.20.1-Fabric-3.0.5.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.025 INFO  : Mod file ./mods/justhammers-fabric-20.1.5+mc1.20.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.026 INFO  : Mod file ./mods/mcw-holidays-1.1.2-mc1.20.1fabric.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.026 INFO  : Excluding mod file 'Sodium/Embeddium Options API' (sodium-options-api) due to configuration
+[0;39m[39m[mc-image-helper] 08:44:54.030 INFO  : Mod file ./mods/geckolib-fabric-1.20.1-4.8.2.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.030 INFO  : Mod file ./mods/echoes_of_the_end__structures Forge Fabric 1.20.1 -12.00.13.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.035 INFO  : Mod file ./mods/Configurable-2.2.3-fabric-yarn+1.20.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.035 INFO  : Mod file ./mods/justenoughbreeding-fabric-1.20.1-3.0.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.036 INFO  : Mod file ./mods/Data_Anchor-fabric-1.20.1-1.0.0.20.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.040 INFO  : Mod file ./mods/pandalib-fabric-mc1.20-0.5.2-SNAPSHOT.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.044 INFO  : Mod file ./mods/YouShallNotSpawn-fabric-1.20.x-2.0.2.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.046 INFO  : Mod file ./mods/bebpm-1.0.0-1.20.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.050 INFO  : Mod file ./mods/SimpleRPC-4.1.4.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.050 INFO  : Excluding mod file 'Visuality' (visuality) due to configuration
+[0;39m[39m[mc-image-helper] 08:44:54.054 INFO  : Mod file ./mods/Cluttered-2.1.0-1.20.1[Fabric].jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.054 INFO  : Mod file ./mods/veinmining-fabric-1.5.0+1.20.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.055 INFO  : Mod file ./mods/radiantgear-fabric-2.1.6+1.20.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.056 INFO  : Mod file ./mods/advancednetherite-fabric-2.1.3-1.20.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.057 INFO  : Mod file ./mods/mixintrace-1.1.1+1.17.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.061 INFO  : Mod file ./mods/Kiwi-1.20.1-Fabric-11.10.2.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.061 INFO  : Mod file ./mods/letsdo-candlelight-fabric-2.0.5.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.062 INFO  : Mod file ./mods/athena-fabric-1.20.1-3.1.2.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.066 INFO  : Mod file ./mods/Jade-1.20-Fabric-11.13.3.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.066 INFO  : Mod file ./mods/Patchouli-1.20.1-85-FABRIC.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.068 INFO  : Mod file ./mods/Steam_Rails-1.7.3+fabric-mc1.20.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.069 INFO  : Mod file ./mods/OctoLib-FABRIC-0.5.0.1+1.20.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.070 INFO  : Mod file ./mods/NaturesCompass-1.20.1-2.6.0-fabric.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.075 INFO  : Mod file ./mods/farmers-delight-fabric-1.4.3.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.077 INFO  : Mod file ./mods/sliceanddice-fabric-3.5.2.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.079 INFO  : Mod file ./mods/letsdo-vinery-fabric-1.4.41.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.087 INFO  : Mod file ./mods/fasterrandom-5.1.0.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.088 INFO  : Mod file ./mods/spark-1.10.53-fabric.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.092 INFO  : Mod file ./mods/YungsBetterEndIsland-1.20-Fabric-2.0.6.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.093 INFO  : Mod file ./mods/connectiblechains-2.5.5+1.20.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.099 INFO  : Excluding mod file 'Reese's Sodium Options' (reeses-sodium-options) due to configuration
+[0;39m[39m[mc-image-helper] 08:44:54.105 INFO  : Mod file ./mods/DiagonalWalls-v8.0.4-1.20.1-Fabric.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.107 INFO  : Mod file ./mods/securecrops-2.0.0+1.20.x.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.107 INFO  : Mod file ./mods/hexalia-1.3.8.3-1.20.1-fabric.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.109 INFO  : Mod file ./mods/chipped-fabric-1.20.1-3.0.7.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.111 INFO  : Mod file ./mods/animal_feeding_trough-1.1.0+1.20.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.111 INFO  : Mod file ./mods/DiagonalWindows-v8.1.5-1.20.1-Fabric.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.116 INFO  : Mod file ./mods/duckling-fabric-1.20.4-4.0.0.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.117 INFO  : Mod file ./mods/doubledoors-1.20.1-7.2.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.123 INFO  : Mod file ./mods/StackDeobfuscatorFabric-1.4.3+08e71cc.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.125 INFO  : Mod file ./mods/tectonic-3.0.17-fabric-1.20.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.125 INFO  : Mod file ./mods/kubejs-fabric-2001.6.5-build.26.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.132 INFO  : Mod file ./mods/NethersDelight-Refabricated-1.20.1-4.1.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.136 INFO  : Mod file ./mods/YungsBridges-1.20-Fabric-4.0.3.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.136 INFO  : Mod file ./mods/supplementaries-1.20-3.1.45-fabric.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.137 INFO  : Mod file ./mods/Towns-and-Towers-1.12-Fabric+Forge.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.141 INFO  : Mod file ./mods/blahaj-fabric-1.20.0-0.3.2.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.141 INFO  : Mod file ./mods/trashcans-1.0.18-fabric-mc1.20.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.144 INFO  : Mod file ./mods/DarkPaintings-Fabric-1.20.1-17.0.6.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.144 INFO  : Mod file ./mods/via_romana-2.2.2+1.20.1-fabric.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.146 INFO  : Mod file ./mods/cozystudioscore-2.9.3-1.20.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.150 INFO  : Mod file ./mods/createdeco-2.1.1-1.20.1-fabric.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.150 INFO  : Mod file ./mods/betterdays-1.20.1-3.3.4.5-FABRIC.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.164 INFO  : Mod file ./mods/BlockRunner-v8.0.4-1.20.1-Fabric.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.166 INFO  : Mod file ./mods/naturespirit-2.2.5-1.20.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.174 INFO  : Mod file ./mods/xaeroworldmap-fabric-1.20.1-1.47.0.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.175 INFO  : Mod file ./mods/spawn-1.0.3-fabric.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.193 INFO  : Mod file ./mods/StreamsReflowing-1.20.1-fabric-2.17.5.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.195 INFO  : Mod file ./mods/omnilib-0.1.4+1.20.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.204 INFO  : Mod file ./mods/Geophilic v3.7.mod.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.212 INFO  : Mod file ./mods/alcocraftplus-1.20-2.1.1-fabric.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.218 INFO  : Mod file ./mods/owo-lib-0.11.2+1.20.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.228 INFO  : Mod file ./mods/packetfixer-3.3.2-1.18-1.20.4-merged.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.228 INFO  : Mod file ./mods/Oh-The-Trees-Youll-Grow-fabric-1.20.1-1.7.3.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.233 INFO  : Mod file ./mods/MixinConflictHelper-1.2.0.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.236 INFO  : Mod file ./mods/letsdo-beachparty-fabric-2.0.3.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.239 INFO  : Mod file ./mods/txnilib-fabric-1.0.24-1.20.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.242 INFO  : Mod file ./mods/fabric-language-kotlin-1.14.2+kotlin.2.4.21.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.254 INFO  : Mod file ./mods/jamlib-fabric-1.3.6+1.20.1-patch.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.255 INFO  : Mod file ./mods/RegionsUnexploredFabric-0.5.6+1.20.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.262 INFO  : Mod file ./mods/melody_fabric_1.0.4_MC_1.20.1-1.20.4.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.266 INFO  : Mod file ./mods/JadeAddons-1.20.1-Fabric-5.5.2.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.271 INFO  : Mod file ./mods/inventorytotem-1.20.1-3.4.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.275 INFO  : Mod file ./mods/deeperdarker-fabric-1.20-1.3.3-plus-b.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.275 INFO  : Mod file ./mods/almanac-1.20.x-fabric-1.0.2.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.276 INFO  : Excluding mod file 'Entity Culling Fabric/Forge' (entityculling) due to configuration
+[0;39m[39m[mc-image-helper] 08:44:54.277 INFO  : Mod file ./mods/carryon-fabric-1.20.1-2.1.2.7.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.279 INFO  : Mod file ./mods/sparsestructures-fabric-1.20.1-3.0.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.281 INFO  : Mod file ./mods/sophisticatedcore-1.20.1-1.2.7.15.166.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.282 INFO  : Mod file ./mods/Colored Water-fabric-1.20.1-1.0.0.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.290 INFO  : Mod file ./mods/peaceful_hunger-fabric-1.20.1-2.2.0.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.295 INFO  : Mod file ./mods/respectmytrims-1.0.0+mc1.20.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.295 INFO  : Mod file ./mods/crops_love_rain-1.4.0.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.296 INFO  : Mod file ./mods/Icterine-fabric-1.20.0-1-1.3.0.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.299 INFO  : Mod file ./mods/elytraslot-fabric-6.4.4+1.20.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.306 INFO  : Mod file ./mods/ends_delight-refabricated-1.20.1-2.5.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.308 INFO  : Mod file ./mods/CraftingPad-fabric-1.20.1-1.0.12.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.310 INFO  : Mod file ./mods/Emojiful-Fabric-1.20.1-4.2.0.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.312 INFO  : Mod file ./mods/letmedespawn-1.20.x-fabric-1.5.0.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.315 INFO  : Mod file ./mods/Debugify-1.20.1+2.0.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.315 INFO  : Excluding mod file 'Mouse Tweaks' (mouse-tweaks) due to configuration
+[0;39m[39m[mc-image-helper] 08:44:54.318 INFO  : Mod file ./mods/spelunkery-1.20.1-0.3.16-fabric.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.322 INFO  : Mod file ./mods/soundscape-fabric-2.5-mc1.20.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.324 INFO  : Mod file ./mods/balm-fabric-1.20.1-7.3.44.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.327 INFO  : Mod file ./mods/stackrefill-1.20.1-4.9.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.331 INFO  : Mod file ./mods/mob_explosion_griefing-2.1.0+1.20-1.20.2.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.334 INFO  : Mod file ./mods/xaerominimap-fabric-1.20.1-26.6.0.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.341 INFO  : Mod file ./mods/PuzzlesLib-v8.1.33-1.20.1-Fabric.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.344 INFO  : Mod file ./mods/createcontraptionterminals-fabric-1.20-1.2.0.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.345 INFO  : Mod file ./mods/obsidianequipmentrework-fabric-1.2-mc1.20.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.347 INFO  : Excluding mod file 'AmbientSounds 6' (ambientsounds) due to configuration
+[0;39m[39m[mc-image-helper] 08:44:54.351 INFO  : Mod file ./mods/TameableMossbloom-1.0.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.353 INFO  : Mod file ./mods/neruina-3.3.3+1.20.1-fabric.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.356 INFO  : Mod file ./mods/EasyMagic-v8.0.1-1.20.1-Fabric.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.358 INFO  : Mod file ./mods/stutterfix-mc1.20.1-0.2.0.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.360 INFO  : Mod file ./mods/CraftTweaker-fabric-1.20.1-14.0.60.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.360 INFO  : Mod file ./mods/labels-1.20-2.0.0-fabric.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.361 INFO  : Mod file ./mods/chefs-delight-1.0.6-fa-1.20.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.363 INFO  : Mod file ./mods/endercon-1.0.2 [Fabric-Quilt].jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.365 INFO  : Mod file ./mods/spawnfilter-fabric-1.1.0+mc1.20.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.368 INFO  : Mod file ./mods/Necronomicon-Fabric-1.6.0+1.20.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.369 INFO  : Mod file ./mods/tokimiboatyard-1.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.371 INFO  : Mod file ./mods/beautify-3.5.5-fabric+1.20.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.377 INFO  : Mod file ./mods/Corgilib-Fabric-1.20.1-4.0.3.4.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.383 INFO  : Mod file ./mods/flysconfiglib-fabric-1.20.1-1.2.0.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.385 INFO  : Excluding mod file 'Not Enough Animations' (not-enough-animations) due to configuration
+[0;39m[39m[mc-image-helper] 08:44:54.386 INFO  : Mod file ./mods/letsdo-brewery-fabric-2.0.6.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.386 INFO  : Mod file ./mods/mavm-1.2.6-mc1.20.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.387 INFO  : Mod file ./mods/letsdo-bakery-fabric-2.0.6.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.390 INFO  : Mod file ./mods/tameableminisheep-1.0.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.392 INFO  : Mod file ./mods/constructionwand-2.1.3+1.20.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.397 INFO  : Mod file ./mods/wirelessredstone-fabric-1.20.1-1.1.2.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.397 INFO  : Mod file ./mods/rightclickharvest-fabric-4.7.2-1.20.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.400 INFO  : Excluding mod file 'Colorwheel Patcher' (colorwheel-patcher) due to configuration
+[0;39m[39m[mc-image-helper] 08:44:54.405 INFO  : Mod file ./mods/midnightlib-fabric-1.9.3+1.20.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.408 INFO  : Mod file ./mods/create-fabric-6.0.8.1+build.1744-mc1.20.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.409 INFO  : Mod file ./mods/letsdo-wildernature-fabric-1.0.6.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.409 INFO  : Mod file ./mods/logcleaner-1.0.0.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.412 INFO  : Mod file ./mods/things-0.3.3+1.20.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.414 INFO  : Mod file ./mods/azurelib-fabric-1.20.1-3.0.27.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.415 INFO  : Mod file ./mods/modernfix-fabric-5.25.2+mc1.20.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.416 INFO  : Mod file ./mods/modernworldcreation_fabric_2.0.1_MC_1.20.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.418 INFO  : Mod file ./mods/Platform-fabric-1.20.1-1.4.2.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.423 INFO  : Mod file ./mods/fairylights-1.1.5_fabric.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.427 INFO  : Mod file ./mods/no-resource-pack-warnings-1.3.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.428 INFO  : Mod file ./mods/cristellib-1.1.5-fabric.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.431 INFO  : Mod file ./mods/handcrafted-fabric-1.20.1-3.0.6.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.428 INFO  : Mod file ./mods/supermartijn642corelib-1.1.18a-fabric-mc1.20.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.432 INFO  : Mod file ./mods/notenoughcrashes-4.4.9+1.20.1-fabric.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.436 INFO  : Excluding mod file 'Particle Rain' (particle-rain) due to configuration
+[0;39m[39m[mc-image-helper] 08:44:54.437 INFO  : Excluding mod file 'Sodium Extra' (sodium-extra) due to configuration
+[0;39m[39m[mc-image-helper] 08:44:54.438 INFO  : Mod file ./mods/collective-1.20.1-8.81.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.441 INFO  : Mod file ./mods/polymorph-fabric-0.49.11+1.20.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.441 INFO  : Mod file ./mods/dummmmmmy-1.20-2.0.12-fabric.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.445 INFO  : Mod file ./mods/Incendium_1.20.x_v5.3.5.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.446 INFO  : Mod file ./mods/letsdo-herbalbrews-fabric-1.0.12.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.442 INFO  : Mod file ./mods/fabric-api-0.92.12+1.20.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.453 INFO  : Mod file ./mods/graves-3.0.3+1.20.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.456 INFO  : Mod file ./mods/indium-1.0.36+mc1.20.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.457 INFO  : Mod file ./mods/Iceberg-1.20.1-fabric-1.1.25.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.458 INFO  : Excluding mod file 'Rebind Narrator' (rebind-narrator) due to configuration
+[0;39m[39m[mc-image-helper] 08:44:54.459 INFO  : Mod file ./mods/lmft-1.0.2+1.20-fabric.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.460 INFO  : Excluding mod file 'Configured' (configured) due to configuration
+[0;39m[39m[mc-image-helper] 08:44:54.463 INFO  : Mod file ./mods/Mo-Glass-1.7-MC1.20.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.464 INFO  : Mod file ./mods/go-fish-1.6.3+1.20.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.468 INFO  : Excluding mod file 'Searchables' (searchables) due to configuration
+[0;39m[39m[mc-image-helper] 08:44:54.469 INFO  : Mod file ./mods/phomesteadplushies-fabric-1.20.1-1.1.0.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.470 INFO  : Mod file ./mods/TerraBlender-fabric-1.20.1-3.0.1.10.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.473 INFO  : Mod file ./mods/keybind_fix-1.0.0.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.473 INFO  : Mod file ./mods/SmartBrainLib-fabric-1.20.1-1.15.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.476 INFO  : Mod file ./mods/ftb-filter-system-fabric-20.0.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.477 INFO  : Mod file ./mods/ftb-quests-fabric-2001.4.13.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.478 INFO  : Mod file ./mods/ftb-essentials-fabric-2001.2.3.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.478 INFO  : Mod file ./mods/ftb-library-fabric-2001.2.9.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.482 INFO  : Mod file ./mods/ftb-xmod-compat-fabric-2.1.3.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.482 INFO  : Mod file ./mods/ftb-teams-fabric-2001.3.1.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.483 INFO  : Mod file ./mods/questsadditions-fabric-1.20.1-1.4.6.jar already exists
+[0;39m[39m[mc-image-helper] 08:44:54.489 INFO  : Mod file ./mods/theultimatecompatmod-1.7.0.jar already exists
+[0;39m[init] [ERROR] Failed to auto-install CurseForge modpack
+[33m[mc-image-helper] 08:44:54.540 WARN  : Retry #1 download of SubtleEffects-fabric-1.20.1-1.15.3.jar @ Subtle Effects:Subtle Effects (Fabric) 1.20.1-1.15.3 due to FailedRequestException: HTTP request of https://edge.forgecdn.net/files/1002/6576/SubtleEffects-fabric-1.20.1-1.15.3.jar failed with 403 Forbidden: Trying to retrieve file
+[0;39m[33m[mc-image-helper] 08:45:00.036 WARN  : Retry #2 download of SubtleEffects-fabric-1.20.1-1.15.3.jar @ Subtle Effects:Subtle Effects (Fabric) 1.20.1-1.15.3 due to FailedRequestException: HTTP request of https://edge.forgecdn.net/files/1002/6576/SubtleEffects-fabric-1.20.1-1.15.3.jar failed with 403 Forbidden: Trying to retrieve file
+[0;39m[33m[mc-image-helper] 08:45:14.714 WARN  : Retry #3 download of SubtleEffects-fabric-1.20.1-1.15.3.jar @ Subtle Effects:Subtle Effects (Fabric) 1.20.1-1.15.3 due to FailedRequestException: HTTP request of https://edge.forgecdn.net/files/1002/6576/SubtleEffects-fabric-1.20.1-1.15.3.jar failed with 403 Forbidden: Trying to retrieve file
+[0;39m[33m[mc-image-helper] 08:45:34.050 WARN  : Retry #4 download of SubtleEffects-fabric-1.20.1-1.15.3.jar @ Subtle Effects:Subtle Effects (Fabric) 1.20.1-1.15.3 due to FailedRequestException: HTTP request of https://edge.forgecdn.net/files/1002/6576/SubtleEffects-fabric-1.20.1-1.15.3.jar failed with 403 Forbidden: Trying to retrieve file
+[0;39m[33m[mc-image-helper] 08:46:14.038 WARN  : Retry #5 download of SubtleEffects-fabric-1.20.1-1.15.3.jar @ Subtle Effects:Subtle Effects (Fabric) 1.20.1-1.15.3 due to FailedRequestException: HTTP request of https://edge.forgecdn.net/files/1002/6576/SubtleEffects-fabric-1.20.1-1.15.3.jar failed with 403 Forbidden: Trying to retrieve file
+[0;39m[1;31m[mc-image-helper] 08:47:28.221 ERROR : 'install-curseforge' command failed. Version is 1.82.0
+[0;39mreactor.core.Exceptions$RetryExhaustedException: Retries exhausted: 5/5
+	at reactor.core.Exceptions.retryExhausted(Exceptions.java:308)
+	Suppressed: The stacktrace has been enhanced by Reactor, refer to additional information below: 
+Error has been observed at the following site(s):
+	*____checkpoint ⇢ Processing file  1023913:10026576 from modpack
+	|_ checkpoint() ⇢ at me.itzg.helpers.curseforge.CurseForgeInstaller.lambda$getModFiles$14(CurseForgeInstaller.java:599)
+Original Stack Trace:
+		at reactor.core.Exceptions.retryExhausted(Exceptions.java:308)
+		at reactor.util.retry.RetryBackoffSpec.lambda$static$0(RetryBackoffSpec.java:67)
+		at reactor.util.retry.RetryBackoffSpec.lambda$generateCompanion$1(RetryBackoffSpec.java:607)
+		at reactor.core.publisher.FluxConcatMapNoPrefetch$FluxConcatMapNoPrefetchSubscriber.onNext(FluxConcatMapNoPrefetch.java:182)
+		at reactor.core.publisher.FluxContextWrite$ContextWriteSubscriber.onNext(FluxContextWrite.java:109)
+		at reactor.core.publisher.SinkManyEmitterProcessor.drain(SinkManyEmitterProcessor.java:480)
+		at reactor.core.publisher.SinkManyEmitterProcessor.tryEmitNext(SinkManyEmitterProcessor.java:278)
+		at reactor.core.publisher.SinkManySerialized.tryEmitNext(SinkManySerialized.java:100)
+		at reactor.core.publisher.InternalManySink.emitNext(InternalManySink.java:27)
+		at reactor.core.publisher.FluxRetryWhen$RetryWhenMainSubscriber.onError(FluxRetryWhen.java:195)
+		at reactor.core.publisher.FluxOnErrorResume$ResumeSubscriber.onError(FluxOnErrorResume.java:107)
+		at reactor.core.publisher.MonoSubscribeOn$SubscribeOnSubscriber.onError(MonoSubscribeOn.java:153)
+		at reactor.core.publisher.MonoCreate$DefaultMonoSink.error(MonoCreate.java:206)
+		at me.itzg.helpers.files.ReactiveFileUtils.lambda$removeFailedDownload$6(ReactiveFileUtils.java:110)
+		at reactor.core.publisher.MonoCreate.subscribe(MonoCreate.java:61)
+		at reactor.core.publisher.Mono.subscribe(Mono.java:4569)
+		at reactor.core.publisher.MonoSubscribeOn$SubscribeOnSubscriber.run(MonoSubscribeOn.java:127)
+		at reactor.core.scheduler.WorkerTask.call(WorkerTask.java:90)
+		at reactor.core.scheduler.WorkerTask.call(WorkerTask.java:37)
+		at java.base/java.util.concurrent.FutureTask.run(Unknown Source)
+		at java.base/java.util.concurrent.ScheduledThreadPoolExecutor$ScheduledFutureTask.run(Unknown Source)
+		at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(Unknown Source)
+		at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(Unknown Source)
+		at java.base/java.lang.Thread.run(Unknown Source)
+	Suppressed: java.lang.Exception: #block terminated with an error
+		at reactor.core.publisher.BlockingSingleSubscriber.blockingGet(BlockingSingleSubscriber.java:104)
+		at reactor.core.publisher.Mono.block(Mono.java:1773)
+		at me.itzg.helpers.curseforge.CurseForgeInstaller.getModFiles(CurseForgeInstaller.java:603)
+		at me.itzg.helpers.curseforge.CurseForgeInstaller.processModpack(CurseForgeInstaller.java:620)
+		at me.itzg.helpers.curseforge.CurseForgeInstaller.resolveModpackFileAndProcess(CurseForgeInstaller.java:422)
+		at me.itzg.helpers.curseforge.CurseForgeInstaller.installByRetrievingModpackZip(CurseForgeInstaller.java:277)
+		at me.itzg.helpers.curseforge.CurseForgeInstaller.lambda$install$3(CurseForgeInstaller.java:212)
+		at me.itzg.helpers.curseforge.CurseForgeInstaller.install(CurseForgeInstaller.java:245)
+		at me.itzg.helpers.curseforge.CurseForgeInstaller.install(CurseForgeInstaller.java:211)
+		at me.itzg.helpers.curseforge.InstallCurseForgeCommand.call(InstallCurseForgeCommand.java:274)
+		at me.itzg.helpers.curseforge.InstallCurseForgeCommand.call(InstallCurseForgeCommand.java:33)
+		at picocli.CommandLine.executeUserObject(CommandLine.java:2031)
+		at picocli.CommandLine.access$1500(CommandLine.java:148)
+		at picocli.CommandLine$RunLast.executeUserObjectOfLastSubcommandWithSameParent(CommandLine.java:2469)
+		at picocli.CommandLine$RunLast.handle(CommandLine.java:2461)
+		at picocli.CommandLine$RunLast.handle(CommandLine.java:2423)
+		at picocli.CommandLine$AbstractParseResultHandler.execute(CommandLine.java:2277)
+		at picocli.CommandLine$RunLast.execute(CommandLine.java:2425)
+		at picocli.CommandLine.execute(CommandLine.java:2174)
+		at me.itzg.helpers.McImageHelper.main(McImageHelper.java:198)
+Caused by: FailedRequestException(uri=https://edge.forgecdn.net/files/1002/6576/SubtleEffects-fabric-1.20.1-1.15.3.jar, statusCode=403, body=<?xml version="1.0" encoding="UTF-8"?>
+<Error><Code>AccessDenied</Code><Message>User: arn:aws:iam::810559446296:user/ioriver is not authorized to perform: s3:ListBucket on resource: "arn:aws:s3:::prodeleriumdata-assetsbucket5cb76180-1p755gv9og95o" because no identity-based policy allows the s3:ListBucket action</Message><RequestId>AE7XBMZC9G15TS2B</RequestId><HostId>CLGwXD4XaEYav/iN266Wo/+0Szb88dyL1Iy6c2cXIJT1mdwwX0J38B+u75lxHI4kklDlIOREjDM=</HostId></Error>, headers=DefaultHttpHeaders[Connection: keep-alive, Content-Length: 462, x-amz-request-id: AE7XBMZC9G15TS2B, x-amz-id-2: CLGwXD4XaEYav/iN266Wo/+0Szb88dyL1Iy6c2cXIJT1mdwwX0J38B+u75lxHI4kklDlIOREjDM=, Server: AmazonS3, Via: 1.1 varnish, 1.1 varnish, x-ioriver: Fastly, Accept-Ranges: bytes, Age: 0, Date: Fri, 18 Dec 2026 08:47:28 GMT, X-Served-By: cache-iad-kcgs7200142-IAD, cache-mrs1530048-MRS, X-Cache: HIT, MISS, X-Cache-Hits: 2, 0, X-Timer: S1797583648.041831,VS0,VE89, Content-Type: application/java-archive, alt-svc: h3=":443";ma=86400,h3-29=":443";ma=86400,h3-27=":443";ma=86400])
+	at me.itzg.helpers.http.FetchBuilderBase.lambda$failedRequestMono$3(FetchBuilderBase.java:256)
+	Suppressed: The stacktrace has been enhanced by Reactor, refer to additional information below: 
+Assembly trace from producer [reactor.core.publisher.MonoOnErrorResume] :
+	reactor.core.publisher.Mono.checkpoint(Mono.java:2254)
+	me.itzg.helpers.curseforge.CurseForgeInstaller.lambda$buildRetryableDownload$27(CurseForgeInstaller.java:811)
+Error has been observed at the following site(s):
+	*__checkpoint() ⇢ at me.itzg.helpers.curseforge.CurseForgeInstaller.lambda$buildRetryableDownload$27(CurseForgeInstaller.java:811)
+Original Stack Trace:
+		at me.itzg.helpers.http.FetchBuilderBase.lambda$failedRequestMono$3(FetchBuilderBase.java:256)
+		at reactor.core.publisher.MonoFlatMap$FlatMapMain.onNext(MonoFlatMap.java:132)
+		at reactor.core.publisher.FluxDefaultIfEmpty$DefaultIfEmptySubscriber.onNext(FluxDefaultIfEmpty.java:122)
+		at reactor.core.publisher.FluxHandle$HandleSubscriber.onNext(FluxHandle.java:132)
+		at reactor.core.publisher.FluxMap$MapConditionalSubscriber.onNext(FluxMap.java:224)
+		at reactor.core.publisher.FluxDoFinally$DoFinallySubscriber.onNext(FluxDoFinally.java:113)
+		at reactor.core.publisher.FluxHandleFuseable$HandleFuseableSubscriber.onNext(FluxHandleFuseable.java:197)
+		at reactor.core.publisher.FluxContextWrite$ContextWriteSubscriber.onNext(FluxContextWrite.java:109)
+		at reactor.core.publisher.Operators$BaseFluxToMonoOperator.completePossiblyEmpty(Operators.java:2093)
+		at reactor.core.publisher.MonoCollectList$MonoCollectListSubscriber.onComplete(MonoCollectList.java:117)
+		at reactor.core.publisher.FluxPeek$PeekSubscriber.onComplete(FluxPeek.java:263)
+		at reactor.core.publisher.FluxMap$MapSubscriber.onComplete(FluxMap.java:144)
+		at reactor.netty.channel.FluxReceive.onInboundComplete(FluxReceive.java:455)
+		at reactor.netty.channel.ChannelOperations.onInboundComplete(ChannelOperations.java:481)
+		at reactor.netty.channel.ChannelOperations.terminate(ChannelOperations.java:535)
+		at reactor.netty.http.client.HttpClientOperations.onInboundNext(HttpClientOperations.java:951)
+		at reactor.netty.channel.ChannelOperationsHandler.channelRead(ChannelOperationsHandler.java:116)
+		at io.netty.channel.AbstractChannelHandlerContext.fireChannelRead(AbstractChannelHandlerContext.java:357)
+		at io.netty.channel.CombinedChannelDuplexHandler$DelegatingChannelHandlerContext.fireChannelRead(CombinedChannelDuplexHandler.java:434)
+		at io.netty.handler.codec.ByteToMessageDecoder.fireChannelRead(ByteToMessageDecoder.java:361)
+		at io.netty.handler.codec.ByteToMessageDecoder.channelRead(ByteToMessageDecoder.java:325)
+		at io.netty.channel.CombinedChannelDuplexHandler.channelRead(CombinedChannelDuplexHandler.java:249)
+		at io.netty.channel.AbstractChannelHandlerContext.fireChannelRead(AbstractChannelHandlerContext.java:355)
+		at io.netty.handler.timeout.IdleStateHandler.channelRead(IdleStateHandler.java:288)
+		at io.netty.channel.AbstractChannelHandlerContext.fireChannelRead(AbstractChannelHandlerContext.java:355)
+		at io.netty.handler.ssl.SslHandler.unwrap(SslHandler.java:1798)
+		at io.netty.handler.ssl.SslHandler.decodeNonJdkCompatible(SslHandler.java:1665)
+		at io.netty.handler.ssl.SslHandler.decode(SslHandler.java:1709)
+		at io.netty.handler.codec.ByteToMessageDecoder.decodeRemovalReentryProtection(ByteToMessageDecoder.java:545)
+		at io.netty.handler.codec.ByteToMessageDecoder.callDecode(ByteToMessageDecoder.java:484)
+		at io.netty.handler.codec.ByteToMessageDecoder.channelRead(ByteToMessageDecoder.java:296)
+		at io.netty.channel.AbstractChannelHandlerContext.fireChannelRead(AbstractChannelHandlerContext.java:357)
+		at io.netty.channel.DefaultChannelPipeline$HeadContext.channelRead(DefaultChannelPipeline.java:1471)
+		at io.netty.channel.DefaultChannelPipeline.fireChannelRead(DefaultChannelPipeline.java:960)
+		at io.netty.channel.epoll.AbstractEpollStreamChannel$EpollStreamUnsafe.epollInReady(AbstractEpollStreamChannel.java:815)
+		at io.netty.channel.epoll.AbstractEpollChannel$AbstractEpollUnsafe.handle(AbstractEpollChannel.java:527)
+		at io.netty.channel.epoll.EpollIoHandler$DefaultEpollIoRegistration.handle(EpollIoHandler.java:349)
+		at io.netty.channel.epoll.EpollIoHandler.processReady(EpollIoHandler.java:548)
+		at io.netty.channel.epoll.EpollIoHandler.run(EpollIoHandler.java:491)
+		at io.netty.channel.SingleThreadIoEventLoop.runIo(SingleThreadIoEventLoop.java:283)
+		at io.netty.channel.SingleThreadIoEventLoop.run(SingleThreadIoEventLoop.java:211)
+		at io.netty.util.concurrent.SingleThreadEventExecutor$5.run(SingleThreadEventExecutor.java:1214)
+		at io.netty.util.internal.ThreadExecutorMap$2.run(ThreadExecutorMap.java:74)
+		at io.netty.util.concurrent.FastThreadLocalRunnable.run(FastThreadLocalRunnable.java:30)
+		at java.base/java.lang.Thread.run(Unknown Source)

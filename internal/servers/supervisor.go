@@ -20,6 +20,7 @@ const (
 	defaultSweepEvery = 30 * time.Second
 	expectStopFor     = 2 * time.Minute
 	crashLogLines     = 50
+	imageLogLines     = 400 // the image's failure: its stack trace can push the cause past crashLogLines
 )
 
 // Supervise watches Warden's containers until ctx ends: it restarts crashed
@@ -125,14 +126,14 @@ func (s *Service) observe(ctx context.Context, id string) {
 		}
 		s.markExitSeen(ctx, id, st.FinishedAt)
 		if !obs.Expected && st.ExitCode == 0 {
-			obs.StartFailed = slices.ContainsFunc(s.logTail(ctx, id, st.StartedAt), func(l string) bool {
+			obs.StartFailed = slices.ContainsFunc(s.logTail(ctx, id, st.StartedAt, crashLogLines), func(l string) bool {
 				return strings.HasSuffix(l, "]: Failed to start the minecraft server")
 			})
 		}
 		if !obs.Expected && !st.OOMKilled && st.ExitCode != 0 {
 			// The log text only names what failed; the exit before Minecraft
 			// opened its log is what tells an image failure from a crash.
-			if f, ok := imagelog.Classify(s.logTail(ctx, id, st.StartedAt)); ok {
+			if f, ok := imagelog.Classify(s.logTail(ctx, id, st.StartedAt, imageLogLines)); ok {
 				obs.Image = &f
 			} else if !s.minecraftStarted(id, st.StartedAt) {
 				obs.Image = &imagelog.Failure{Code: imagelog.SetupFailed}
@@ -180,7 +181,7 @@ func (s *Service) act(ctx context.Context, sv Server, st docker.State, v verdict
 			s.provisionAndStart(bg, sv, image, rcon)
 		})
 	case verdictImageFailed:
-		details := map[string]any{"cause": v.Cause, "code": v.Image.Code, "subject": v.Image.Subject, "logTail": s.logTail(ctx, id, st.StartedAt)}
+		details := map[string]any{"cause": v.Cause, "code": v.Image.Code, "subject": v.Image.Subject, "logTail": s.logTail(ctx, id, st.StartedAt, crashLogLines)}
 		if v.Image.Needs != "" {
 			details["needs"] = v.Image.Needs
 		}
@@ -213,7 +214,7 @@ func (s *Service) act(ctx context.Context, sv Server, st docker.State, v verdict
 // recordCrash stores the crash with the end of the log and the crash report,
 // and shows it on the server page until the admin marks it seen.
 func (s *Service) recordCrash(ctx context.Context, id string, st docker.State, cause string, attempt int) {
-	details := map[string]any{"cause": cause, "attempt": attempt, "maxAttempts": MaxCrashAttempts, "logTail": s.logTail(ctx, id, st.StartedAt)}
+	details := map[string]any{"cause": cause, "attempt": attempt, "maxAttempts": MaxCrashAttempts, "logTail": s.logTail(ctx, id, st.StartedAt, crashLogLines)}
 	if r, _ := s.crashReportSince(id, st.StartedAt); r != "" {
 		details["crashReport"] = r
 	}
@@ -224,8 +225,8 @@ func (s *Service) recordCrash(ctx context.Context, id string, st docker.State, c
 
 // logTail returns the end of the output of the run started at startedAt:
 // an earlier run's messages must not explain this exit.
-func (s *Service) logTail(ctx context.Context, id string, startedAt time.Time) []string {
-	rc, err := s.Engine.LogsSince(ctx, containerName(id), startedAt, crashLogLines)
+func (s *Service) logTail(ctx context.Context, id string, startedAt time.Time, tail int) []string {
+	rc, err := s.Engine.LogsSince(ctx, containerName(id), startedAt, tail)
 	if err != nil {
 		return []string{}
 	}
