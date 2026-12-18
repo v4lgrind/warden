@@ -62,6 +62,15 @@ func step(t *testing.T, name string, f func(t *testing.T)) {
 // adds WARDEN_* variables. Its container is removed when the test ends.
 func online(t *testing.T, in servers.CreateInput, extra ...string) (*servers.Service, string) {
 	t.Helper()
+	svc, id := created(t, in, nil, extra...)
+	waitState(t, svc, id, servers.StateOnline, 12*time.Minute)
+	return svc, id
+}
+
+// created creates a server on real Docker without waiting for it; prepare,
+// if any, runs on the service first (to stage a modpack file).
+func created(t *testing.T, in servers.CreateInput, prepare func(*servers.Service, *servers.CreateInput), extra ...string) (*servers.Service, string) {
+	t.Helper()
 	port := freeMinecraftPort(t)
 	dataDir := t.TempDir()
 	// Run the Minecraft process as the test's user so it can write the temp data dir (CI runners are not UID 1000).
@@ -87,6 +96,9 @@ func online(t *testing.T, in servers.CreateInput, extra ...string) (*servers.Ser
 	// Names are capped at 40 characters.
 	in.Name = fmt.Sprintf("IT %.20s %d", strings.TrimPrefix(t.Name(), "Test"), time.Now().UnixNano()%1e6)
 	in.Port, in.EULA = port, true
+	if prepare != nil {
+		prepare(svc, &in)
+	}
 	v, err := svc.Create(asAdmin(), in)
 	if err != nil {
 		t.Fatal(err)
@@ -99,7 +111,6 @@ func online(t *testing.T, in servers.CreateInput, extra ...string) (*servers.Ser
 		}
 		_ = eng.Remove(context.Background(), servers.ContainerName(v.ID))
 	})
-	waitState(t, svc, v.ID, servers.StateOnline, 12*time.Minute)
 	return svc, v.ID
 }
 
