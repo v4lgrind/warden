@@ -49,6 +49,17 @@ type PackExclusion struct {
 	ProjectID string `json:"projectId"` // CurseForge id or slug, Modrinth id
 	Name      string `json:"name"`
 	FileName  string `json:"fileName,omitempty"`
+	// Bundled: a jar carried in the pack's zip, left out by its file name
+	// (ProjectID is "").
+	Bundled bool `json:"bundled,omitempty"`
+}
+
+// Key names the excluded mod: its project, or the file of a bundled jar.
+func (x PackExclusion) Key() string {
+	if x.Bundled {
+		return x.FileName
+	}
+	return x.ProjectID
 }
 
 const (

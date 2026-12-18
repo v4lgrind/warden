@@ -3,6 +3,7 @@
 package servers_test
 
 import (
+	"archive/zip"
 	"bytes"
 	"io"
 	"net/http"
@@ -32,7 +33,31 @@ const (
 "files":[{"projectID":306612,"fileID":10034199,"required":true},{"projectID":248787,"fileID":7517366,"required":true},
 {"projectID":459857,"fileID":4810977,"required":true},{"projectID":1023913,"fileID":10026576,"required":true},
 {"projectID":1005914,"fileID":8883561,"required":true},{"projectID":308769,"fileID":9968262,"required":true}]}`
+	// Both packs carry this jar in their zip (overrides/mods), as Homestead does.
+	bundledJar = "memoryleakfix-fabric-1.17+-1.1.5.jar"
 )
+
+// packZip is a pack file: its manifest, and bundledJar under overrides/mods/.
+func packZip(t *testing.T, manifestName, manifest string) []byte {
+	t.Helper()
+	jar := modrinthFile(t, "https://cdn.modrinth.com/data/NRjRiSSD/versions/5xvCCRjJ/memoryleakfix-fabric-1.17%2B-1.1.5.jar")
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for _, f := range []struct {
+		name string
+		body []byte
+	}{{manifestName, []byte(manifest)}, {"overrides/mods/" + bundledJar, jar}} {
+		w, err := zw.Create(f.name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = w.Write(f.body)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
 
 // A Modrinth pack: a mod left out goes away, comes back when put back, and a
 // jar imported by hand stays through it all.
@@ -42,7 +67,7 @@ func TestModpackContentModrinth(t *testing.T) {
 	svc, id := created(t, servers.CreateInput{Type: "modpack", MemoryMB: 2048, BackupSchedule: &off},
 		func(svc *servers.Service, in *servers.CreateInput) {
 			supervise(t, svc) // it tells image failures and marks the pack synchronised
-			token, err := svc.StagePackFile(asAdmin(), "test.mrpack", bytes.NewReader(zipOf(t, "modrinth.index.json", mrIndex)))
+			token, err := svc.StagePackFile(asAdmin(), "test.mrpack", bytes.NewReader(packZip(t, "modrinth.index.json", mrIndex)))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -65,7 +90,7 @@ func TestModpackContentCurseForge(t *testing.T) {
 	svc, id := created(t, servers.CreateInput{Type: "modpack", MemoryMB: 2048, BackupSchedule: &off},
 		func(svc *servers.Service, in *servers.CreateInput) {
 			supervise(t, svc) // it tells image failures and marks the pack synchronised
-			token, err := svc.StagePackFile(asAdmin(), "test.zip", bytes.NewReader(zipOf(t, "manifest.json", cfManifest)))
+			token, err := svc.StagePackFile(asAdmin(), "test.zip", bytes.NewReader(packZip(t, "manifest.json", cfManifest)))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -98,7 +123,8 @@ func TestModpackContentCurseForge(t *testing.T) {
 	packWorld(t, svc, id, ferriteCoreCF)
 }
 
-// packWorld walks an online pack server through an import, an exclusion and a re-inclusion.
+// packWorld walks an online pack server through an import, an exclusion and a
+// re-inclusion, of a mod the image downloads and of a jar carried in the zip.
 func packWorld(t *testing.T, svc *servers.Service, id, project string) {
 	t.Helper()
 	ctx := asAdmin()
@@ -157,6 +183,33 @@ func packWorld(t *testing.T, svc *servers.Service, id, project string) {
 			t.Fatalf("statuses %v", st)
 		}
 	})
+	step(t, "a jar carried in the zip is left out by its file name", func(t *testing.T) {
+		if !slices.Contains(jarFiles(t, svc, id), bundledJar) {
+			t.Fatalf("%s not installed from the zip: %v", bundledJar, jarFiles(t, svc, id))
+		}
+		if err := svc.SetPackExclusion(ctx, id, bundledJar, true); err != nil {
+			t.Fatal(err)
+		}
+		restart(t, svc, id)
+		if jars := jarFiles(t, svc, id); slices.Contains(jars, bundledJar) || !slices.Contains(jars, "lithium.jar") {
+			t.Fatalf("jars %v", jars)
+		}
+		if st := packStatus(t, svc, id); st[bundledJar] != servers.PackExcluded {
+			t.Fatalf("statuses %v", st)
+		}
+	})
+	step(t, "put back, the jar from the zip returns", func(t *testing.T) {
+		if err := svc.SetPackExclusion(ctx, id, bundledJar, false); err != nil {
+			t.Fatal(err)
+		}
+		restart(t, svc, id)
+		if jars := jarFiles(t, svc, id); !slices.Contains(jars, bundledJar) {
+			t.Fatalf("jars %v", jars)
+		}
+		if st := packStatus(t, svc, id); st[bundledJar] != servers.PackInstalled {
+			t.Fatalf("statuses %v", st)
+		}
+	})
 }
 
 func packStatus(t *testing.T, svc *servers.Service, id string) map[string]string {
@@ -167,7 +220,11 @@ func packStatus(t *testing.T, svc *servers.Service, id string) map[string]string
 	}
 	out := map[string]string{}
 	for _, m := range mv.Pack.Mods {
-		out[m.ProjectID] = m.Status
+		if m.Bundled {
+			out[m.FileName] = m.Status
+		} else {
+			out[m.ProjectID] = m.Status
+		}
 	}
 	return out
 }

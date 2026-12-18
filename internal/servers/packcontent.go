@@ -36,7 +36,15 @@ type PackMod struct {
 	Name        string `json:"name"`
 	PageURL     string `json:"pageUrl"`
 	ClientOnly  bool   `json:"clientOnly"` // Modrinth env.server "unsupported": the image skips it
-	Bundled     bool   `json:"bundled"`    // carried in the pack's zip (overrides): cannot be left out
+	Bundled     bool   `json:"bundled"`    // carried in the pack's zip (overrides): left out by file name
+}
+
+// key names the mod in an exclusion: its project, or the file of a bundled jar.
+func (m PackMod) key() string {
+	if m.Bundled {
+		return m.FileName
+	}
+	return m.ProjectID
 }
 
 const (
@@ -178,7 +186,7 @@ func (s *Service) packManifest(ctx context.Context, sv Server, url, name string)
 }
 
 // bundledJars are the jars a pack carries in its zip: the image copies them
-// into mods/, and no exclusion reaches them.
+// into mods/, unless the overrides exclusions name them.
 func bundledJars(zr *zip.Reader) []string {
 	var names []string
 	for _, f := range zr.File {
@@ -506,7 +514,7 @@ func (s *Service) packView(ctx context.Context, sv Server, files []jarFile, star
 	for i, m := range list {
 		pm := PackModView{PackMod: m, File: jars[i]}
 		switch {
-		case slices.ContainsFunc(excluded, func(x PackExclusion) bool { return x.ProjectID == m.ProjectID }):
+		case slices.ContainsFunc(excluded, func(x PackExclusion) bool { return x.Key() == m.key() }):
 			pm.Status = PackExcluded
 			if pm.File != "" {
 				packJars[pm.File] = true
@@ -554,7 +562,8 @@ func (s *Service) packJarsOf(ctx context.Context, sv Server, files []jarFile) ma
 var cfSlugRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
 
 // SetPackExclusion leaves a pack mod out (or puts it back) from the next start.
-func (s *Service) SetPackExclusion(ctx context.Context, id, projectID string, excluded bool) error {
+// key is the mod's project, or the file name of a jar carried in the zip.
+func (s *Service) SetPackExclusion(ctx context.Context, id, key string, excluded bool) error {
 	sv, err := s.load(ctx, id)
 	if err != nil {
 		return err
@@ -564,7 +573,7 @@ func (s *Service) SetPackExclusion(ctx context.Context, id, projectID string, ex
 	}
 	var x PackExclusion
 	if excluded { // may read the pack over the network: before the lock
-		if x, err = s.packExclusion(ctx, sv, projectID); err != nil {
+		if x, err = s.packExclusion(ctx, sv, key); err != nil {
 			return err
 		}
 	}
@@ -577,7 +586,7 @@ func (s *Service) SetPackExclusion(ctx context.Context, id, projectID string, ex
 		return FieldError{"projectId", "not_a_pack"}
 	}
 	p := *sv.Pack
-	i := slices.IndexFunc(p.Exclude, func(x PackExclusion) bool { return x.ProjectID == projectID })
+	i := slices.IndexFunc(p.Exclude, func(x PackExclusion) bool { return x.Key() == key })
 	if excluded == (i >= 0) {
 		return nil
 	}
@@ -599,21 +608,22 @@ func (s *Service) SetPackExclusion(ctx context.Context, id, projectID string, ex
 	if err := s.markConfigChanged(ctx, id, []string{"mods." + name}); err != nil {
 		return err
 	}
-	s.record(ctx, "server.mods", id, map[string]any{"action": action, "source": p.Source, "project": projectID, "name": name})
+	s.record(ctx, "server.mods", id, map[string]any{"action": action, "source": p.Source, "project": key, "name": name})
 	return nil
 }
 
 // packExclusion finds the pack mod to leave out; a pack that cannot be
 // listed (no CurseForge key) takes an id or slug as typed.
-func (s *Service) packExclusion(ctx context.Context, sv Server, projectID string) (PackExclusion, error) {
+func (s *Service) packExclusion(ctx context.Context, sv Server, key string) (PackExclusion, error) {
+	projectID := key
 	list, err := s.PackContent(ctx, sv.ID)
 	if err == nil && list != nil {
 		for _, m := range list {
-			if m.ProjectID == projectID {
-				if strings.ContainsAny(m.FileName, ",\r\n") { // MODRINTH_EXCLUDE_FILES is split on them
+			if key != "" && m.key() == key {
+				if !m.Bundled && strings.ContainsAny(m.FileName, ",\r\n") { // MODRINTH_EXCLUDE_FILES is split on them
 					return PackExclusion{}, FieldError{"projectId", "pack_mod_unexcludable"}
 				}
-				return PackExclusion{ProjectID: m.ProjectID, Name: m.Name, FileName: m.FileName}, nil
+				return PackExclusion{ProjectID: m.ProjectID, Name: m.Name, FileName: m.FileName, Bundled: m.Bundled}, nil
 			}
 		}
 		return PackExclusion{}, FieldError{"projectId", "pack_mod_unknown"}
@@ -634,11 +644,22 @@ func (s *Service) packEnvFor(ctx context.Context, sv Server) map[string]string {
 	var state int
 	_ = s.DB.QueryRowContext(ctx, `SELECT pack_sync FROM servers WHERE id = ?`, sv.ID).Scan(&state)
 	sync := state != packSyncDone
-	var names []string
+	var names, bundled []string
+	for _, x := range sv.Pack.Exclude {
+		if x.Bundled {
+			// shortcut: matched by exact file name, so a pack version that renames the jar brings it back; match by mod id from the jar's metadata if users hit it.
+			bundled = append(bundled, "mods/"+overridesPattern(x.FileName)) // where the image copies overrides/mods/
+		}
+	}
 	switch sv.Pack.Source {
 	case mods.CurseForge:
 		for _, x := range sv.Pack.Exclude {
-			names = append(names, x.ProjectID)
+			if !x.Bundled {
+				names = append(names, x.ProjectID)
+			}
+		}
+		if len(bundled) > 0 {
+			env["CF_OVERRIDES_EXCLUSIONS"] = strings.Join(bundled, ",")
 		}
 		if len(names) > 0 {
 			env["CF_EXCLUDE_MODS"] = strings.Join(names, ",")
@@ -651,7 +672,13 @@ func (s *Service) packEnvFor(ctx context.Context, sv Server) map[string]string {
 		if err != nil {
 			slog.Warn("mods: modpack content unavailable, excluding by recorded file names", "server", sv.ID, "error", err)
 		}
+		if len(bundled) > 0 {
+			env["MODRINTH_OVERRIDES_EXCLUSIONS"] = strings.Join(bundled, ",")
+		}
 		for _, x := range sv.Pack.Exclude {
+			if x.Bundled {
+				continue
+			}
 			name := x.FileName
 			if i := slices.IndexFunc(list, func(m PackMod) bool { return m.ProjectID == x.ProjectID }); i >= 0 {
 				name = list[i].FileName
@@ -668,6 +695,19 @@ func (s *Service) packEnvFor(ctx context.Context, sv Server) map[string]string {
 		}
 	}
 	return env
+}
+
+// overridesPattern matches one file in the image's overrides exclusions:
+// probed on the image, a "+" in the pattern matches nothing, and "," splits
+// the list. Any character but letters, digits and "._ -" becomes "?" (one
+// character).
+func overridesPattern(name string) string {
+	return strings.Map(func(r rune) rune {
+		if r < 128 && (r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("._ -", r)) {
+			return r
+		}
+		return '?'
+	}, name)
 }
 
 // servers.pack_sync: an exclusion changed (wanted), the container was made
