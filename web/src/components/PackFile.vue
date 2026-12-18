@@ -75,31 +75,6 @@ async function choose(ev: Event) {
   text-underline-offset: 3px;
   cursor: pointer;
 }
-.file-input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-}
-.file-button {
-  display: inline-flex;
-  align-items: center;
-  width: fit-content;
-  min-height: 44px;
-  padding: 0 var(--s-5);
-  border-radius: var(--r-control);
-  background: var(--surface-sunk);
-  color: var(--ink);
-  font: 700 var(--fs-md) / 1 var(--font);
-  cursor: pointer;
-}
-.file-button:hover {
-  background: var(--surface-sunk-hover);
-}
-.file-input:focus-visible + .file-button {
-  outline: 3px solid var(--action-ring);
-  outline-offset: 2px;
-}
 /* On the sunk block of a chosen modpack. */
 :global(.chosen .file-button) {
   background: var(--surface);

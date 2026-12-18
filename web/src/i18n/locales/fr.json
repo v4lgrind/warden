@@ -816,18 +816,27 @@
       "exclude_question": "Exclure {name} du pack ?",
       "include": "Réintégrer",
       "excluded": "Exclus ({n})",
-      "rest": "{n} autres mods du pack",
+      "rest": "{n} autre mod du pack | {n} autres mods du pack",
       "bundled": "inclus dans le zip",
       "search": "Filtrer les mods du pack",
       "no_match": "Aucun mod ne correspond.",
       "slug_label": "Slug CurseForge du mod à exclure",
-      "slug_placeholder": "Slug CurseForge, ex. subtle-effects"
+      "slug_placeholder": "Slug CurseForge, ex. subtle-effects",
+      "title_of": "Contenu de {title}",
+      "problems": "À régler ({n})",
+      "may_not_start": "Le serveur risque de ne pas démarrer sans lui.",
+      "filled": "{file} est prêt : l’image le prendra au prochain démarrage.",
+      "not_filled": "{files} ajouté, mais ce n’est pas le fichier attendu ({file}) : le pack en a toujours besoin.",
+      "search_modrinth": "Chercher {name} sur Modrinth",
+      "not_excludable": "Inclus dans le fichier du pack : il ne peut pas être exclu."
     },
     "import": {
       "lead": "Tu as déjà le fichier ? Dépose ici un .jar, ou un .zip de jars.",
       "choose": "Choisir un fichier",
       "done": "{file} ajouté : il tournera au prochain démarrage.",
-      "done_pack": "{file} comble le trou de {name} dans le pack : l’image le prendra au prochain démarrage."
+      "done_pack": "{file} comble le trou de {name} dans le pack : l’image le prendra au prochain démarrage.",
+      "sending": "Envoi…",
+      "failed": "{file} : {reason}"
     }
   },
   "version": {
@@ -895,7 +904,8 @@
     "manual_download_needed_mod": "L’auteur de {subject} interdit son téléchargement automatique. Retire-le, ou prends-le sur Modrinth.",
     "download_page": "Page de téléchargement",
     "search": "Chercher {name}",
-    "download_failed": "Le site de téléchargement a refusé {subject}. Dans l’onglet Mods, importe son fichier ou exclus-le du pack."
+    "download_failed": "Le site de téléchargement a refusé {subject}. Dans l’onglet Mods, importe son fichier ou exclus-le du pack.",
+    "download_failed_mod": "Le site de téléchargement a refusé {subject}. Retire-le, ou prends-le sur Modrinth."
   },
   "tasks": {
     "title": "Tâches planifiées",

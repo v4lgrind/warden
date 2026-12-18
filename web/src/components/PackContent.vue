@@ -1,17 +1,19 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Search } from 'lucide-vue-next'
 import { importMod, setPackModEnabled, type InstalledMod, type PackMod, type PackView } from '@/api/mods'
 import { useErrorText } from '@/composables/errors'
+import { useFormat } from '@/composables/format'
 import BaseButton from './BaseButton.vue'
 import InlineConfirm from './InlineConfirm.vue'
 
 // Every mod of the server's modpack and what became of it: problems first, then
 // the mods left out, then the rest folded away.
-const props = defineProps<{ serverId: string; pack: PackView; installed: InstalledMod[] }>()
-const emit = defineEmits<{ changed: [] }>()
-const { t, locale } = useI18n()
+const props = defineProps<{ serverId: string; pack: PackView; installed: InstalledMod[]; title?: string }>()
+const emit = defineEmits<{ changed: []; search: [name: string] }>()
+const { t } = useI18n()
+const { list } = useFormat()
 const errorText = useErrorText()
 
 const PROBLEMS = ['failed', 'missing', 'ready']
@@ -28,126 +30,175 @@ const shown = computed(() => {
   return q ? rest.value.filter((m) => m.name.toLowerCase().includes(q) || m.fileName.toLowerCase().includes(q)) : rest.value
 })
 
+/** A row's key: its project, else its file (jars carried in the zip, files hosted elsewhere). */
+const keyOf = (m: PackMod) => m.projectId || `file:${m.fileName}`
+const canExclude = (m: PackMod) => !m.bundled && m.projectId !== ''
+const dependents = (m: PackMod) => (m.file ? (props.installed.find((i) => i.file === m.file)?.dependencyOf ?? []) : [])
+const idOf = (m: PackMod) => `pack-file-${problems.value.indexOf(m)}`
+
+// The import went through but did not fill the gap: told on the row like an error.
+class Mismatch extends Error {}
+
+// One action at a time; its message shows on its row ("" for the card).
 const busy = ref('')
 const confirming = ref('')
-const error = ref('')
-async function act(key: string, f: () => Promise<unknown>) {
+const message = ref<{ row: string; text: string; error: boolean } | null>(null)
+const heading = ref<HTMLElement | null>(null)
+async function act(row: string, key: string, f: () => Promise<string | void>) {
+  if (busy.value) return
   busy.value = key
-  error.value = ''
+  message.value = null
   try {
-    await f()
-    confirming.value = ''
+    const done = await f()
+    if (confirming.value === key) confirming.value = ''
+    if (done) message.value = { row, text: done, error: false }
     emit('changed')
+    // The row moves to another list: keep the keyboard on the card.
+    await nextTick()
+    heading.value?.focus()
   } catch (e) {
-    error.value = errorText(e)
+    message.value = { row, text: e instanceof Mismatch ? e.message : errorText(e), error: true }
+    if (e instanceof Mismatch) emit('changed')
   } finally {
     busy.value = ''
   }
 }
-const setEnabled = (projectId: string, enabled: boolean) => act(projectId, () => setPackModEnabled(props.serverId, projectId, enabled))
+const setEnabled = (m: { projectId: string }, row: string, enabled: boolean) =>
+  act(row, `e${m.projectId}`, () => setPackModEnabled(props.serverId, m.projectId, enabled))
+const messageFor = (row: string) => (message.value?.row === row ? message.value : null)
 
-const listOf = (names: string[]) => new Intl.ListFormat(locale.value, { type: 'conjunction' }).format(names)
 function excludeQuestion(m: PackMod) {
+  const deps = dependents(m)
   const q = t('mods.pack.exclude_question', { name: m.name })
-  const deps = props.installed.find((i) => i.file === m.file)?.dependencyOf ?? []
-  return deps.length ? `${q} ${t('mods.needed_by', { list: listOf(deps) }, deps.length)}` : q
+  return deps.length ? `${q} ${t('mods.needed_by', { list: list(deps) }, deps.length)} ${t('mods.pack.may_not_start')}` : q
 }
 // The exclusion goes straight through unless another mod needs this one.
 function askExclude(m: PackMod) {
-  if (props.installed.find((i) => i.file === m.file)?.dependencyOf.length) confirming.value = `x${m.projectId}`
-  else void setEnabled(m.projectId, false)
+  if (dependents(m).length) confirming.value = `e${m.projectId}`
+  else void setEnabled(m, keyOf(m), false)
 }
 
+// A file for a mod the image could not get: it only helps if it is that file.
 async function upload(m: PackMod, ev: Event) {
   const input = ev.target as HTMLInputElement
   const file = input.files?.[0]
   input.value = ''
-  if (file) await act(`f${m.projectId}`, () => importMod(props.serverId, file))
+  if (!file) return
+  await act(keyOf(m), `f${keyOf(m)}`, async () => {
+    const got = await importMod(props.serverId, file)
+    const filled = got.find((g) => g.folder === 'downloads' && g.file === m.fileName)
+    if (filled) return t('mods.pack.filled', { file: filled.file })
+    throw new Mismatch(t('mods.pack.not_filled', { files: list(got.map((g) => g.file)), file: m.fileName }))
+  })
 }
 
 const slug = ref('')
 async function excludeSlug() {
   const s = slug.value.trim().toLowerCase()
   if (!s) return
-  await act('slug', () => setPackModEnabled(props.serverId, s, false))
-  if (!error.value) slug.value = ''
+  await act('', `e${s}`, () => setPackModEnabled(props.serverId, s, false))
+  if (!message.value?.error) slug.value = ''
 }
-
-const canExclude = (m: PackMod) => !m.bundled && m.projectId !== ''
 </script>
 
 <template>
   <section class="card pack" aria-labelledby="mods-pack" data-test="pack-content">
-    <h2 id="mods-pack">{{ $t('mods.pack.title') }}</h2>
+    <h2 id="mods-pack" ref="heading" tabindex="-1">{{ title ? $t('mods.pack.title_of', { title }) : $t('mods.pack.title') }}</h2>
     <p v-if="pack.unavailable" class="meta" data-test="pack-unavailable">
       {{ $t(`mods.pack.unavailable.${pack.unavailable}`) }}
       <RouterLink v-if="pack.unavailable === 'cf_key'" to="/settings">{{ $t('mods.pack.settings') }}</RouterLink>
     </p>
     <p v-else class="meta" data-test="pack-count">{{ $t('mods.pack.count', { n: pack.mods.length, installed: installedCount }) }}</p>
 
-    <ul v-if="problems.length" class="rows" data-test="pack-problems">
-      <li v-for="m in problems" :key="m.projectId || m.fileName" class="row" :data-status="m.status" data-test="pack-row">
-        <div class="body">
-          <p class="name">
-            <a v-if="m.pageUrl" :href="m.pageUrl" target="_blank" rel="noopener noreferrer">{{ m.name || m.fileName }}</a>
-            <strong v-else>{{ m.name || m.fileName }}</strong>
-            <span class="tag" :class="m.status">{{ $t(`mods.pack.status.${m.status}`) }}</span>
-          </p>
-          <p class="meta">{{ $t(`mods.pack.help.${m.status}`, { file: m.fileName }) }}</p>
-        </div>
-        <div v-if="m.status !== 'ready'" class="actions">
-          <input
-            :id="`pack-file-${m.projectId}`"
-            class="file-input"
-            type="file"
-            accept=".jar,.zip"
-            data-test="pack-import"
-            @change="upload(m, $event)"
+    <template v-if="problems.length">
+      <h3>{{ $t('mods.pack.problems', { n: problems.length }) }}</h3>
+      <ul class="rows" data-test="pack-problems">
+        <li v-for="m in problems" :key="keyOf(m)" class="row" :data-status="m.status" data-test="pack-row">
+          <div class="body">
+            <p class="name">
+              <a v-if="m.pageUrl" :href="m.pageUrl" target="_blank" rel="noopener noreferrer">{{ m.name || m.fileName }}</a>
+              <strong v-else>{{ m.name || m.fileName }}</strong>
+              <span class="tag" :class="m.status">{{ $t(`mods.pack.status.${m.status}`) }}</span>
+            </p>
+            <p class="meta">{{ $t(`mods.pack.help.${m.status}`, { file: m.fileName }) }}</p>
+            <p v-if="!canExclude(m)" class="meta">{{ $t('mods.pack.not_excludable') }}</p>
+            <button
+              v-if="m.status !== 'ready' && m.name"
+              type="button"
+              class="text-btn"
+              data-test="pack-search"
+              @click="emit('search', m.name)"
+            >
+              {{ $t('mods.pack.search_modrinth', { name: m.name }) }}
+            </button>
+          </div>
+          <div class="actions">
+            <template v-if="m.status !== 'ready'">
+              <input
+                :id="idOf(m)"
+                class="file-input"
+                type="file"
+                accept=".jar,.zip"
+                data-test="pack-import"
+                :disabled="!!busy"
+                @change="upload(m, $event)"
+              />
+              <label :for="idOf(m)" class="file-button">
+                {{ busy === `f${keyOf(m)}` ? $t('mods.import.sending') : $t('mods.pack.import') }}
+              </label>
+            </template>
+            <BaseButton
+              v-if="canExclude(m)"
+              data-test="pack-exclude"
+              :loading="busy === `e${m.projectId}`"
+              :disabled="!!busy"
+              @click="askExclude(m)"
+            >
+              {{ $t('mods.pack.exclude') }}
+            </BaseButton>
+          </div>
+          <InlineConfirm
+            v-if="canExclude(m) && confirming === `e${m.projectId}`"
+            class="confirm"
+            :question="excludeQuestion(m)"
+            :confirm="$t('mods.pack.exclude')"
+            :busy="busy === `e${m.projectId}`"
+            @ok="setEnabled(m, keyOf(m), false)"
+            @cancel="confirming = ''"
           />
-          <label :for="`pack-file-${m.projectId}`" class="file-button" :aria-busy="busy === `f${m.projectId}`">
-            {{ $t('mods.pack.import') }}
-          </label>
-          <BaseButton v-if="canExclude(m)" data-test="pack-exclude" :loading="busy === m.projectId" @click="askExclude(m)">
-            {{ $t('mods.pack.exclude') }}
-          </BaseButton>
-        </div>
-        <InlineConfirm
-          v-if="canExclude(m) && confirming === `x${m.projectId}`"
-          class="confirm"
-          :question="excludeQuestion(m)"
-          :confirm="$t('mods.pack.exclude')"
-          :busy="busy === m.projectId"
-          @ok="setEnabled(m.projectId, false)"
-          @cancel="confirming = ''"
-        />
-      </li>
-    </ul>
+          <p
+            v-if="messageFor(keyOf(m))"
+            class="note"
+            :class="{ error: messageFor(keyOf(m))?.error }"
+            role="status"
+            data-test="pack-message"
+          >
+            {{ messageFor(keyOf(m))?.text }}
+          </p>
+        </li>
+      </ul>
+    </template>
 
     <template v-if="excluded.length || excludedOnly.length">
       <h3>{{ $t('mods.pack.excluded', { n: excluded.length + excludedOnly.length }) }}</h3>
       <ul class="rows" data-test="pack-excluded">
-        <li v-for="m in excluded" :key="m.projectId" class="row" data-status="excluded" data-test="pack-row">
+        <li v-for="x in [...excluded, ...excludedOnly]" :key="x.projectId" class="row" data-status="excluded" data-test="pack-row">
           <div class="body">
             <p class="name">
-              <a v-if="m.pageUrl" :href="m.pageUrl" target="_blank" rel="noopener noreferrer">{{ m.name }}</a>
-              <strong v-else>{{ m.name }}</strong>
+              <a v-if="'pageUrl' in x && x.pageUrl" :href="x.pageUrl" target="_blank" rel="noopener noreferrer">{{ x.name }}</a>
+              <strong v-else>{{ x.name || x.projectId }}</strong>
             </p>
             <p class="meta">{{ $t('mods.pack.help.excluded') }}</p>
           </div>
-          <BaseButton data-test="pack-include" :loading="busy === m.projectId" @click="setEnabled(m.projectId, true)">
+          <BaseButton
+            data-test="pack-include"
+            :loading="busy === `e${x.projectId}`"
+            :disabled="!!busy"
+            @click="setEnabled(x, x.projectId, true)"
+          >
             {{ $t('mods.pack.include') }}
           </BaseButton>
-        </li>
-        <li v-for="x in excludedOnly" :key="x.projectId" class="row" data-status="excluded" data-test="pack-row">
-          <div class="body">
-            <p class="name">
-              <strong>{{ x.name || x.projectId }}</strong>
-            </p>
-            <p class="meta">{{ $t('mods.pack.help.excluded') }}</p>
-          </div>
-          <BaseButton data-test="pack-include" :loading="busy === x.projectId" @click="setEnabled(x.projectId, true)">
-            {{ $t('mods.pack.include') }}
-          </BaseButton>
+          <p v-if="messageFor(x.projectId)" class="note error" role="status">{{ messageFor(x.projectId)?.text }}</p>
         </li>
       </ul>
     </template>
@@ -155,18 +206,20 @@ const canExclude = (m: PackMod) => !m.bundled && m.projectId !== ''
     <form v-if="pack.unavailable === 'cf_key'" class="field-row" data-test="pack-slug" @submit.prevent="excludeSlug">
       <label class="visually-hidden" for="pack-slug">{{ $t('mods.pack.slug_label') }}</label>
       <input id="pack-slug" v-model="slug" autocomplete="off" spellcheck="false" :placeholder="$t('mods.pack.slug_placeholder')" />
-      <BaseButton type="submit" :loading="busy === 'slug'" :disabled="!slug.trim()">{{ $t('mods.pack.exclude') }}</BaseButton>
+      <BaseButton type="submit" :loading="!!busy && busy === `e${slug.trim().toLowerCase()}`" :disabled="!slug.trim() || !!busy">
+        {{ $t('mods.pack.exclude') }}
+      </BaseButton>
     </form>
 
     <details v-if="rest.length" class="rest" data-test="pack-rest">
-      <summary>{{ $t('mods.pack.rest', { n: rest.length }) }}</summary>
+      <summary>{{ $t('mods.pack.rest', { n: rest.length }, rest.length) }}</summary>
       <div class="field-row search">
         <Search class="field-icon" :size="18" aria-hidden="true" />
         <label class="visually-hidden" for="pack-search">{{ $t('mods.pack.search') }}</label>
         <input id="pack-search" v-model="query" type="search" autocomplete="off" :placeholder="$t('mods.pack.search')" />
       </div>
       <ul class="rows">
-        <li v-for="m in shown" :key="m.projectId || m.fileName" class="row" :data-status="m.status" data-test="pack-row">
+        <li v-for="m in shown" :key="keyOf(m)" class="row" :data-status="m.status" data-test="pack-row">
           <div class="body">
             <p class="name">
               <a v-if="m.pageUrl" :href="m.pageUrl" target="_blank" rel="noopener noreferrer">{{ m.name || m.fileName }}</a>
@@ -175,31 +228,30 @@ const canExclude = (m: PackMod) => !m.bundled && m.projectId !== ''
               <span v-if="m.bundled" class="tag">{{ $t('mods.pack.bundled') }}</span>
             </p>
             <p class="meta">{{ m.file || m.fileName }}</p>
+            <p v-if="dependents(m).length" class="meta" data-test="pack-needed-by">
+              {{ $t('mods.dependency_of', { list: list(dependents(m)) }) }}
+            </p>
           </div>
-          <button
-            v-if="canExclude(m)"
-            type="button"
-            class="text-btn"
-            data-test="pack-exclude"
-            :disabled="busy === m.projectId"
-            @click="askExclude(m)"
-          >
+          <button v-if="canExclude(m)" type="button" class="text-btn" data-test="pack-exclude" :disabled="!!busy" @click="askExclude(m)">
             {{ $t('mods.pack.exclude') }}
           </button>
           <InlineConfirm
-            v-if="canExclude(m) && confirming === `x${m.projectId}`"
+            v-if="canExclude(m) && confirming === `e${m.projectId}`"
             class="confirm"
             :question="excludeQuestion(m)"
             :confirm="$t('mods.pack.exclude')"
-            :busy="busy === m.projectId"
-            @ok="setEnabled(m.projectId, false)"
+            :busy="busy === `e${m.projectId}`"
+            @ok="setEnabled(m, keyOf(m), false)"
             @cancel="confirming = ''"
           />
+          <p v-if="messageFor(keyOf(m))" class="note error" role="status">{{ messageFor(keyOf(m))?.text }}</p>
         </li>
       </ul>
       <p v-if="!shown.length" class="meta">{{ $t('mods.pack.no_match') }}</p>
     </details>
-    <p v-if="error" class="error" role="alert" data-test="pack-error">{{ error }}</p>
+    <p v-if="messageFor('')" class="note" :class="{ error: messageFor('')?.error }" role="alert" data-test="pack-error">
+      {{ messageFor('')?.text }}
+    </p>
   </section>
 </template>
 
@@ -207,6 +259,9 @@ const canExclude = (m: PackMod) => !m.bundled && m.projectId !== ''
 h2 {
   font-size: var(--fs-lg);
   font-weight: 800;
+}
+h2:focus {
+  outline: none;
 }
 h3 {
   margin-top: var(--s-3);
@@ -238,7 +293,8 @@ h3 {
   padding: var(--s-3) 0;
   border-top: 1px solid var(--line);
 }
-.row .confirm {
+.row .confirm,
+.row .note {
   flex-basis: 100%;
 }
 .body {
@@ -282,35 +338,9 @@ h3 {
   justify-content: flex-end;
   gap: var(--s-2);
 }
-.file-input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-}
-.file-button {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 var(--s-5);
-  border-radius: var(--r-control);
-  background: var(--surface-sunk);
-  color: var(--ink);
-  font: 700 var(--fs-md) / 1 var(--font);
-  cursor: pointer;
-}
-.file-button:hover {
-  background: var(--surface-sunk-hover);
-}
-.file-input:focus-visible + .file-button {
-  outline: 3px solid var(--action-ring);
-  outline-offset: 2px;
-}
 .rest summary {
   width: fit-content;
-  min-height: 44px;
-  display: flex;
-  align-items: center;
+  padding: var(--s-3) 0;
   font-weight: 700;
   cursor: pointer;
 }
@@ -362,9 +392,12 @@ h3 {
   outline: 3px solid var(--action-ring);
   outline-offset: 2px;
 }
-.error {
-  color: var(--bad);
+.note {
+  color: var(--ok);
   font-size: var(--fs-sm);
   font-weight: 700;
+}
+.note.error {
+  color: var(--bad);
 }
 </style>

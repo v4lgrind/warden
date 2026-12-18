@@ -31,11 +31,11 @@ const pack = (over: Partial<PackView> = {}): PackView => ({
 })
 
 function show(p: PackView, extra: Record<string, () => [number, unknown?]> = {}) {
-  const { calls } = mockApi({ 'PATCH /api/servers/survie/mods/pack/1023913': () => [204], ...extra })
+  const { calls, fetchMock } = mockApi({ 'PATCH /api/servers/survie/mods/pack/1023913': () => [204], ...extra })
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:p(.*)*', component: { template: '<div/>' } }] })
   const installed = [jar({ file: 'fabric-api-0.92.jar', origin: 'pack', dependencyOf: ['JEI'] }), jar({ file: 'jei.jar', origin: 'pack' })]
   const w = mount(PackContent, { props: { serverId: 'survie', pack: p, installed }, global: { plugins: [i18n, router] } })
-  return { w, calls }
+  return { w, calls, fetchMock }
 }
 
 describe('PackContent', () => {
@@ -63,21 +63,43 @@ describe('PackContent', () => {
     expect(w.emitted('changed')).toHaveLength(1)
   })
 
-  it('a mod others need asks first, naming them', async () => {
-    const { w, calls } = show(pack())
-    const fabric = w.findAll('[data-test="pack-rest"] [data-test="pack-row"]').find((r) => r.text().includes('Fabric API'))!
-    await fabric.get('[data-test="pack-exclude"]').trigger('click')
-    expect(fabric.text()).toContain('Exclure Fabric API du pack ? JEI en dépend.')
+  it('a mod others need says so on its row, asks first, then excludes', async () => {
+    const { w, calls } = show(pack(), { 'PATCH /api/servers/survie/mods/pack/306612': () => [204] })
+    const fabric = () => w.findAll('[data-test="pack-rest"] [data-test="pack-row"]').find((r) => r.text().includes('Fabric API'))!
+    expect(fabric().get('[data-test="pack-needed-by"]').text()).toBe('Dépendance de JEI')
+    await fabric().get('[data-test="pack-exclude"]').trigger('click')
+    expect(fabric().text()).toContain('Exclure Fabric API du pack ? JEI en dépend. Le serveur risque de ne pas démarrer sans lui.')
     expect(calls.some((c) => c.method === 'PATCH')).toBe(false)
+    await fabric().get('[data-test="confirm-ok"]').trigger('click')
+    await flushPromises()
+    expect(calls.find((c) => c.method === 'PATCH')).toMatchObject({
+      path: '/api/servers/survie/mods/pack/306612',
+      body: { enabled: false },
+    })
+  })
+
+  it('one action at a time: the other buttons wait for it', async () => {
+    const { w, fetchMock } = show(pack())
+    let release!: () => void
+    fetchMock.mockImplementationOnce(() => new Promise((r) => (release = () => r(new Response(null, { status: 204 })))))
+    await w.get('[data-test="pack-problems"] [data-test="pack-exclude"]').trigger('click')
+    expect(w.get('[data-test="pack-include"]').attributes('disabled')).toBeDefined()
+    await w.get('[data-test="pack-include"]').trigger('click')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    release()
+    await flushPromises()
+    expect(w.get('[data-test="pack-include"]').attributes('disabled')).toBeUndefined()
   })
 
   it('a bundled jar cannot be excluded; the filter narrows the list', async () => {
     const { w } = show(pack())
     const bundled = w.findAll('[data-test="pack-row"]').find((r) => r.text().includes('Bundled'))!
     expect(bundled.find('[data-test="pack-exclude"]').exists()).toBe(false)
-    expect(bundled.text()).not.toContain('du pack ?') // no question left open on it
+    expect(bundled.find('[data-test="confirm-ok"]').exists()).toBe(false) // no question left open on it
     await w.get('#pack-search').setValue('jei')
-    expect(w.findAll('[data-test="pack-rest"] [data-test="pack-row"]').map((r) => r.text())).toHaveLength(1)
+    const left = w.findAll('[data-test="pack-rest"] [data-test="pack-row"]')
+    expect(left).toHaveLength(1)
+    expect(left[0]!.text()).toContain('JEI')
   })
 
   it('an excluded mod is put back', async () => {
@@ -111,5 +133,22 @@ describe('PackContent', () => {
     await flushPromises()
     expect(calls.find((c) => c.method === 'POST')?.body).toBeInstanceOf(FormData)
     expect(w.emitted('changed')).toHaveLength(1)
+    expect(w.get('[data-test="pack-message"]').text()).toBe('SubtleEffects-1.15.3.jar est prêt : l’image le prendra au prochain démarrage.')
+  })
+
+  it('a file that is not the expected one is said on the row', async () => {
+    const { w } = show(pack(), { 'POST /api/servers/survie/mods/files': () => [201, [{ file: 'other.jar', folder: 'mods' }]] })
+    const input = w.get('[data-test="pack-problems"] [data-test="pack-import"]')
+    Object.defineProperty(input.element, 'files', { value: [new File(['x'], 'other.jar')] })
+    await input.trigger('change')
+    await flushPromises()
+    expect(w.get('[data-test="pack-message"]').text()).toContain('ce n’est pas le fichier attendu (SubtleEffects-1.15.3.jar)')
+  })
+
+  it('a missing row offers a Modrinth search; one rest mod reads in the singular', async () => {
+    const { w } = show(pack({ mods: pack().mods.slice(0, 2) }))
+    await w.get('[data-test="pack-search"]').trigger('click')
+    expect(w.emitted('search')).toEqual([['Subtle Effects']])
+    expect(w.get('[data-test="pack-rest"] summary').text()).toBe('1 autre mod du pack')
   })
 })

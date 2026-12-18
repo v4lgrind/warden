@@ -65,14 +65,26 @@ describe('ModsSection', () => {
     const v = view()
     v.installed.push(jar({ file: 'jei.jar', origin: 'pack', name: 'JEI' }))
     v.pack = {
-      mods: [{ projectId: '238222', fileId: '1', fileName: 'jei.jar', name: 'JEI', pageUrl: '', clientOnly: false, bundled: false, status: 'installed', file: 'jei.jar' }],
+      mods: [
+        { projectId: '238222', fileId: '1', fileName: 'jei.jar', name: 'JEI', pageUrl: '', clientOnly: false, bundled: false, status: 'installed', file: 'jei.jar' },
+      ],
       excluded: [],
     }
     const w = await mountMods({ 'GET /api/servers/test-fabric/mods': () => [200, v] })
     expect(w.get('[data-test="pack-content"]').text()).toContain('Mods du pack : 1. Installés : 1.')
+    expect(w.get('#mods-pack').text()).toBe('Contenu du modpack')
     expect(rows(w, 'pack')).toHaveLength(0)
     expect(w.find('[data-group="pack"]').exists()).toBe(false)
     expect(w.find('[data-test="mod-import"]').exists()).toBe(true)
+  })
+
+  it('a pack that cannot be listed: its jars stay under « Modpack »', async () => {
+    const v = view()
+    v.installed.push(jar({ file: 'jei.jar', origin: 'pack', name: 'JEI' }))
+    v.pack = { mods: [], excluded: [], unavailable: 'cf_key' }
+    const w = await mountMods({ 'GET /api/servers/test-fabric/mods': () => [200, v] })
+    expect(w.get('[data-test="pack-unavailable"]').text()).toContain('clé CurseForge')
+    expect(rows(w, 'pack')).toHaveLength(1)
   })
 
   it('searches Modrinth and adds a hit', async () => {

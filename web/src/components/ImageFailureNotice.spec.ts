@@ -38,6 +38,20 @@ describe('ImageFailureNotice', () => {
   })
   afterEach(() => vi.unstubAllGlobals())
 
+  it('download_failed : la phrase dépend du modpack, sans lien vers le fichier refusé', async () => {
+    const failure = {
+      code: 'download_failed',
+      subject: 'Subtle Effects',
+      files: [{ mod: 'Subtle Effects', file: 'SubtleEffects-1.15.3.jar', url: 'https://edge.forgecdn.net/files/x/SubtleEffects-1.15.3.jar' }],
+    }
+    const pack = { source: 'curseforge', ref: 'homestead-cozy', name: 'Homestead', versionLabel: '1.2.0', loader: 'fabric', pageUrl: '' }
+    const inPack = (await notice({ ...base, imageFailure: failure, pack })).w
+    expect(inPack.text()).toContain('Le site de téléchargement a refusé Subtle Effects. Dans l’onglet Mods, importe son fichier ou exclus-le du pack.')
+    expect(inPack.get('[data-test="manual-file"]').find('a').exists()).toBe(false)
+    const alone = (await notice({ ...base, imageFailure: failure })).w
+    expect(alone.text()).toContain('Le site de téléchargement a refusé Subtle Effects. Retire-le, ou prends-le sur Modrinth.')
+  })
+
   it('après une mise à jour de mods : « Annuler la mise à jour des mods »', async () => {
     const server = {
       ...base,

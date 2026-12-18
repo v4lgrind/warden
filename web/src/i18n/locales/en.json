@@ -816,18 +816,27 @@
       "exclude_question": "Exclude {name} from the pack?",
       "include": "Put back",
       "excluded": "Excluded ({n})",
-      "rest": "{n} other mods in the pack",
+      "rest": "{n} other mod in the pack | {n} other mods in the pack",
       "bundled": "carried in the zip",
       "search": "Filter the pack's mods",
       "no_match": "No mod matches.",
       "slug_label": "CurseForge slug of the mod to exclude",
-      "slug_placeholder": "CurseForge slug, e.g. subtle-effects"
+      "slug_placeholder": "CurseForge slug, e.g. subtle-effects",
+      "title_of": "Content of {title}",
+      "problems": "To sort out ({n})",
+      "may_not_start": "The server may not start without it.",
+      "filled": "{file} is ready: the image takes it at the next start.",
+      "not_filled": "{files} added, but it is not the expected file ({file}): the pack still needs it.",
+      "search_modrinth": "Look for {name} on Modrinth",
+      "not_excludable": "Carried in the pack's file: it cannot be excluded."
     },
     "import": {
       "lead": "Already have the file? Drop a .jar here, or a .zip of jars.",
       "choose": "Choose a file",
       "done": "{file} added: it runs from the next start.",
-      "done_pack": "{file} fills the gap of {name} in the pack: the image takes it at the next start."
+      "done_pack": "{file} fills the gap of {name} in the pack: the image takes it at the next start.",
+      "sending": "Sending…",
+      "failed": "{file}: {reason}"
     }
   },
   "version": {
@@ -895,7 +904,8 @@
     "manual_download_needed_mod": "The author of {subject} forbids automated downloads. Remove it, or get it from Modrinth.",
     "download_page": "Download page",
     "search": "Search {name}",
-    "download_failed": "The download site refused {subject}. In the Mods tab, import its file or exclude it from the pack."
+    "download_failed": "The download site refused {subject}. In the Mods tab, import its file or exclude it from the pack.",
+    "download_failed_mod": "The download site refused {subject}. Remove it, or get it from Modrinth."
   },
   "tasks": {
     "title": "Scheduled tasks",

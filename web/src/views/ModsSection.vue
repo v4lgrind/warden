@@ -41,9 +41,9 @@ import EntryRow from '@/components/EntryRow.vue'
 import RestartBanner from '@/components/config/RestartBanner.vue'
 
 const props = defineProps<{ server: ServerSummary }>()
-const { t, locale } = useI18n()
+const { t } = useI18n()
 const errorText = useErrorText()
-const { dateTime, number, relative } = useFormat()
+const { dateTime, number, relative, list } = useFormat()
 const store = useServersStore()
 const restart = useAction()
 
@@ -182,6 +182,14 @@ async function paste() {
   }
 }
 
+// A pack mod the image could not get: looked for on Modrinth, in the search above.
+function searchFor(name: string) {
+  source.value = 'modrinth'
+  query.value = name
+  void search()
+  document.getElementById('mods-add')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
 // ---- requested mods ----
 const requested = computed(() => (data.value?.entries ?? []).filter((e) => e.kind !== 'dependency'))
 const entryName = (e: ModEntry) => e.label || e.ref.split('/').pop()!.split(':')[0]
@@ -205,7 +213,7 @@ async function act(key: string, f: () => Promise<void>) {
     busy.value = ''
   }
 }
-const listOf = (names: string[]) => new Intl.ListFormat(locale.value, { type: 'conjunction' }).format(names)
+const listOf = list
 // "Lithium et Sodium Extra en dépendent." after the question, when others need it.
 const withDependents = (q: string, deps: string[]) =>
   deps.length ? `${q} ${t('mods.needed_by', { list: listOf(deps) }, deps.length)}` : q
@@ -307,7 +315,8 @@ function toggleFile(m: InstalledMod) {
 // ---- what runs ----
 const ORIGINS: ModOrigin[] = ['entry', 'dependency', 'pack', 'manual']
 const groups = computed(() =>
-  ORIGINS.filter((o) => !(o === 'pack' && data.value?.pack)) // the pack card lists them
+  // The pack card lists them, unless it could not read the pack.
+  ORIGINS.filter((o) => !(o === 'pack' && data.value?.pack && !data.value.pack.unavailable))
     .map((origin) => ({ origin, mods: (data.value?.installed ?? []).filter((m) => m.origin === origin) }))
     .filter((g) => g.mods.length),
 )
@@ -405,7 +414,15 @@ const modsPending = computed(() =>
         <ModImport :server-id="server.id" @changed="reload" />
       </section>
 
-      <PackContent v-if="data?.pack" :server-id="server.id" :pack="data.pack" :installed="data.installed" @changed="reload" />
+      <PackContent
+        v-if="data?.pack"
+        :server-id="server.id"
+        :pack="data.pack"
+        :installed="data.installed"
+        :title="[server.pack?.name, server.pack?.versionLabel].filter(Boolean).join(' ')"
+        @changed="reload"
+        @search="searchFor"
+      />
 
       <p v-if="loadError" class="error" role="alert">{{ loadError }}</p>
 

@@ -29,9 +29,27 @@ describe('ModImport', () => {
     expect(w.get('[data-test="import-done"]').text()).toContain('comble le trou de Subtle Effects')
   })
 
-  it('a refusal is explained', async () => {
+  it('a refusal is explained, with the file', async () => {
     const w = await send([422, { error: { code: 'mod_wrong_loader', field: 'file' } }])
-    expect(w.get('[data-test="import-error"]').text()).toBe('Ce mod est fait pour un autre loader que celui du serveur.')
+    expect(w.get('[data-test="import-error"]').text()).toBe('mine.jar : Ce mod est fait pour un autre loader que celui du serveur.')
     expect(w.emitted('changed')).toBeUndefined()
+  })
+
+  it('several files dropped go one after the other; picked files too', async () => {
+    let n = 0
+    const { calls } = mockApi({ 'POST /api/servers/survie/mods/files': () => [201, [{ file: `m${++n}.jar`, folder: 'mods' }]] })
+    const w = mount(ModImport, { props: { serverId: 'survie' }, global: { plugins: [i18n] } })
+    await w
+      .get('[data-test="mod-import"]')
+      .trigger('drop', { dataTransfer: { files: [new File(['a'], 'a.jar'), new File(['b'], 'b.jar')] } })
+    await flushPromises()
+    expect(calls.filter((c) => c.method === 'POST')).toHaveLength(2)
+    expect(w.findAll('[data-test="import-done"] li')).toHaveLength(2)
+    const input = w.get('input[type="file"]')
+    Object.defineProperty(input.element, 'files', { value: [new File(['c'], 'c.jar')] })
+    await input.trigger('change')
+    await flushPromises()
+    expect(calls.filter((c) => c.method === 'POST')).toHaveLength(3)
+    expect(w.get('[data-test="import-done"]').text()).toContain('m3.jar ajouté')
   })
 })

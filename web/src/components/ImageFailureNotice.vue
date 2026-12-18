@@ -46,8 +46,9 @@ const culprit = computed(() => {
 const sentence = computed(() => {
   const f = failure.value
   if (!f) return ''
-  // Outside a modpack there is no downloads folder: the mod has to go.
-  const key = f.code === 'manual_download_needed' && !props.server.pack ? 'image_failure.manual_download_needed_mod' : `image_failure.${f.code}`
+  // Outside a modpack there is no downloads folder or pack: the mod has to go.
+  const outsidePack = (f.code === 'manual_download_needed' || f.code === 'download_failed') && !props.server.pack
+  const key = outsidePack ? `image_failure.${f.code}_mod` : `image_failure.${f.code}`
   const folder = `servers/${props.server.id}/downloads`
   return te(key) ? t(key, { subject: f.subject, needs: f.needs ?? '', version: props.server.mcVersion, folder }) : t('image_failure.unknown')
 })

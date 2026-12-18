@@ -65,6 +65,37 @@ a {
   white-space: nowrap;
 }
 
+/* A file input shown as a button: the input stays focusable, its label is the button. */
+.file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.file-button {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  min-height: 44px;
+  padding: 0 var(--s-5);
+  border-radius: var(--r-control);
+  background: var(--surface-sunk);
+  color: var(--ink);
+  font: 700 var(--fs-md) / 1 var(--font);
+  cursor: pointer;
+}
+.file-button:hover {
+  background: var(--surface-sunk-hover);
+}
+.file-input:focus-visible + .file-button {
+  outline: 3px solid var(--action-ring);
+  outline-offset: 2px;
+}
+.file-input:disabled + .file-button {
+  opacity: 0.6;
+  cursor: progress;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

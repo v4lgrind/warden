@@ -1,65 +1,80 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { importMod, type ImportedMod } from '@/api/mods'
 import { useErrorText } from '@/composables/errors'
 
-// A jar the admin already has (or a zip of jars): dropped here or picked.
+// Jars the admin already has (or zips of jars): dropped here or picked, sent one after the other.
 const props = defineProps<{ serverId: string }>()
 const emit = defineEmits<{ changed: [] }>()
 const { t } = useI18n()
 const errorText = useErrorText()
 
-const over = ref(false)
+const depth = ref(0) // dragenter/dragleave also fire on the children
 const busy = ref(false)
-const error = ref('')
+const errors = ref<string[]>([])
 const done = ref<ImportedMod[]>([])
 
-async function send(file: File | undefined) {
-  if (!file || busy.value) return
+async function send(files: File[]) {
+  if (!files.length || busy.value) return
   busy.value = true
-  error.value = ''
+  errors.value = []
   done.value = []
-  try {
-    done.value = await importMod(props.serverId, file)
-    emit('changed')
-  } catch (e) {
-    error.value = errorText(e)
-  } finally {
-    busy.value = false
+  for (const file of files) {
+    try {
+      done.value.push(...(await importMod(props.serverId, file)))
+    } catch (e) {
+      errors.value.push(t('mods.import.failed', { file: file.name, reason: errorText(e) }))
+    }
   }
+  busy.value = false
+  if (done.value.length) emit('changed')
 }
 function picked(ev: Event) {
   const input = ev.target as HTMLInputElement
-  void send(input.files?.[0])
+  void send([...(input.files ?? [])])
   input.value = ''
 }
 function dropped(ev: DragEvent) {
-  over.value = false
-  void send(ev.dataTransfer?.files[0])
+  depth.value = 0
+  void send([...(ev.dataTransfer?.files ?? [])])
 }
 const doneText = (m: ImportedMod) =>
   m.folder === 'downloads'
     ? t('mods.import.done_pack', { file: m.file, name: m.packMod ?? m.file })
     : t('mods.import.done', { file: m.file })
+
+// A file dropped next to the zone would be opened by the browser, leaving Warden.
+const keep = (ev: DragEvent) => ev.preventDefault()
+onMounted(() => {
+  window.addEventListener('dragover', keep)
+  window.addEventListener('drop', keep)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('dragover', keep)
+  window.removeEventListener('drop', keep)
+})
 </script>
 
 <template>
   <div
     class="drop"
-    :class="{ over }"
+    :class="{ over: depth > 0 }"
     data-test="mod-import"
-    @dragenter.prevent="over = true"
-    @dragover.prevent="over = true"
-    @dragleave.prevent="over = false"
+    @dragenter.prevent="depth++"
+    @dragover.prevent
+    @dragleave.prevent="depth = Math.max(0, depth - 1)"
     @drop.prevent="dropped"
   >
     <p class="lead">{{ $t('mods.import.lead') }}</p>
-    <input id="mod-import-file" class="file-input" type="file" accept=".jar,.zip" @change="picked" />
-    <label for="mod-import-file" class="file-button" :aria-busy="busy">{{ $t('mods.import.choose') }}</label>
-    <p v-if="error" class="error" role="alert" data-test="import-error">{{ error }}</p>
-    <ul v-else-if="done.length" class="done" role="status" data-test="import-done">
+    <input id="mod-import-file" class="file-input" type="file" accept=".jar,.zip" multiple :disabled="busy" @change="picked" />
+    <label for="mod-import-file" class="file-button">{{ $t('mods.import.choose') }}</label>
+    <p v-if="busy" class="sending" role="status" data-test="import-sending">{{ $t('mods.import.sending') }}</p>
+    <ul v-if="done.length" class="done" role="status" data-test="import-done">
       <li v-for="m in done" :key="m.file">{{ doneText(m) }}</li>
+    </ul>
+    <ul v-if="errors.length" class="error" role="alert" data-test="import-error">
+      <li v-for="e in errors" :key="e">{{ e }}</li>
     </ul>
   </div>
 </template>
@@ -84,29 +99,11 @@ const doneText = (m: ImportedMod) =>
   color: var(--ink-2);
   font-size: var(--fs-sm);
 }
-.file-input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-}
-.file-button {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 var(--s-5);
-  border-radius: var(--r-control);
-  background: var(--surface-sunk);
-  color: var(--ink);
-  font: 700 var(--fs-md) / 1 var(--font);
-  cursor: pointer;
-}
-.file-button:hover {
-  background: var(--surface-sunk-hover);
-}
-.file-input:focus-visible + .file-button {
-  outline: 3px solid var(--action-ring);
-  outline-offset: 2px;
+.sending {
+  flex-basis: 100%;
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+  font-weight: 700;
 }
 .error,
 .done {
