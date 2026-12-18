@@ -409,6 +409,7 @@ const (
 	PackPending   = "pending"   // the server has not started since it was made
 	PackSkipped   = "skipped"   // the image left it out (a client mod, or removed by hand)
 	PackMissing   = "missing"   // absent after the image failed, for no reason the log gives
+	PackReady     = "ready"     // imported into downloads/: the image takes it at the next start
 	PackExcluded  = "excluded"  // left out on request (its jar, if any, goes at the next start)
 )
 
@@ -466,6 +467,12 @@ func (s *Service) packView(ctx context.Context, sv Server, files []jarFile, star
 		}
 	}
 	jars := matchPack(list, files)
+	waiting := map[string]bool{}
+	if entries, err := os.ReadDir(s.downloadsDir(sv.ID)); err == nil {
+		for _, d := range entries {
+			waiting[d.Name()] = d.Type().IsRegular()
+		}
+	}
 	v := &PackView{Mods: make([]PackModView, len(list)), Excluded: excluded}
 	packJars := map[string]bool{}
 	for i, m := range list {
@@ -478,6 +485,8 @@ func (s *Service) packView(ctx context.Context, sv Server, files []jarFile, star
 			}
 		case pm.File != "":
 			pm.Status, packJars[pm.File] = PackInstalled, true
+		case waiting[m.FileName] && !m.Bundled:
+			pm.Status = PackReady
 		case failed[m.FileName]:
 			pm.Status = PackFailed
 		case m.ClientOnly:

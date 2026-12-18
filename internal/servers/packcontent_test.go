@@ -38,14 +38,16 @@ func zipOf(t *testing.T, name, content string) []byte {
 // CurseForge one has two mods, an optional file and a resource pack.
 type packFake struct {
 	srv        *httptest.Server
-	calls      atomic.Int32 // API calls, CDN excluded
-	lithiumSHA atomic.Value // sha1 of lithium in the Modrinth pack
+	calls      atomic.Int32  // API calls, CDN excluded
+	lithiumSHA atomic.Value  // sha1 of lithium in the Modrinth pack
+	subtleFP   atomic.Uint32 // fingerprint of Subtle Effects in the CurseForge pack
 }
 
 func withPackFake(t *testing.T, e *env) *packFake {
 	t.Helper()
 	f := &packFake{}
 	f.lithiumSHA.Store("aaaa")
+	f.subtleFP.Store(827183669)
 	var url string
 	index := func() string {
 		return fmt.Sprintf(`{"formatVersion":1,"game":"minecraft","name":"Mr Pack","versionId":"1.0",
@@ -99,9 +101,9 @@ func withPackFake(t *testing.T, e *env) *packFake {
 			answer(`{"id":300,"modId":30,"isAvailable":true,"displayName":"Cf Pack 2.0","releaseType":1,"gameVersions":["26.3","Fabric"]}`)
 		case "/v1/mods/files":
 			answer(fmt.Sprintf(`[{"id":300,"modId":30,"fileName":"pack.zip","downloadUrl":"%s/cdn/pack.zip"},
-				{"id":10026576,"modId":1023913,"fileName":"SubtleEffects-1.15.3.jar","fileFingerprint":827183669,"downloadUrl":null},
+				{"id":10026576,"modId":1023913,"fileName":"SubtleEffects-1.15.3.jar","fileFingerprint":%d,"downloadUrl":null},
 				{"id":10034199,"modId":306612,"fileName":"fabric-api-0.92.jar","fileFingerprint":42,"downloadUrl":"x"},
-				{"id":7770,"modId":777,"fileName":"faithful.zip","fileFingerprint":7}]`, url))
+				{"id":7770,"modId":777,"fileName":"faithful.zip","fileFingerprint":7}]`, url, f.subtleFP.Load()))
 		case "/v1/mods":
 			answer(`[{"id":1023913,"slug":"subtle-effects","name":"Subtle Effects","classId":6,"links":{"websiteUrl":"https://www.curseforge.com/minecraft/mc-mods/subtle-effects"}},
 				{"id":306612,"slug":"fabric-api","name":"Fabric API","classId":6},

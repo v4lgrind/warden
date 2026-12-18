@@ -341,3 +341,20 @@ func TestModsAuditHasNoSecrets(t *testing.T) {
 		t.Fatalf("actions missing from the audit: %s", audit)
 	}
 }
+
+func TestImportModAPI(t *testing.T) {
+	e := moddedAPI(t)
+	var jar bytes.Buffer
+	zw := zip.NewWriter(&jar)
+	w, _ := zw.Create("fabric.mod.json")
+	_, _ = w.Write([]byte(`{"id":"mine","name":"Mine","version":"1.0"}`))
+	_ = zw.Close()
+	ctype, body := multipartBody(t, "Mine.jar", jar.Bytes())
+	if code, out := raw(t, e, "POST", "/api/servers/survie/mods/files", ctype, body); code != 201 || out != `[{"file":"Mine.jar","folder":"mods"}]` {
+		t.Fatalf("import %d %s", code, out)
+	}
+	ctype, body = multipartBody(t, "evil.exe", jar.Bytes())
+	if code, out := raw(t, e, "POST", "/api/servers/survie/mods/files", ctype, body); code != 422 || !strings.Contains(out, "mod_file_invalid") {
+		t.Fatalf("bad file %d %s", code, out)
+	}
+}

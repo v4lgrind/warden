@@ -1,0 +1,154 @@
+package servers_test
+
+import (
+	"archive/zip"
+	"bytes"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"warden/internal/curseforge"
+	"warden/internal/servers"
+)
+
+func zipFiles(t *testing.T, files map[string][]byte) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for name, body := range files {
+		w, err := zw.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = w.Write(body)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+func modsDir(e *env) string { return filepath.Join(e.dataDir, "servers", "survie", "data", "mods") }
+
+func TestImportJar(t *testing.T) {
+	e := newEnv(t)
+	fabric(t, e)
+	got, err := e.svc.ImportMod(ctx(), "survie", "Mine.jar", bytes.NewReader(fabricJar(t, "mine", "Mine", "")))
+	if err != nil || len(got) != 1 || got[0].File != "Mine.jar" || got[0].Folder != "mods" {
+		t.Fatalf("got %+v %v", got, err)
+	}
+	if _, err := os.Stat(filepath.Join(modsDir(e), "Mine.jar")); err != nil {
+		t.Fatal(err)
+	}
+	v, err := e.svc.Mods(ctx(), "survie")
+	if err != nil || origin(t, v, "Mine.jar") != "manual" {
+		t.Fatalf("view: %+v %v", v.Installed, err)
+	}
+	var audits int
+	_ = e.svc.DB.QueryRow(`SELECT COUNT(*) FROM audit_events WHERE action = 'server.mods' AND target = 'survie'`).Scan(&audits)
+	if audits != 1 {
+		t.Fatalf("audit rows = %d", audits)
+	}
+	// Nothing is overwritten.
+	if _, err := e.svc.ImportMod(ctx(), "survie", "Mine.jar", bytes.NewReader(fabricJar(t, "other", "Other", ""))); fieldErr(t, err).Code != "mod_file_exists" {
+		t.Fatalf("same name: %v", err)
+	}
+}
+
+func TestImportRefused(t *testing.T) {
+	e := newEnv(t)
+	fabric(t, e)
+	for _, c := range []struct {
+		name string
+		body []byte
+		code string
+	}{
+		{"evil.exe", fabricJar(t, "x", "X", ""), "mod_file_invalid"},
+		{"notamod.jar", []byte("not a zip at all"), "mod_file_invalid"},
+		{".hidden.jar", fabricJar(t, "x", "X", ""), "mod_file_invalid"},
+		{"docs.zip", zipFiles(t, map[string][]byte{"readme.txt": []byte("hi")}), "mod_zip_empty"},
+		{"bad.zip", zipFiles(t, map[string][]byte{"a.jar": []byte("not a jar")}), "mod_file_invalid"},
+	} {
+		if _, err := e.svc.ImportMod(ctx(), "survie", c.name, bytes.NewReader(c.body)); fieldErr(t, err).Code != c.code {
+			t.Errorf("%s: %v, want %s", c.name, err, c.code)
+		}
+	}
+	many := map[string][]byte{}
+	for i := range 101 {
+		many[fmt.Sprintf("m%03d.jar", i)] = fabricJar(t, fmt.Sprintf("m%d", i), "M", "")
+	}
+	if _, err := e.svc.ImportMod(ctx(), "survie", "many.zip", bytes.NewReader(zipFiles(t, many))); fieldErr(t, err).Code != "file_too_large" {
+		t.Errorf("101 jars: %v", err)
+	}
+	if entries, _ := os.ReadDir(modsDir(e)); len(entries) != 0 {
+		t.Fatalf("left behind: %v", entries)
+	}
+	e2 := newEnv(t)
+	if _, err := e2.svc.Create(ctx(), valid()); err != nil {
+		t.Fatal(err)
+	}
+	e2.svc.Wait()
+	if _, err := e2.svc.ImportMod(ctx(), "survie", "Mine.jar", bytes.NewReader(fabricJar(t, "mine", "Mine", ""))); !errors.Is(err, servers.ErrNotModdable) {
+		t.Fatalf("vanilla: %v", err)
+	}
+}
+
+// A zip's jars are taken out flat, wherever they sit in it; nothing else is.
+func TestImportZip(t *testing.T) {
+	e := newEnv(t)
+	fabric(t, e)
+	body := zipFiles(t, map[string][]byte{
+		"pack/a.jar":     fabricJar(t, "a", "A", ""),
+		"b.jar":          fabricJar(t, "b", "B", ""),
+		"../../evil.jar": fabricJar(t, "evil", "Evil", ""),
+		"readme.txt":     []byte("hi"),
+	})
+	got, err := e.svc.ImportMod(ctx(), "survie", "bundle.zip", bytes.NewReader(body))
+	if err != nil || len(got) != 3 {
+		t.Fatalf("got %+v %v", got, err)
+	}
+	entries, _ := os.ReadDir(modsDir(e))
+	var names []string
+	for _, x := range entries {
+		names = append(names, x.Name())
+	}
+	if len(names) != 3 || names[0] != "a.jar" || names[1] != "b.jar" || names[2] != "evil.jar" {
+		t.Fatalf("mods/ = %v", names)
+	}
+	if _, err := os.Stat(filepath.Join(e.dataDir, "servers", "evil.jar")); err == nil {
+		t.Fatal("escaped the mods folder")
+	}
+}
+
+// A jar that fills a hole of a CurseForge pack goes where the image looks for it, under the pack's file name.
+func TestImportFillsPackHole(t *testing.T) {
+	e := newEnv(t)
+	f := withPackFake(t, e)
+	withCFKey(t, e, "test-key")
+	jar := fabricJar(t, "subtle_effects", "Subtle Effects", "")
+	fp, err := curseforge.Fingerprint(bytes.NewReader(jar))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.subtleFP.Store(fp)
+	if _, err := e.svc.Create(ctx(), packInput(servers.PackInput{Source: "curseforge", Ref: "cfpack", Version: "300"})); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	got, err := e.svc.ImportMod(ctx(), "survie", "subtle-from-modrinth.jar", bytes.NewReader(jar))
+	if err != nil || len(got) != 1 || got[0].Folder != "downloads" || got[0].File != "SubtleEffects-1.15.3.jar" || got[0].PackMod != "Subtle Effects" {
+		t.Fatalf("got %+v %v", got, err)
+	}
+	if _, err := os.Stat(filepath.Join(e.dataDir, "servers", "survie", "downloads", "SubtleEffects-1.15.3.jar")); err != nil {
+		t.Fatal(err)
+	}
+	v, err := e.svc.Mods(ctx(), "survie")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := packMod(t, v, "Subtle Effects"); m.Status != "ready" {
+		t.Fatalf("subtle = %+v", m)
+	}
+}
