@@ -63,7 +63,10 @@ func (s *Service) lastCrash(ctx context.Context, id string) *CrashNotice {
 	var n CrashNotice
 	var at string
 	var details sql.NullString
-	err := s.DB.QueryRowContext(ctx, `SELECT e.id, e.at, e.details FROM servers s JOIN events e ON e.id = s.crash_unseen_event WHERE s.id = ?`, id).
+	// An image failure stops counting once the server is no longer on it: the
+	// page then shows no notice for it, so nothing could dismiss it.
+	err := s.DB.QueryRowContext(ctx, `SELECT e.id, e.at, e.details FROM servers s JOIN events e ON e.id = s.crash_unseen_event
+		WHERE s.id = ? AND (e.kind != ? OR IFNULL(s.last_error, '') LIKE 'image:%')`, id, EventImageFailed).
 		Scan(&n.EventID, &at, &details)
 	if err != nil {
 		return nil
