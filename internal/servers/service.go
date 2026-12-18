@@ -796,6 +796,9 @@ func (s *Service) provisionAndStart(ctx context.Context, sv Server, image, rcon 
 		if !s.stillWanted(ctx, sv.ID) {
 			return
 		}
+		// The pack as the container is made from it: an exclusion made meanwhile is for the next start.
+		var packNow sql.NullString
+		_ = s.DB.QueryRowContext(ctx, `SELECT pack FROM servers WHERE id = ?`, sv.ID).Scan(&packNow)
 		extra, err := s.modEnvFor(ctx, sv.ID)
 		if err != nil {
 			s.setLastError(ctx, sv.ID, "create_failed")
@@ -816,9 +819,9 @@ func (s *Service) provisionAndStart(ctx context.Context, sv Server, image, rcon 
 		if err := s.writeCompose(sv.ID, spec); err != nil {
 			_, _ = fmt.Fprintf(os.Stderr, "compose.yaml %s: %v\n", sv.ID, err)
 		}
-		_, _ = s.DB.ExecContext(ctx, `UPDATE servers SET recreate_pending = 0 WHERE id = ?`, sv.ID)
+		_, _ = s.DB.ExecContext(ctx, `UPDATE servers SET recreate_pending = 0 WHERE id = ? AND pack IS ?`, sv.ID, packNow)
 		if spec.Env["CF_FORCE_SYNCHRONIZE"] != "" || spec.Env["MODRINTH_FORCE_SYNCHRONIZE"] != "" {
-			s.packSyncContainer(ctx, sv.ID)
+			s.packSyncContainer(ctx, sv.ID, packNow)
 		}
 	}
 	if !s.stillWanted(ctx, sv.ID) {

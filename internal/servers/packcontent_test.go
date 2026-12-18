@@ -689,3 +689,46 @@ func TestPackExclusionsAtOnce(t *testing.T) {
 		}
 	}
 }
+
+// A mod put back reads « pending » until the start that brings it back, not « skipped ».
+func TestPackModPutBackIsPending(t *testing.T) {
+	e := newEnv(t)
+	withPackFake(t, e)
+	if _, err := e.svc.Create(ctx(), packInput(servers.PackInput{Source: "modrinth", Ref: "mrpack"})); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	if err := e.svc.SetPackExclusion(ctx(), "survie", "gvQqBUqZ", true); err != nil {
+		t.Fatal(err)
+	}
+	healthyRestart(t, e) // the image removed its jar: none was ever put here
+	if err := e.svc.SetPackExclusion(ctx(), "survie", "gvQqBUqZ", false); err != nil {
+		t.Fatal(err)
+	}
+	v, err := e.svc.Mods(ctx(), "survie")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := packMod(t, v, "Lithium"); m.Status != servers.PackPending {
+		t.Fatalf("lithium = %+v", m)
+	}
+	healthyRestart(t, e) // the image brought nothing back: now it was left out
+	if v, err = e.svc.Mods(ctx(), "survie"); err != nil || packMod(t, v, "Lithium").Status != servers.PackSkipped {
+		t.Fatalf("after the start: %+v %v", packMod(t, v, "Lithium"), err)
+	}
+}
+
+// A CurseForge pack without a key, whose version Warden does not know yet:
+// the invitation to add a key, not « after the first start ».
+func TestModsPackWithoutCFKeyNorVersion(t *testing.T) {
+	e := newEnv(t)
+	withPackFake(t, e)
+	if _, err := e.svc.Create(ctx(), packInput(servers.PackInput{Source: "curseforge", Ref: "cfpack", MCVersion: "26.3"})); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	v, err := e.svc.Mods(ctx(), "survie")
+	if err != nil || v.Pack == nil || v.Pack.Unavailable != "cf_key" {
+		t.Fatalf("pack = %+v %v", v.Pack, err)
+	}
+}

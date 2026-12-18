@@ -213,10 +213,9 @@ async function act(key: string, f: () => Promise<void>) {
     busy.value = ''
   }
 }
-const listOf = list
 // "Lithium et Sodium Extra en dépendent." after the question, when others need it.
 const withDependents = (q: string, deps: string[]) =>
-  deps.length ? `${q} ${t('mods.needed_by', { list: listOf(deps) }, deps.length)}` : q
+  deps.length ? `${q} ${t('mods.needed_by', { list: list(deps) }, deps.length)}` : q
 
 // ---- updates ----
 const updatable = computed(() => requested.value.filter((e) => e.update && !e.fixed && e.enabled))
@@ -240,9 +239,9 @@ async function askUpdate(key: string, ids: number[]) {
 const updateQuestion = computed(() => {
   const p = plan.value
   if (!p || !p.changes.length) return t('mods.update_nothing')
-  const parts = [t('mods.update_question', { list: listOf(p.changes.map((c) => `${c.name} ${c.from} → ${c.to}`)) })]
-  if (p.addedDeps.length) parts.push(t('mods.update_adds', { list: listOf(p.addedDeps) }))
-  if (p.removedDeps.length) parts.push(t('mods.update_removes', { list: listOf(p.removedDeps) }))
+  const parts = [t('mods.update_question', { list: list(p.changes.map((c) => `${c.name} ${c.from} → ${c.to}`)) })]
+  if (p.addedDeps.length) parts.push(t('mods.update_adds', { list: list(p.addedDeps) }))
+  if (p.removedDeps.length) parts.push(t('mods.update_removes', { list: list(p.removedDeps) }))
   return parts.join(' ')
 })
 function applyUpdate(key: string) {
@@ -283,7 +282,7 @@ const adoptQuestion = (m: InstalledMod) =>
 const leaving = ref<string[]>([])
 const removeQuestion = (e: ModEntry) => {
   const q = withDependents(t('mods.remove_question', { name: entryName(e) }), dependents(e))
-  return leaving.value.length ? `${q} ${t('mods.remove_deps', { list: listOf(leaving.value) }, leaving.value.length)}` : q
+  return leaving.value.length ? `${q} ${t('mods.remove_deps', { list: list(leaving.value) }, leaving.value.length)}` : q
 }
 // The trash button: which dependencies would leave with it, then the question.
 async function askRemove(e: ModEntry) {
@@ -420,6 +419,7 @@ const modsPending = computed(() =>
         :pack="data.pack"
         :installed="data.installed"
         :title="[server.pack?.name, server.pack?.versionLabel].filter(Boolean).join(' ')"
+        :source="server.pack?.source"
         @changed="reload"
         @search="searchFor"
       />

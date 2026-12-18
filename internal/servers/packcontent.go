@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"cmp"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -456,9 +457,15 @@ func (s *Service) packView(ctx context.Context, sv Server, files []jarFile, star
 	case err != nil:
 		slog.Warn("mods: modpack content unavailable", "server", sv.ID, "error", err)
 		return &PackView{Mods: []PackModView{}, Excluded: excluded, Unavailable: "error"}, nil
+	case list == nil && sv.Pack.Source == mods.CurseForge && s.CurseForgeClient() == nil:
+		return &PackView{Mods: []PackModView{}, Excluded: excluded, Unavailable: "cf_key"}, nil // even once started
 	case list == nil:
 		return &PackView{Mods: []PackModView{}, Excluded: excluded, Unavailable: "unknown"}, nil
 	}
+	// Since an exclusion or a pack version change, the last start says nothing of what is missing.
+	var sync int
+	_ = s.DB.QueryRowContext(ctx, `SELECT pack_sync FROM servers WHERE id = ?`, sv.ID).Scan(&sync)
+	started = started && sync == packSyncDone
 	failed := map[string]bool{}
 	imageFailed := s.imageFailure(ctx, sv)
 	if f := imageFailed; f != nil {
@@ -653,8 +660,10 @@ const (
 )
 
 // packSyncContainer: the container now carries the forced resynchronisation.
-func (s *Service) packSyncContainer(ctx context.Context, id string) {
-	_, _ = s.DB.ExecContext(ctx, `UPDATE servers SET pack_sync = ? WHERE id = ? AND pack_sync = ?`, packSyncBuilt, id, packSyncWanted)
+// pack is the servers.pack the container was made from: a change since then
+// keeps the resynchronisation wanted.
+func (s *Service) packSyncContainer(ctx context.Context, id string, pack sql.NullString) {
+	_, _ = s.DB.ExecContext(ctx, `UPDATE servers SET pack_sync = ? WHERE id = ? AND pack_sync = ? AND pack IS ?`, packSyncBuilt, id, packSyncWanted, pack)
 }
 
 // packSynced: Minecraft started from a container made with the forced

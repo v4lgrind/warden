@@ -300,18 +300,12 @@ func (s *Service) changeVersion(ctx context.Context, sv Server, plan versionPlan
 			id, s.now().UTC().Format(time.RFC3339Nano), sv.MCVersion, plan.to, plan.from, plan.label, image, fromPack, string(modsBefore), backupID); err != nil {
 			return err
 		}
-		if plan.pack != nil { // the exclusions made since sv was read
-			var raw sql.NullString
-			var now PackInfo
-			if err := tx.QueryRowContext(ctx, `SELECT pack FROM servers WHERE id = ?`, id).Scan(&raw); err == nil && json.Unmarshal([]byte(raw.String), &now) == nil {
-				np := *plan.pack
-				np.Exclude = now.Exclude
-				b, _ := json.Marshal(np)
-				toPack = string(b)
-			}
+		sync := packSyncDone
+		if plan.pack != nil {
+			toPack, sync = withCurrentExclusions(ctx, tx, id, plan.pack), packSyncWanted
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE servers SET mc_version = ?, image = ?, pack = ?, recreate_pending = 1, last_error = '' WHERE id = ?`,
-			plan.to, plan.image, toPack, id); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE servers SET mc_version = ?, image = ?, pack = ?, pack_sync = MAX(pack_sync, ?), recreate_pending = 1, last_error = '' WHERE id = ?`,
+			plan.to, plan.image, toPack, sync, id); err != nil {
 			return err
 		}
 		return s.applyCompat(ctx, tx, id, plan.mods)
@@ -428,17 +422,25 @@ func (s *Service) rollback(ctx context.Context, sv Server, c *VersionChange, arc
 	var entries []ModEntry
 	_ = json.Unmarshal([]byte(c.modsBefore), &entries)
 	var pack any
+	var from *PackInfo
 	if c.fromPack.Valid {
 		pack = c.fromPack.String
+		if err := json.Unmarshal([]byte(c.fromPack.String), &from); err != nil {
+			from = nil
+		}
 	}
 	err = s.withModsTx(ctx, func(tx *sql.Tx) error {
 		if err := replaceModEntries(ctx, tx, id, entries); err != nil {
 			return err
 		}
+		sync := packSyncDone
+		if from != nil { // the pack of before, with the exclusions of now
+			pack, sync = withCurrentExclusions(ctx, tx, id, from), packSyncWanted
+		}
 		// A list from before J6 has entries without a pinned version.
 		pinned := !slices.ContainsFunc(entries, func(m ModEntry) bool { return m.VersionID == "" })
-		if _, err := tx.ExecContext(ctx, `UPDATE servers SET mc_version = ?, image = ?, pack = ?, mods_pinned = ?, recreate_pending = 1, last_error = '' WHERE id = ?`,
-			c.fromVersion, c.fromImage, pack, pinned, id); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE servers SET mc_version = ?, image = ?, pack = ?, pack_sync = MAX(pack_sync, ?), mods_pinned = ?, recreate_pending = 1, last_error = '' WHERE id = ?`,
+			c.fromVersion, c.fromImage, pack, sync, pinned, id); err != nil {
 			return err
 		}
 		_, err := tx.ExecContext(ctx, `UPDATE version_changes SET rolled_back_at = ? WHERE id = ?`, s.now().UTC().Format(time.RFC3339Nano), c.ID)
@@ -452,4 +454,17 @@ func (s *Service) rollback(ctx context.Context, sv Server, c *VersionChange, arc
 		return s.launch(ctx, id)
 	}
 	return nil
+}
+
+// withCurrentExclusions is p (a pack version being switched to) with the
+// exclusions the server has now: they outlive version changes both ways.
+func withCurrentExclusions(ctx context.Context, tx *sql.Tx, id string, p *PackInfo) string {
+	np := *p
+	var raw sql.NullString
+	var now PackInfo
+	if tx.QueryRowContext(ctx, `SELECT pack FROM servers WHERE id = ?`, id).Scan(&raw) == nil && json.Unmarshal([]byte(raw.String), &now) == nil {
+		np.Exclude = now.Exclude
+	}
+	b, _ := json.Marshal(np)
+	return string(b)
 }

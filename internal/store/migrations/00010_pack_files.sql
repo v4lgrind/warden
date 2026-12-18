@@ -16,7 +16,8 @@ CREATE TABLE pack_files (
     PRIMARY KEY (server_id, position)
 );
 ALTER TABLE servers ADD COLUMN pack_files_key TEXT NOT NULL DEFAULT '';
--- 1 when the pack's exclusions changed: the next start asks the image to resynchronise the pack.
+-- 0 nothing to do; 1 the pack's exclusions or version changed, the next container resynchronises it;
+-- 2 the container was made to resynchronise it (back to 0 once Minecraft starts).
 ALTER TABLE servers ADD COLUMN pack_sync INTEGER NOT NULL DEFAULT 0;
 
 -- +goose Down

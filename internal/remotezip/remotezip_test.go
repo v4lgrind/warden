@@ -80,7 +80,7 @@ func (c *countWriter) Write(p []byte) (int, error) {
 func TestReadFileFetchesOnlyWhatItNeeds(t *testing.T) {
 	body := bigZip(t)
 	srv, sent := serve(t, body, true)
-	got, err := ReadFile(context.Background(), srv.Client(), srv.URL+"/edge", "manifest.json", 1<<20)
+	got, err := readFile(context.Background(), srv.Client(), srv.URL+"/edge", "manifest.json", 1<<20)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,7 @@ func TestReadFileFetchesOnlyWhatItNeeds(t *testing.T) {
 func TestReadFileManifestFirst(t *testing.T) {
 	body := packZip(t, true)
 	srv, sent := serve(t, body, true)
-	got, err := ReadFile(context.Background(), srv.Client(), srv.URL+"/edge", "manifest.json", 1<<20)
+	got, err := readFile(context.Background(), srv.Client(), srv.URL+"/edge", "manifest.json", 1<<20)
 	if err != nil || string(got) != `{"name":"pack"}` {
 		t.Fatalf("got %q %v", got, err)
 	}
@@ -106,7 +106,7 @@ func TestReadFileManifestFirst(t *testing.T) {
 
 func TestReadFileMissingEntry(t *testing.T) {
 	srv, _ := serve(t, bigZip(t), true)
-	_, err := ReadFile(context.Background(), srv.Client(), srv.URL+"/edge", "modrinth.index.json", 1<<20)
+	_, err := readFile(context.Background(), srv.Client(), srv.URL+"/edge", "modrinth.index.json", 1<<20)
 	if !errors.Is(err, ErrNotFound) {
 		t.Fatalf("err = %v, want ErrNotFound", err)
 	}
@@ -114,7 +114,7 @@ func TestReadFileMissingEntry(t *testing.T) {
 
 func TestReadFileTooLarge(t *testing.T) {
 	srv, _ := serve(t, bigZip(t), true)
-	_, err := ReadFile(context.Background(), srv.Client(), srv.URL+"/edge", "overrides/big.bin", 1<<20)
+	_, err := readFile(context.Background(), srv.Client(), srv.URL+"/edge", "overrides/big.bin", 1<<20)
 	if err == nil || !strings.Contains(err.Error(), "too large") {
 		t.Fatalf("err = %v, want too large", err)
 	}
@@ -122,8 +122,17 @@ func TestReadFileTooLarge(t *testing.T) {
 
 func TestReadFileServerWithoutRange(t *testing.T) {
 	srv, _ := serve(t, bigZip(t), false)
-	_, err := ReadFile(context.Background(), srv.Client(), srv.URL+"/edge", "manifest.json", 1<<20)
+	_, err := readFile(context.Background(), srv.Client(), srv.URL+"/edge", "manifest.json", 1<<20)
 	if !errors.Is(err, ErrNoRange) {
 		t.Fatalf("err = %v, want ErrNoRange", err)
 	}
+}
+
+// readFile opens the zip at url and reads one file of it.
+func readFile(ctx context.Context, hc *http.Client, url, name string, limit int64) ([]byte, error) {
+	zr, err := Open(ctx, hc, url)
+	if err != nil {
+		return nil, err
+	}
+	return Read(zr, name, limit)
 }

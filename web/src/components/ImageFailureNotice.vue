@@ -90,7 +90,7 @@ const rollback = () =>
       <p class="lead">{{ $t('image_failure.title') }}</p>
       <p>{{ sentence }}</p>
       <ul v-if="failure.files?.length" class="files">
-        <li v-for="f in failure.files" :key="f.url" data-test="manual-file">
+        <li v-for="f in failure.files" :key="f.file" data-test="manual-file">
           <span class="mod">{{ f.mod }}</span>
           <code>{{ f.file }}</code>
           <!-- A refused download's link is the refused file itself. -->

@@ -39,6 +39,9 @@ type importJar struct {
 	dest string // folder: mods/plugins, or downloads
 	as   string // file name there
 	pack string // pack mod it stands for
+	// loader read from the jar ("" when unreadable): only a pack's own file,
+	// known by its fingerprint, goes in without one.
+	loader string
 }
 
 // ImportMod puts an uploaded .jar, or the jars of a .zip, in the server's
@@ -79,12 +82,8 @@ func (s *Service) ImportMod(ctx context.Context, id, name string, r io.Reader) (
 		}
 	}
 	for i := range jars {
-		var loader string
-		if jars[i].sum, loader, err = checkJar(jars[i].path); err != nil {
+		if jars[i].sum, jars[i].loader, err = checkJar(jars[i].path); err != nil {
 			return nil, err
-		}
-		if !loaderFits(modLoader(sv), loader) {
-			return nil, FieldError{"file", "mod_wrong_loader"}
 		}
 	}
 
@@ -182,8 +181,8 @@ func lowerJar(name string) string {
 	return name
 }
 
-// checkJar refuses anything that is not a mod or plugin jar Warden can read;
-// it gives the jar's loader.
+// checkJar fingerprints a jar and reads its loader ("" when Warden cannot
+// read it as a mod or plugin).
 func checkJar(p string) (jarSums, string, error) {
 	invalid := FieldError{"file", "mod_file_invalid"}
 	f, err := os.Open(p)
@@ -196,11 +195,14 @@ func checkJar(p string) (jarSums, string, error) {
 		return jarSums{}, "", err
 	}
 	m, err := modmeta.Read(f, info.Size(), modmeta.DefaultLimits)
-	if err != nil || m.Loader == "" {
-		return jarSums{}, "", invalid
+	if err != nil {
+		m.Loader = "" // decided once the pack's missing files are known
 	}
 	sum, err := jarSumsOf(io.NewSectionReader(f, 0, info.Size()))
-	return sum, m.Loader, err
+	if err != nil {
+		return jarSums{}, "", invalid
+	}
+	return sum, m.Loader, nil
 }
 
 // loaderFits: a jar for that loader runs on that server ("" server: a pack
@@ -233,10 +235,20 @@ func (s *Service) placeJars(ctx context.Context, sv Server, jars []importJar) er
 	for i := range jars {
 		jars[i].dest, jars[i].as = modsFolder(sv), jars[i].name
 		for _, m := range holes {
-			if m.Fingerprint != 0 && m.Fingerprint == jars[i].sum.Fingerprint || m.Fingerprint == 0 && m.FileName == jars[i].name {
+			byPrint := m.Fingerprint != 0 && m.Fingerprint == jars[i].sum.Fingerprint
+			if byPrint || m.Fingerprint == 0 && m.FileName == jars[i].name && jars[i].loader != "" {
 				jars[i].dest, jars[i].as, jars[i].pack = "downloads", m.FileName, m.Name
 				break
 			}
+		}
+		if jars[i].dest == "downloads" && jars[i].sum.Fingerprint != 0 && jars[i].loader == "" {
+			continue // the pack's own file: whatever Warden can read of it
+		}
+		switch {
+		case jars[i].loader == "":
+			return FieldError{"file", "mod_file_invalid"}
+		case !loaderFits(modLoader(sv), jars[i].loader):
+			return FieldError{"file", "mod_wrong_loader"}
 		}
 	}
 	root, err := s.dataRoot(sv.ID)

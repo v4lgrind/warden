@@ -108,8 +108,11 @@ export interface PackMod {
 }
 
 export interface PackExclusion {
+  /** CurseForge id or slug, Modrinth id. */
   projectId: string
   name: string
+  /** Its file when excluded (Modrinth excludes by file name). */
+  fileName?: string
 }
 
 export interface PackView {

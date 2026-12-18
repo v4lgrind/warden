@@ -25,15 +25,6 @@ const (
 	maxFetch = 64 << 20  // bytes fetched in all: a central directory of 100,000 entries fits
 )
 
-// ReadFile returns the file name of the zip at url, refused past limit bytes.
-func ReadFile(ctx context.Context, hc *http.Client, url, name string, limit int64) ([]byte, error) {
-	zr, err := Open(ctx, hc, url)
-	if err != nil {
-		return nil, err
-	}
-	return Read(zr, name, limit)
-}
-
 // Open reads the central directory of the zip at url. The URL comes from the
 // Modrinth or CurseForge API: only http(s) is followed, and the bytes fetched
 // in all are capped. A HEAD request finds the final URL and the size (some

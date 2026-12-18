@@ -30,11 +30,11 @@ const pack = (over: Partial<PackView> = {}): PackView => ({
   ...over,
 })
 
-function show(p: PackView, extra: Record<string, () => [number, unknown?]> = {}) {
+function show(p: PackView, extra: Record<string, () => [number, unknown?]> = {}, source = 'curseforge') {
   const { calls, fetchMock } = mockApi({ 'PATCH /api/servers/survie/mods/pack/1023913': () => [204], ...extra })
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:p(.*)*', component: { template: '<div/>' } }] })
   const installed = [jar({ file: 'fabric-api-0.92.jar', origin: 'pack', dependencyOf: ['JEI'] }), jar({ file: 'jei.jar', origin: 'pack' })]
-  const w = mount(PackContent, { props: { serverId: 'survie', pack: p, installed }, global: { plugins: [i18n, router] } })
+  const w = mount(PackContent, { props: { serverId: 'survie', pack: p, installed, source }, global: { plugins: [i18n, router] } })
   return { w, calls, fetchMock }
 }
 
@@ -150,5 +150,11 @@ describe('PackContent', () => {
     await w.get('[data-test="pack-search"]').trigger('click')
     expect(w.emitted('search')).toEqual([['Subtle Effects']])
     expect(w.get('[data-test="pack-rest"] summary').text()).toBe('1 autre mod du pack')
+  })
+
+  it('a Modrinth pack row has no import: its image takes nothing from downloads/', () => {
+    const { w } = show(pack(), {}, 'modrinth')
+    expect(w.find('[data-test="pack-problems"] [data-test="pack-import"]').exists()).toBe(false)
+    expect(w.find('[data-test="pack-problems"] [data-test="pack-exclude"]').exists()).toBe(true)
   })
 })

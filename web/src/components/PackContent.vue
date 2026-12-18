@@ -10,7 +10,7 @@ import InlineConfirm from './InlineConfirm.vue'
 
 // Every mod of the server's modpack and what became of it: problems first, then
 // the mods left out, then the rest folded away.
-const props = defineProps<{ serverId: string; pack: PackView; installed: InstalledMod[]; title?: string }>()
+const props = defineProps<{ serverId: string; pack: PackView; installed: InstalledMod[]; title?: string; source?: string }>()
 const emit = defineEmits<{ changed: []; search: [name: string] }>()
 const { t } = useI18n()
 const { list } = useFormat()
@@ -133,7 +133,8 @@ async function excludeSlug() {
             </button>
           </div>
           <div class="actions">
-            <template v-if="m.status !== 'ready'">
+            <!-- Only the image of a CurseForge pack takes a file from downloads/. -->
+            <template v-if="m.status !== 'ready' && source === 'curseforge'">
               <input
                 :id="idOf(m)"
                 class="file-input"

@@ -248,3 +248,26 @@ func TestImportUpperCaseAndDuplicate(t *testing.T) {
 		t.Fatalf("same jar again: %v", err)
 	}
 }
+
+// The pack's own file goes in even when Warden cannot read it as a mod (an old
+// Forge mod, a library): its fingerprint says what it is.
+func TestImportUnreadablePackFile(t *testing.T) {
+	e := newEnv(t)
+	f := withPackFake(t, e)
+	withCFKey(t, e, "test-key")
+	jar := zipFiles(t, map[string][]byte{"mcmod.info": []byte(`[{"modid":"subtle"}]`)})
+	fp, _ := curseforge.Fingerprint(bytes.NewReader(jar))
+	f.subtleFP.Store(fp)
+	if _, err := e.svc.Create(ctx(), packInput(servers.PackInput{Source: "curseforge", Ref: "cfpack", Version: "300"})); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	got, err := e.svc.ImportMod(ctx(), "survie", "subtle.jar", bytes.NewReader(jar))
+	if err != nil || len(got) != 1 || got[0].Folder != "downloads" {
+		t.Fatalf("got %+v %v", got, err)
+	}
+	other := zipFiles(t, map[string][]byte{"mcmod.info": []byte(`[{"modid":"other"}]`)})
+	if _, err := e.svc.ImportMod(ctx(), "survie", "other.jar", bytes.NewReader(other)); fieldErr(t, err).Code != "mod_file_invalid" {
+		t.Fatalf("an unreadable jar that is no pack file: %v", err)
+	}
+}
