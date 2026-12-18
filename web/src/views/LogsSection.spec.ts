@@ -14,7 +14,7 @@ let calls: ReturnType<typeof mockApi>['calls']
 
 const entries = Array.from({ length: 10 }, (_, i) => ({
   n: i + 1,
-  time: `14:00:0${i}`,
+  time: i === 0 ? '03Dec2026 14:00:00.123' : `14:00:0${i}`,
   thread: 'Server thread',
   level: i === 2 || i === 8 ? 'ERROR' : i === 5 ? 'WARN' : 'INFO',
   text: `ligne ${i + 1}`,
@@ -98,5 +98,12 @@ describe('LogsSection', () => {
     await flushPromises()
     expect(reads().at(-1)?.path).toMatch(/^\/api\/servers\/survie\/logs\/2026-12-02-1\.log\.gz/)
     expect(w.text()).toContain('Aucune ligne')
+  })
+
+  it('montre l’heure seule, l’horodatage complet au survol', async () => {
+    const w = await mountLogs()
+    const time = w.get('[data-test="log-entry"] .time')
+    expect(time.text()).toBe('14:00:00')
+    expect(time.attributes('title')).toBe('03Dec2026 14:00:00.123')
   })
 })
