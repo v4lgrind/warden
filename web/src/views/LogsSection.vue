@@ -125,6 +125,9 @@ async function nextError() {
   list.value?.querySelector(`[data-n="${target}"]`)?.scrollIntoView?.({ block: 'center' })
 }
 
+// NeoForge stamps a date too (03Dec2026 14:00:01.123): the file already says the day.
+const shortTime = (t: string) => /\d\d:\d\d:\d\d/.exec(t)?.[0] ?? t
+
 const errorCount = computed(() => errorLines.value.length)
 // The lines on screen as the server wrote them, to try an alert pattern.
 const rawLines = computed(() => entries.value.flatMap((e) => {
@@ -184,7 +187,7 @@ const rawLines = computed(() => entries.value.flatMap((e) => {
             :data-n="e.n"
             :class="[levelClass(e.level), { focused: focused === e.n }]"
           >
-            <span class="time">{{ e.time }}</span>
+            <span class="time" :title="e.time">{{ shortTime(e.time) }}</span>
             <span v-if="levelClass(e.level) !== 'info'" class="level">{{ $t(`logs.levels.${levelClass(e.level)}`) }}</span>
             <span class="text">{{ e.text }}</span>
           </li>
@@ -265,6 +268,7 @@ const rawLines = computed(() => entries.value.flatMap((e) => {
 }
 .search input {
   flex: 1;
+  min-width: 0;
   border: 0;
   background: transparent;
   color: var(--ink);
@@ -292,7 +296,7 @@ const rawLines = computed(() => entries.value.flatMap((e) => {
   background: var(--surface);
   color: var(--ink-2);
   font: inherit;
-  font-family: var(--font-ui);
+  font-family: var(--font);
   font-weight: 700;
   cursor: pointer;
 }
@@ -312,11 +316,12 @@ li {
 }
 .text {
   white-space: pre-wrap;
+  tab-size: 2;
   overflow-wrap: anywhere;
 }
 .level {
   flex: none;
-  font-family: var(--font-ui);
+  font-family: var(--font);
   font-weight: 700;
 }
 li.warn .level {
@@ -338,13 +343,30 @@ li.focused {
 }
 .empty {
   padding: var(--s-4) var(--s-5);
-  font-family: var(--font-ui);
+  font-family: var(--font);
 }
-.error {
+p.error {
   color: var(--bad);
   font-weight: 700;
 }
 @media (max-width: 719px) {
+  /* File, then levels beside "Next error" and search last: whichever of the two
+     the levels leave room for (EN or FR labels), the toolbar keeps to three rows. */
+  .file,
+  .file select {
+    flex: 1 1 100%;
+  }
+  .levels button {
+    padding: 6px 10px;
+  }
+  .search {
+    order: 1;
+    flex: 1 1 140px;
+    min-width: 0;
+  }
+  .well {
+    font-size: var(--fs-xs);
+  }
   li {
     flex-wrap: wrap;
     gap: 0 var(--s-2);

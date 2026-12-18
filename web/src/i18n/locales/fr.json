@@ -495,7 +495,7 @@
       "warn": "Avertissement",
       "error": "Erreur"
     },
-    "search": "Chercher dans les logs",
+    "search": "Rechercher",
     "next_error": "Erreur suivante ({n}) | Erreur suivante ({n})",
     "no_error": "Aucune erreur",
     "older": "Lignes plus anciennes",
