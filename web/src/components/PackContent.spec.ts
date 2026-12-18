@@ -116,6 +116,14 @@ describe('PackContent', () => {
     })
   })
 
+  it('a jar from the zip renamed by a new pack version stays listed, to be put back', () => {
+    const { w } = show(pack({ excluded: [{ projectId: '', name: 'Old', fileName: 'old-1.0.jar', bundled: true }] }))
+    const rows = w.findAll('[data-test="pack-excluded"] [data-test="pack-row"]')
+    expect(rows).toHaveLength(2) // Old Mod (by project) and the jar no line names any more
+    expect(rows[1]!.text()).toContain('Old')
+    expect(rows[1]!.find('[data-test="pack-include"]').exists()).toBe(true)
+  })
+
   it('the filter narrows the list', async () => {
     const { w } = show(pack())
     await w.get('#pack-search').setValue('jei')

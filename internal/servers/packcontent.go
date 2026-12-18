@@ -191,7 +191,8 @@ func bundledJars(zr *zip.Reader) []string {
 	var names []string
 	for _, f := range zr.File {
 		dir, base := path.Split(f.Name)
-		if (dir == "overrides/mods/" || dir == "server-overrides/mods/") && strings.HasSuffix(base, ".jar") && jarName(base) {
+		// Both folders land in mods/: a name in both is one jar.
+		if (dir == "overrides/mods/" || dir == "server-overrides/mods/") && strings.HasSuffix(base, ".jar") && jarName(base) && !slices.Contains(names, base) {
 			names = append(names, base)
 		}
 	}
@@ -591,11 +592,13 @@ func (s *Service) SetPackExclusion(ctx context.Context, id, key string, excluded
 		return nil
 	}
 	var name, action string
+	field := "project"
 	if excluded {
 		p.Exclude = append(slices.Clone(p.Exclude), x)
 		name, action = x.Name, "pack_exclude"
 	} else {
-		name, action = p.Exclude[i].Name, "pack_include"
+		x = p.Exclude[i]
+		name, action = x.Name, "pack_include"
 		p.Exclude = slices.Delete(slices.Clone(p.Exclude), i, i+1)
 	}
 	b, err := json.Marshal(p)
@@ -608,7 +611,10 @@ func (s *Service) SetPackExclusion(ctx context.Context, id, key string, excluded
 	if err := s.markConfigChanged(ctx, id, []string{"mods." + name}); err != nil {
 		return err
 	}
-	s.record(ctx, "server.mods", id, map[string]any{"action": action, "source": p.Source, "project": key, "name": name})
+	if x.Bundled {
+		field = "file"
+	}
+	s.record(ctx, "server.mods", id, map[string]any{"action": action, "source": p.Source, field: key, "name": name})
 	return nil
 }
 
@@ -699,15 +705,22 @@ func (s *Service) packEnvFor(ctx context.Context, sv Server) map[string]string {
 
 // overridesPattern matches one file in the image's overrides exclusions:
 // probed on the image, a "+" in the pattern matches nothing, and "," splits
-// the list. Any character but letters, digits and "._ -" becomes "?" (one
-// character).
+// the list. Any character but letters, digits and "._ -" becomes "?", one
+// per Java (UTF-16) character. A "?" may also match a sibling differing
+// only there ("a+1.jar" and "a-1.jar"): accepted, packs do not ship both.
 func overridesPattern(name string) string {
-	return strings.Map(func(r rune) rune {
-		if r < 128 && (r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("._ -", r)) {
-			return r
+	var b strings.Builder
+	for _, r := range name {
+		switch {
+		case r < 128 && (r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("._ -", r)):
+			b.WriteRune(r)
+		case r > 0xFFFF:
+			b.WriteString("??") // a surrogate pair
+		default:
+			b.WriteByte('?')
 		}
-		return '?'
-	}, name)
+	}
+	return b.String()
 }
 
 // servers.pack_sync: an exclusion changed (wanted), the container was made

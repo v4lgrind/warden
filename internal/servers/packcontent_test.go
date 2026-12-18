@@ -613,10 +613,11 @@ func TestPackContentBundledJars(t *testing.T) {
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
 	for name, body := range map[string]string{
-		"manifest.json":                `{"files":[{"projectID":306612,"fileID":10034199,"required":true}]}`,
-		"overrides/mods/Clumps-12.jar": "jar",
-		"overrides/config/clumps.toml": "x",
-		"overrides/mods/../evil.jar":   "jar",
+		"manifest.json":                       `{"files":[{"projectID":306612,"fileID":10034199,"required":true}]}`,
+		"overrides/mods/Clumps-12.jar":        "jar",
+		"server-overrides/mods/Clumps-12.jar": "jar", // the same jar: one line
+		"overrides/config/clumps.toml":        "x",
+		"overrides/mods/../evil.jar":          "jar",
 	} {
 		w, _ := zw.Create(name)
 		_, _ = w.Write([]byte(body))
@@ -713,16 +714,31 @@ func TestPackExclusionBundledCurseForge(t *testing.T) {
 func TestPackExclusionBundledModrinth(t *testing.T) {
 	e := newEnv(t)
 	withPackFake(t, e)
-	bundledPack(t, e, "modrinth", "fix-1.17+,b(2).jar")
-	for _, key := range []string{"fix-1.17+,b(2).jar", "gvQqBUqZ"} {
+	const jar = "fix-1.17+,b(2)🎉.jar"
+	bundledPack(t, e, "modrinth", jar)
+	for _, key := range []string{jar, "gvQqBUqZ"} {
 		if err := e.svc.SetPackExclusion(ctx(), "survie", key, true); err != nil {
 			t.Fatal(key, err)
 		}
 	}
+	v, err := e.svc.Mods(ctx(), "survie")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := packMod(t, v, "fix-1.17+,b(2)🎉"); m.Status != "excluded" {
+		t.Fatalf("bundled = %+v", m)
+	}
 	env := healthyRestart(t, e)
-	// The image matches no "+", and splits on ",": each becomes "?" (any one character).
-	if env["MODRINTH_OVERRIDES_EXCLUSIONS"] != "mods/fix-1.17??b?2?.jar" || env["MODRINTH_EXCLUDE_FILES"] != "lithium-0.15.jar" {
+	// The image matches no "+" and splits on ",": each becomes "?", and the
+	// emoji two (Java counts UTF-16 characters).
+	if env["MODRINTH_OVERRIDES_EXCLUSIONS"] != "mods/fix-1.17??b?2???.jar" || env["MODRINTH_EXCLUDE_FILES"] != "lithium-0.15.jar" {
 		t.Fatalf("env: %v", env)
+	}
+	if err := e.svc.SetPackExclusion(ctx(), "survie", jar, false); err != nil {
+		t.Fatal(err)
+	}
+	if env := healthyRestart(t, e); env["MODRINTH_OVERRIDES_EXCLUSIONS"] != "" || env["MODRINTH_EXCLUDE_FILES"] != "lithium-0.15.jar" {
+		t.Fatalf("env after putting it back: %v", env)
 	}
 }
 

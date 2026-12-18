@@ -325,7 +325,7 @@ func (s *Service) packHoles(ctx context.Context, sv Server) []PackMod {
 func holesIn(sv Server, list []PackMod, files []jarFile) []PackMod {
 	var holes []PackMod
 	for i, jar := range matchPack(list, files) {
-		left := slices.ContainsFunc(sv.Pack.Exclude, func(x PackExclusion) bool { return x.ProjectID == list[i].ProjectID })
+		left := slices.ContainsFunc(sv.Pack.Exclude, func(x PackExclusion) bool { return x.Key() == list[i].key() })
 		if jar == "" && !list[i].Bundled && !list[i].ClientOnly && !left && jarName(list[i].FileName) {
 			holes = append(holes, list[i])
 		}
