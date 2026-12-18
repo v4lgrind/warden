@@ -245,8 +245,13 @@ func TestStagedPacksExpire(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	leftover := filepath.Join(dir, "import-123")
+	if err := os.MkdirAll(leftover, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	twoDays := time.Now().Add(-48 * time.Hour)
 	_ = os.Chtimes(old, twoDays, twoDays)
+	_ = os.Chtimes(leftover, twoDays, twoDays)
 	if _, err := e.svc.StagePackFile(ctx(), "new.mrpack", strings.NewReader("x")); err != nil {
 		t.Fatal(err)
 	}
@@ -255,6 +260,9 @@ func TestStagedPacksExpire(t *testing.T) {
 	}
 	if _, err := os.Stat(recent); err != nil {
 		t.Fatalf("recent upload removed: %v", err)
+	}
+	if _, err := os.Stat(leftover); !os.IsNotExist(err) {
+		t.Fatalf("old import folder kept: %v", err)
 	}
 }
 

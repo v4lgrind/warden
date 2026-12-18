@@ -82,6 +82,10 @@ func TestImportRefused(t *testing.T) {
 	if _, err := e.svc.ImportMod(ctx(), "survie", "many.zip", bytes.NewReader(zipFiles(t, many))); fieldErr(t, err).Code != "mod_file_too_large" {
 		t.Errorf("101 jars: %v", err)
 	}
+	forgeJar := zipFiles(t, map[string][]byte{"META-INF/mods.toml": []byte("modLoader=\"javafml\"\n[[mods]]\nmodId=\"x\"\nversion=\"1\"\n")})
+	if _, err := e.svc.ImportMod(ctx(), "survie", "forge.jar", bytes.NewReader(forgeJar)); fieldErr(t, err).Code != "mod_wrong_loader" {
+		t.Errorf("forge mod on fabric: %v", err)
+	}
 	if _, err := e.svc.ImportMod(ctx(), "survie", "twice.zip", bytes.NewReader(zipFiles(t, map[string][]byte{
 		"a/x.jar": fabricJar(t, "x", "X", ""), "b/x.jar": fabricJar(t, "y", "Y", "")}))); fieldErr(t, err).Code != "mod_file_exists" {
 		t.Errorf("same name twice in a zip: %v", err)
@@ -101,7 +105,7 @@ func TestImportRefused(t *testing.T) {
 	}
 	// A disabled jar of that name is taken too.
 	putJar(t, e, "Mine.jar.disabled", fabricJar(t, "mine", "Mine", ""))
-	if _, err := e.svc.ImportMod(ctx(), "survie", "Mine.jar", bytes.NewReader(fabricJar(t, "mine", "Mine", ""))); fieldErr(t, err).Code != "mod_file_exists" {
+	if _, err := e.svc.ImportMod(ctx(), "survie", "Mine.jar", bytes.NewReader(fabricJar(t, "mine2", "Mine 2", ""))); fieldErr(t, err).Code != "mod_file_exists" {
 		t.Errorf("disabled jar there: %v", err)
 	}
 	e2 := newEnv(t)
@@ -228,5 +232,19 @@ func TestImportSameNameOtherFile(t *testing.T) {
 	got, err := e.svc.ImportMod(ctx(), "survie", "SubtleEffects-1.15.3.jar", bytes.NewReader(fabricJar(t, "other", "Other", "")))
 	if err != nil || len(got) != 1 || got[0].Folder != "mods" {
 		t.Fatalf("got %+v %v", got, err)
+	}
+}
+
+// A zip's .JAR counts; a jar already there under another name is refused.
+func TestImportUpperCaseAndDuplicate(t *testing.T) {
+	e := newEnv(t)
+	fabric(t, e)
+	jar := fabricJar(t, "big", "Big", "")
+	got, err := e.svc.ImportMod(ctx(), "survie", "up.zip", bytes.NewReader(zipFiles(t, map[string][]byte{"Big.JAR": jar})))
+	if err != nil || len(got) != 1 || got[0].File != "Big.jar" {
+		t.Fatalf("got %+v %v", got, err)
+	}
+	if _, err := e.svc.ImportMod(ctx(), "survie", "Big-copy.jar", bytes.NewReader(jar)); fieldErr(t, err).Code != "mod_already_installed" {
+		t.Fatalf("same jar again: %v", err)
 	}
 }

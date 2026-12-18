@@ -80,8 +80,8 @@ func (s *Service) uploadsDir() string { return filepath.Join(s.DataDir, "uploads
 // stagedPackTTL: a pack sent for a server that was never created is kept this long.
 const stagedPackTTL = 24 * time.Hour
 
-// purgeStagedPacks removes staged packs older than stagedPackTTL (only Warden's
-// own token-named files).
+// purgeStagedPacks removes staged packs and import folders older than
+// stagedPackTTL (only Warden's own names).
 func (s *Service) purgeStagedPacks() {
 	entries, err := os.ReadDir(s.uploadsDir())
 	if err != nil {
@@ -89,10 +89,15 @@ func (s *Service) purgeStagedPacks() {
 	}
 	for _, e := range entries {
 		info, err := e.Info()
-		if err != nil || !info.Mode().IsRegular() || !tokenRe.MatchString(e.Name()) || time.Since(info.ModTime()) < stagedPackTTL {
+		if err != nil || time.Since(info.ModTime()) < stagedPackTTL {
 			continue
 		}
-		_ = os.Remove(filepath.Join(s.uploadsDir(), e.Name()))
+		switch {
+		case info.Mode().IsRegular() && tokenRe.MatchString(e.Name()):
+			_ = os.Remove(filepath.Join(s.uploadsDir(), e.Name()))
+		case info.IsDir() && strings.HasPrefix(e.Name(), "import-"): // left by an import cut short
+			_ = os.RemoveAll(filepath.Join(s.uploadsDir(), e.Name()))
+		}
 	}
 }
 

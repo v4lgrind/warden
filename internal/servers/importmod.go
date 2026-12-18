@@ -54,7 +54,7 @@ func (s *Service) ImportMod(ctx context.Context, id, name string, r io.Reader) (
 		return nil, ErrNotModdable
 	}
 	invalid := FieldError{"file", "mod_file_invalid"}
-	base := filepath.Base(name)
+	base := lowerJar(filepath.Base(name))
 	ext := strings.ToLower(filepath.Ext(base))
 	if ext != ".jar" && ext != ".zip" || ext == ".jar" && !jarName(base) {
 		return nil, invalid
@@ -62,6 +62,7 @@ func (s *Service) ImportMod(ctx context.Context, id, name string, r io.Reader) (
 	if err := os.MkdirAll(s.uploadsDir(), 0o700); err != nil {
 		return nil, err
 	}
+	s.purgeStagedPacks()
 	tmp, err := os.MkdirTemp(s.uploadsDir(), "import-")
 	if err != nil {
 		return nil, err
@@ -78,8 +79,12 @@ func (s *Service) ImportMod(ctx context.Context, id, name string, r io.Reader) (
 		}
 	}
 	for i := range jars {
-		if jars[i].sum, err = checkJar(jars[i].path); err != nil {
+		var loader string
+		if jars[i].sum, loader, err = checkJar(jars[i].path); err != nil {
 			return nil, err
+		}
+		if !loaderFits(modLoader(sv), loader) {
+			return nil, FieldError{"file", "mod_wrong_loader"}
 		}
 	}
 
@@ -115,7 +120,7 @@ func extractJars(zipPath, dir string) ([]importJar, error) {
 	var total uint64
 	seen := map[string]bool{}
 	for _, f := range zr.File {
-		name := path.Base(strings.ReplaceAll(f.Name, `\`, "/"))
+		name := lowerJar(path.Base(strings.ReplaceAll(f.Name, `\`, "/")))
 		if f.FileInfo().IsDir() || !strings.HasSuffix(strings.ToLower(name), ".jar") || !jarName(name) {
 			continue
 		}
@@ -169,27 +174,61 @@ func importError(err error) error {
 	return err
 }
 
-// checkJar refuses anything that is not a mod or plugin jar Warden can read.
-func checkJar(p string) (jarSums, error) {
+// lowerJar: "Foo.JAR" is taken as "Foo.jar".
+func lowerJar(name string) string {
+	if ext := filepath.Ext(name); strings.EqualFold(ext, ".jar") {
+		return strings.TrimSuffix(name, ext) + ".jar"
+	}
+	return name
+}
+
+// checkJar refuses anything that is not a mod or plugin jar Warden can read;
+// it gives the jar's loader.
+func checkJar(p string) (jarSums, string, error) {
 	invalid := FieldError{"file", "mod_file_invalid"}
 	f, err := os.Open(p)
 	if err != nil {
-		return jarSums{}, err
+		return jarSums{}, "", err
 	}
 	defer func() { _ = f.Close() }()
 	info, err := f.Stat()
 	if err != nil {
-		return jarSums{}, err
+		return jarSums{}, "", err
 	}
-	if m, err := modmeta.Read(f, info.Size(), modmeta.DefaultLimits); err != nil || m.Loader == "" {
-		return jarSums{}, invalid
+	m, err := modmeta.Read(f, info.Size(), modmeta.DefaultLimits)
+	if err != nil || m.Loader == "" {
+		return jarSums{}, "", invalid
 	}
-	return jarSumsOf(io.NewSectionReader(f, 0, info.Size()))
+	sum, err := jarSumsOf(io.NewSectionReader(f, 0, info.Size()))
+	return sum, m.Loader, err
+}
+
+// loaderFits: a jar for that loader runs on that server ("" server: a pack
+// whose loader is not known).
+func loaderFits(server, jar string) bool {
+	switch server {
+	case "":
+		return true
+	case "paper":
+		return jar == "paper" || jar == "bukkit"
+	case "quilt":
+		return jar == "fabric"
+	case "neoforge": // NeoForge 1.20.1 still loads Forge mods
+		return jar == "neoforge" || jar == "forge"
+	}
+	return jar == server
 }
 
 // placeJars decides where each jar goes, refuses a name already taken, then
 // copies them in.
 func (s *Service) placeJars(ctx context.Context, sv Server, jars []importJar) error {
+	if files, err := s.scanJars(sv); err == nil {
+		for _, f := range files {
+			if f.sum.SHA1 != "" && slices.ContainsFunc(jars, func(j importJar) bool { return j.sum.SHA1 == f.sum.SHA1 }) {
+				return FieldError{"file", "mod_already_installed"}
+			}
+		}
+	}
 	holes := s.packHoles(ctx, sv)
 	for i := range jars {
 		jars[i].dest, jars[i].as = modsFolder(sv), jars[i].name
