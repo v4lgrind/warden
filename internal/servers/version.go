@@ -300,6 +300,16 @@ func (s *Service) changeVersion(ctx context.Context, sv Server, plan versionPlan
 			id, s.now().UTC().Format(time.RFC3339Nano), sv.MCVersion, plan.to, plan.from, plan.label, image, fromPack, string(modsBefore), backupID); err != nil {
 			return err
 		}
+		if plan.pack != nil { // the exclusions made since sv was read
+			var raw sql.NullString
+			var now PackInfo
+			if err := tx.QueryRowContext(ctx, `SELECT pack FROM servers WHERE id = ?`, id).Scan(&raw); err == nil && json.Unmarshal([]byte(raw.String), &now) == nil {
+				np := *plan.pack
+				np.Exclude = now.Exclude
+				b, _ := json.Marshal(np)
+				toPack = string(b)
+			}
+		}
 		if _, err := tx.ExecContext(ctx, `UPDATE servers SET mc_version = ?, image = ?, pack = ?, recreate_pending = 1, last_error = '' WHERE id = ?`,
 			plan.to, plan.image, toPack, id); err != nil {
 			return err

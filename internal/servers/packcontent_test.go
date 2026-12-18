@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -636,5 +637,55 @@ func TestModsPackMissingAfterFailure(t *testing.T) {
 	v, _ = e.svc.Mods(ctx(), "survie")
 	if m := packMod(t, v, "Subtle Effects"); m.Status != "skipped" {
 		t.Fatalf("once the failure is over: %+v", m)
+	}
+}
+
+// An exclusion made while the server starts is applied at the next start: that start
+// came up without the forced resynchronisation, so it must not count.
+func TestPackExclusionDuringStart(t *testing.T) {
+	e := newEnv(t)
+	withPackFake(t, e)
+	withCFKey(t, e, "test-key")
+	if _, err := e.svc.Create(ctx(), packInput(servers.PackInput{Source: "curseforge", Ref: "cfpack", Version: "300"})); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait() // started, without any exclusion
+	if err := e.svc.SetPackExclusion(ctx(), "survie", "1023913", true); err != nil {
+		t.Fatal(err)
+	}
+	e.eng.SetHealth("warden-survie", "healthy")
+	e.svc.Observe(ctx(), "survie") // the start that was under way comes up
+	if env := healthyRestart(t, e); env["CF_EXCLUDE_MODS"] != "1023913" || env["CF_FORCE_SYNCHRONIZE"] != "true" {
+		t.Fatalf("next start: %v", env)
+	}
+}
+
+// Two exclusions at once both stay.
+func TestPackExclusionsAtOnce(t *testing.T) {
+	e := newEnv(t)
+	withPackFake(t, e)
+	withCFKey(t, e, "test-key")
+	if _, err := e.svc.Create(ctx(), packInput(servers.PackInput{Source: "curseforge", Ref: "cfpack", Version: "300"})); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	for round := range 10 {
+		excluded := round%2 == 0
+		var wg sync.WaitGroup
+		for _, p := range []string{"1023913", "306612"} {
+			wg.Go(func() {
+				if err := e.svc.SetPackExclusion(ctx(), "survie", p, excluded); err != nil {
+					t.Error(err)
+				}
+			})
+		}
+		wg.Wait()
+		v, err := e.svc.Mods(ctx(), "survie")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := map[bool]int{true: 2, false: 0}[excluded]; len(v.Pack.Excluded) != want {
+			t.Fatalf("round %d: excluded = %+v", round, v.Pack.Excluded)
+		}
 	}
 }

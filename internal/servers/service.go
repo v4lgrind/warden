@@ -817,6 +817,9 @@ func (s *Service) provisionAndStart(ctx context.Context, sv Server, image, rcon 
 			_, _ = fmt.Fprintf(os.Stderr, "compose.yaml %s: %v\n", sv.ID, err)
 		}
 		_, _ = s.DB.ExecContext(ctx, `UPDATE servers SET recreate_pending = 0 WHERE id = ?`, sv.ID)
+		if spec.Env["CF_FORCE_SYNCHRONIZE"] != "" || spec.Env["MODRINTH_FORCE_SYNCHRONIZE"] != "" {
+			s.packSyncContainer(ctx, sv.ID)
+		}
 	}
 	if !s.stillWanted(ctx, sv.ID) {
 		return

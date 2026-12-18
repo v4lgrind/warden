@@ -534,6 +534,20 @@ func (s *Service) SetPackExclusion(ctx context.Context, id, projectID string, ex
 	if sv.Pack == nil {
 		return FieldError{"projectId", "not_a_pack"}
 	}
+	var x PackExclusion
+	if excluded { // may read the pack over the network: before the lock
+		if x, err = s.packExclusion(ctx, sv, projectID); err != nil {
+			return err
+		}
+	}
+	s.modsMu.Lock()
+	defer s.modsMu.Unlock()
+	if sv, err = s.load(ctx, id); err != nil {
+		return err
+	}
+	if sv.Pack == nil {
+		return FieldError{"projectId", "not_a_pack"}
+	}
 	p := *sv.Pack
 	i := slices.IndexFunc(p.Exclude, func(x PackExclusion) bool { return x.ProjectID == projectID })
 	if excluded == (i >= 0) {
@@ -541,10 +555,6 @@ func (s *Service) SetPackExclusion(ctx context.Context, id, projectID string, ex
 	}
 	var name, action string
 	if excluded {
-		x, err := s.packExclusion(ctx, sv, projectID)
-		if err != nil {
-			return err
-		}
 		p.Exclude = append(slices.Clone(p.Exclude), x)
 		name, action = x.Name, "pack_exclude"
 	} else {
@@ -555,13 +565,13 @@ func (s *Service) SetPackExclusion(ctx context.Context, id, projectID string, ex
 	if err != nil {
 		return err
 	}
-	if _, err := s.DB.ExecContext(ctx, `UPDATE servers SET pack = ?, pack_sync = 1, recreate_pending = 1 WHERE id = ?`, string(b), id); err != nil {
+	if _, err := s.DB.ExecContext(ctx, `UPDATE servers SET pack = ?, pack_sync = ?, recreate_pending = 1 WHERE id = ?`, string(b), packSyncWanted, id); err != nil {
 		return err
 	}
 	if err := s.markConfigChanged(ctx, id, []string{"mods." + name}); err != nil {
 		return err
 	}
-	s.record(ctx, "server.mods", id, map[string]any{"action": action, "project": name})
+	s.record(ctx, "server.mods", id, map[string]any{"action": action, "source": p.Source, "project": projectID, "name": name})
 	return nil
 }
 
@@ -572,6 +582,9 @@ func (s *Service) packExclusion(ctx context.Context, sv Server, projectID string
 	if err == nil && list != nil {
 		for _, m := range list {
 			if m.ProjectID == projectID {
+				if strings.ContainsAny(m.FileName, ",\r\n") { // MODRINTH_EXCLUDE_FILES is split on them
+					return PackExclusion{}, FieldError{"projectId", "pack_mod_unexcludable"}
+				}
 				return PackExclusion{ProjectID: m.ProjectID, Name: m.Name, FileName: m.FileName}, nil
 			}
 		}
@@ -590,8 +603,9 @@ func (s *Service) packEnvFor(ctx context.Context, sv Server) map[string]string {
 	if sv.Pack == nil {
 		return env
 	}
-	var sync bool
-	_ = s.DB.QueryRowContext(ctx, `SELECT pack_sync FROM servers WHERE id = ?`, sv.ID).Scan(&sync)
+	var state int
+	_ = s.DB.QueryRowContext(ctx, `SELECT pack_sync FROM servers WHERE id = ?`, sv.ID).Scan(&state)
+	sync := state != packSyncDone
 	var names []string
 	switch sv.Pack.Source {
 	case mods.CurseForge:
@@ -605,13 +619,16 @@ func (s *Service) packEnvFor(ctx context.Context, sv Server) map[string]string {
 			env["CF_FORCE_SYNCHRONIZE"] = "true"
 		}
 	case mods.Modrinth:
-		list, _ := s.PackContent(ctx, sv.ID) // the pack's current file names, else the ones recorded
+		list, err := s.PackContent(ctx, sv.ID) // the pack's current file names, else the ones recorded
+		if err != nil {
+			slog.Warn("mods: modpack content unavailable, excluding by recorded file names", "server", sv.ID, "error", err)
+		}
 		for _, x := range sv.Pack.Exclude {
 			name := x.FileName
 			if i := slices.IndexFunc(list, func(m PackMod) bool { return m.ProjectID == x.ProjectID }); i >= 0 {
 				name = list[i].FileName
 			}
-			if name != "" && !strings.Contains(name, ",") {
+			if name != "" && !strings.ContainsAny(name, ",\r\n") {
 				names = append(names, name)
 			}
 		}
@@ -625,8 +642,23 @@ func (s *Service) packEnvFor(ctx context.Context, sv Server) map[string]string {
 	return env
 }
 
-// packSynced: Minecraft started, so the image resynchronised the pack; the
-// container is rebuilt at the next start without the forced resynchronisation.
+// servers.pack_sync: an exclusion changed (wanted), the container was made
+// with the forced resynchronisation (built), or nothing to do (done). An
+// exclusion made while a container starts sets it back to wanted: that
+// start does not count.
+const (
+	packSyncDone   = 0
+	packSyncWanted = 1
+	packSyncBuilt  = 2
+)
+
+// packSyncContainer: the container now carries the forced resynchronisation.
+func (s *Service) packSyncContainer(ctx context.Context, id string) {
+	_, _ = s.DB.ExecContext(ctx, `UPDATE servers SET pack_sync = ? WHERE id = ? AND pack_sync = ?`, packSyncBuilt, id, packSyncWanted)
+}
+
+// packSynced: Minecraft started from a container made with the forced
+// resynchronisation; the next start rebuilds it without.
 func (s *Service) packSynced(ctx context.Context, id string) {
-	_, _ = s.DB.ExecContext(ctx, `UPDATE servers SET pack_sync = 0, recreate_pending = 1 WHERE id = ? AND pack_sync = 1`, id)
+	_, _ = s.DB.ExecContext(ctx, `UPDATE servers SET pack_sync = ?, recreate_pending = 1 WHERE id = ? AND pack_sync = ?`, packSyncDone, id, packSyncBuilt)
 }
