@@ -958,7 +958,7 @@ func (s *Service) Delete(ctx context.Context, id, confirmName string) error {
 	}
 	defer func() { _ = tx.Rollback() }()
 	for _, q := range []string{`DELETE FROM mod_requires WHERE dependency_id IN (SELECT id FROM mod_entries WHERE server_id = ?)`,
-		`DELETE FROM jar_ids WHERE server_id = ?`, `DELETE FROM mod_entries WHERE server_id = ?`, `DELETE FROM log_patterns WHERE server_id = ?`, `DELETE FROM scheduled_tasks WHERE server_id = ?`, `DELETE FROM version_changes WHERE server_id = ?`, `DELETE FROM servers WHERE id = ?`} {
+		`DELETE FROM jar_ids WHERE server_id = ?`, `DELETE FROM pack_files WHERE server_id = ?`, `DELETE FROM mod_entries WHERE server_id = ?`, `DELETE FROM log_patterns WHERE server_id = ?`, `DELETE FROM scheduled_tasks WHERE server_id = ?`, `DELETE FROM version_changes WHERE server_id = ?`, `DELETE FROM servers WHERE id = ?`} {
 		if _, err := tx.ExecContext(ctx, q, id); err != nil {
 			return err
 		}

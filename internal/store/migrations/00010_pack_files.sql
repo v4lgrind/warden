@@ -1,0 +1,21 @@
+-- +goose Up
+-- The mods of a server's modpack, read from the pack's manifest: a cache for
+-- the pack version named by servers.pack_files_key.
+CREATE TABLE pack_files (
+    server_id   TEXT NOT NULL,
+    position    INTEGER NOT NULL,            -- order of the manifest
+    project_id  TEXT NOT NULL,
+    file_id     TEXT NOT NULL,               -- CurseForge file id, Modrinth version id
+    file_name   TEXT NOT NULL DEFAULT '',
+    sha1        TEXT NOT NULL DEFAULT '',    -- Modrinth
+    fingerprint INTEGER NOT NULL DEFAULT 0,  -- CurseForge (murmur2)
+    name        TEXT NOT NULL DEFAULT '',
+    page_url    TEXT NOT NULL DEFAULT '',
+    client_only INTEGER NOT NULL DEFAULT 0,  -- Modrinth env.server = unsupported: the image skips it
+    PRIMARY KEY (server_id, position)
+);
+ALTER TABLE servers ADD COLUMN pack_files_key TEXT NOT NULL DEFAULT '';
+
+-- +goose Down
+ALTER TABLE servers DROP COLUMN pack_files_key;
+DROP TABLE pack_files;

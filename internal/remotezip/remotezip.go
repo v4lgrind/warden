@@ -1,0 +1,120 @@
+// Package remotezip reads one file of a zip served over HTTP without
+// downloading the whole archive: a modpack zip can weigh hundreds of
+// megabytes for a manifest of a few kilobytes.
+package remotezip
+
+import (
+	"archive/zip"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+)
+
+var (
+	// ErrNotFound: the zip has no such file.
+	ErrNotFound = errors.New("remotezip: file not in the zip")
+	// ErrNoRange: the server does not serve byte ranges.
+	ErrNoRange = errors.New("remotezip: server does not serve byte ranges")
+)
+
+const block = 256 << 10 // bytes fetched per request at least
+
+// ReadFile returns the file name of the zip at url, refused past max bytes.
+// A HEAD request finds the final URL and the size (some CDNs refuse a ranged
+// request on the address they redirect from), then ranged GETs read the
+// central directory and the file.
+func ReadFile(ctx context.Context, hc *http.Client, url, name string, max int64) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodHead, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := hc.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || resp.ContentLength <= 0 {
+		return nil, fmt.Errorf("remotezip: HEAD %s: status %d", resp.Request.URL.Redacted(), resp.StatusCode)
+	}
+	r := &rangeReader{ctx: ctx, hc: hc, url: resp.Request.URL.String(), size: resp.ContentLength}
+	return Entry(r, r.size, name, max)
+}
+
+// Entry returns the file name of the zip held by r, refused past max bytes.
+func Entry(r io.ReaderAt, size int64, name string, max int64) ([]byte, error) {
+	zr, err := zip.NewReader(r, size)
+	if err != nil {
+		return nil, err
+	}
+	for _, f := range zr.File {
+		if f.Name != name {
+			continue
+		}
+		if f.UncompressedSize64 > uint64(max) {
+			return nil, fmt.Errorf("remotezip: %s too large", name)
+		}
+		rc, err := f.Open()
+		if err != nil {
+			return nil, err
+		}
+		defer func() { _ = rc.Close() }()
+		b, err := io.ReadAll(io.LimitReader(rc, max+1))
+		if err == nil && int64(len(b)) > max {
+			err = fmt.Errorf("remotezip: %s too large", name)
+		}
+		return b, err
+	}
+	return nil, ErrNotFound
+}
+
+// rangeReader is an io.ReaderAt over ranged GETs, keeping the last block.
+type rangeReader struct {
+	ctx  context.Context
+	hc   *http.Client
+	url  string
+	size int64
+	buf  []byte
+	off  int64
+}
+
+func (r *rangeReader) ReadAt(p []byte, off int64) (int, error) {
+	if off >= r.size {
+		return 0, io.EOF
+	}
+	if off < r.off || off+int64(len(p)) > r.off+int64(len(r.buf)) {
+		if err := r.fetch(off, max(int64(len(p)), block)); err != nil {
+			return 0, err
+		}
+	}
+	n := copy(p, r.buf[off-r.off:])
+	if n < len(p) {
+		return n, io.EOF
+	}
+	return n, nil
+}
+
+func (r *rangeReader) fetch(off, n int64) error {
+	end := min(off+n, r.size) - 1
+	req, err := http.NewRequestWithContext(r.ctx, http.MethodGet, r.url, nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", off, end))
+	resp, err := r.hc.Do(req)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusPartialContent || !strings.HasPrefix(resp.Header.Get("Content-Range"), fmt.Sprintf("bytes %d-", off)) {
+		return ErrNoRange
+	}
+	b := make([]byte, end-off+1)
+	if _, err := io.ReadFull(resp.Body, b); err != nil {
+		return err
+	}
+	r.buf, r.off = b, off
+	return nil
+}

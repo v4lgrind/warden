@@ -1,0 +1,247 @@
+package servers_test
+
+import (
+	"archive/zip"
+	"bytes"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"warden/internal/curseforge"
+	"warden/internal/modrinth"
+	"warden/internal/servers"
+)
+
+func zipOf(t *testing.T, name, content string) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	w, _ := zw.Create(name)
+	_, _ = w.Write([]byte(content))
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+// packFake is Modrinth, CurseForge and their CDN for one small pack each.
+// The Modrinth pack has a server mod, a client-only mod and a shader; the
+// CurseForge one has two mods, an optional file and a resource pack.
+type packFake struct {
+	srv   *httptest.Server
+	calls atomic.Int32 // API calls, CDN excluded
+}
+
+func withPackFake(t *testing.T, e *env) *packFake {
+	t.Helper()
+	f := &packFake{}
+	var url string
+	index := func() string {
+		return fmt.Sprintf(`{"formatVersion":1,"game":"minecraft","name":"Mr Pack","versionId":"1.0",
+		"dependencies":{"minecraft":"26.3","fabric-loader":"0.20.1"},"files":[
+		{"path":"mods/lithium-0.15.jar","hashes":{"sha1":"aaaa"},"env":{"client":"required","server":"required"},
+		 "downloads":["%[1]s/data/gvQqBUqZ/versions/lit-263/lithium-0.15.jar"]},
+		{"path":"mods/zoomify-2.0.jar","hashes":{"sha1":"bbbb"},"env":{"client":"required","server":"unsupported"},
+		 "downloads":["%[1]s/data/w7ThoJFB/versions/zoo-1/zoomify-2.0.jar"]},
+		{"path":"shaderpacks/bsl.zip","hashes":{"sha1":"cccc"},"downloads":["%[1]s/data/Q1vvjJYV/versions/bsl-1/bsl.zip"]}]}`, url)
+	}
+	const manifest = `{"minecraft":{"version":"26.3","modLoaders":[{"id":"fabric-0.20.1","primary":true}]},"manifestType":"minecraftModpack",
+		"name":"Cf Pack","version":"2.0","files":[
+		{"projectID":1023913,"fileID":10026576,"required":true},
+		{"projectID":306612,"fileID":10034199,"required":true},
+		{"projectID":555,"fileID":5550,"required":false},
+		{"projectID":777,"fileID":7770,"required":true}]}`
+	f.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		serve := func(b []byte) { http.ServeContent(w, r, "f", time.Time{}, bytes.NewReader(b)) }
+		answer := func(s string) { _, _ = w.Write([]byte(`{"data":` + s + `}`)) }
+		if r.URL.Path == "/cdn/pack.mrpack" {
+			serve(zipOf(t, "modrinth.index.json", index()))
+			return
+		}
+		if r.URL.Path == "/cdn/pack.zip" {
+			serve(zipOf(t, "manifest.json", manifest))
+			return
+		}
+		f.calls.Add(1)
+		switch r.URL.Path {
+		case "/v2/project/mrpack", "/v2/project/MrPk0001":
+			_, _ = w.Write([]byte(`{"id":"MrPk0001","slug":"mrpack","title":"Mr Pack","project_type":"modpack"}`))
+		case "/v2/project/MrPk0001/version":
+			_, _ = w.Write([]byte(`[{"id":"vMr00001","version_number":"1.0","game_versions":["26.3"],"loaders":["fabric"],"version_type":"release"}]`))
+		case "/v2/version/vMr00001":
+			_, _ = fmt.Fprintf(w, `{"id":"vMr00001","project_id":"MrPk0001","version_number":"1.0","version_type":"release",
+				"files":[{"filename":"pack.mrpack","primary":true,"url":"%s/cdn/pack.mrpack","hashes":{"sha1":"ffff"}}]}`, url)
+		case "/v2/projects":
+			_, _ = w.Write([]byte(`[{"id":"gvQqBUqZ","slug":"lithium","title":"Lithium","project_type":"mod"},
+				{"id":"w7ThoJFB","slug":"zoomify","title":"Zoomify","project_type":"mod"}]`))
+		case "/v1/mods/search":
+			answer(`[{"id":30,"slug":"cfpack","name":"Cf Pack","classId":4471,"allowModDistribution":true}]`)
+		case "/v1/mods/30/files/300":
+			answer(`{"id":300,"modId":30,"isAvailable":true,"displayName":"Cf Pack 2.0","releaseType":1,"gameVersions":["26.3","Fabric"]}`)
+		case "/v1/mods/files":
+			answer(fmt.Sprintf(`[{"id":300,"modId":30,"fileName":"pack.zip","downloadUrl":"%s/cdn/pack.zip"},
+				{"id":10026576,"modId":1023913,"fileName":"SubtleEffects-1.15.3.jar","fileFingerprint":827183669,"downloadUrl":null},
+				{"id":10034199,"modId":306612,"fileName":"fabric-api-0.92.jar","fileFingerprint":42,"downloadUrl":"x"},
+				{"id":7770,"modId":777,"fileName":"faithful.zip","fileFingerprint":7}]`, url))
+		case "/v1/mods":
+			answer(`[{"id":1023913,"slug":"subtle-effects","name":"Subtle Effects","classId":6,"links":{"websiteUrl":"https://www.curseforge.com/minecraft/mc-mods/subtle-effects"}},
+				{"id":306612,"slug":"fabric-api","name":"Fabric API","classId":6},
+				{"id":777,"slug":"faithful","name":"Faithful","classId":12}]`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	url = f.srv.URL
+	t.Cleanup(f.srv.Close)
+	e.svc.Modrinth = &modrinth.Client{BaseURL: url, HTTP: f.srv.Client(), UserAgent: "warden/test"}
+	e.svc.CurseForgeURL = url
+	return f
+}
+
+func TestPackContentModrinth(t *testing.T) {
+	e := newEnv(t)
+	f := withPackFake(t, e)
+	v, err := e.svc.Create(ctx(), packInput(servers.PackInput{Source: "modrinth", Ref: "mrpack"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	got, err := e.svc.PackContent(ctx(), v.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []servers.PackMod{
+		{ProjectID: "gvQqBUqZ", FileID: "lit-263", FileName: "lithium-0.15.jar", SHA1: "aaaa", Name: "Lithium", PageURL: "https://modrinth.com/mod/lithium"},
+		{ProjectID: "w7ThoJFB", FileID: "zoo-1", FileName: "zoomify-2.0.jar", SHA1: "bbbb", Name: "Zoomify", PageURL: "https://modrinth.com/mod/zoomify", ClientOnly: true},
+	}
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("got  %+v\nwant %+v", got, want)
+	}
+	// The second read comes from the cache: no API call.
+	before := f.calls.Load()
+	if again, err := e.svc.PackContent(ctx(), v.ID); err != nil || fmt.Sprint(again) != fmt.Sprint(want) {
+		t.Fatalf("cached: %+v %v", again, err)
+	}
+	if n := f.calls.Load() - before; n != 0 {
+		t.Fatalf("%d API calls on a cached read", n)
+	}
+}
+
+func TestPackContentMrpackUpload(t *testing.T) {
+	e := newEnv(t)
+	withPackFake(t, e)
+	index := `{"formatVersion":1,"game":"minecraft","name":"Home","versionId":"4.2","dependencies":{"minecraft":"26.3","fabric-loader":"0.20.1"},
+		"files":[{"path":"mods/lithium-0.15.jar","hashes":{"sha1":"aaaa"},"downloads":["https://cdn.modrinth.com/data/gvQqBUqZ/versions/lit-263/lithium-0.15.jar"]}]}`
+	token, err := e.svc.StagePackFile(ctx(), "home.mrpack", bytes.NewReader(zipOf(t, "modrinth.index.json", index)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := e.svc.Create(ctx(), packInput(servers.PackInput{Source: "modrinth", Upload: token}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	got, err := e.svc.PackContent(ctx(), v.ID)
+	if err != nil || len(got) != 1 || got[0].Name != "Lithium" || got[0].FileID != "lit-263" {
+		t.Fatalf("got %+v %v", got, err)
+	}
+}
+
+func TestPackContentCurseForge(t *testing.T) {
+	e := newEnv(t)
+	withPackFake(t, e)
+	withCFKey(t, e, "test-key")
+	v, err := e.svc.Create(ctx(), packInput(servers.PackInput{Source: "curseforge", Ref: "cfpack", Version: "300"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	got, err := e.svc.PackContent(ctx(), v.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The optional file and the resource pack are not mods the image installs.
+	want := []servers.PackMod{
+		{ProjectID: "1023913", FileID: "10026576", FileName: "SubtleEffects-1.15.3.jar", Fingerprint: 827183669, Name: "Subtle Effects",
+			PageURL: "https://www.curseforge.com/minecraft/mc-mods/subtle-effects"},
+		{ProjectID: "306612", FileID: "10034199", FileName: "fabric-api-0.92.jar", Fingerprint: 42, Name: "Fabric API",
+			PageURL: "https://www.curseforge.com/minecraft/mc-mods/fabric-api"},
+	}
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("got  %+v\nwant %+v", got, want)
+	}
+}
+
+func TestPackContentCurseForgeWithoutKey(t *testing.T) {
+	e := newEnv(t)
+	withPackFake(t, e)
+	v, err := e.svc.Create(ctx(), packInput(servers.PackInput{Source: "curseforge", Ref: "cfpack", Version: "300", MCVersion: "26.3"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	if _, err := e.svc.PackContent(ctx(), v.ID); !errors.Is(err, curseforge.ErrKeyMissing) {
+		t.Fatalf("err = %v, want ErrKeyMissing", err)
+	}
+}
+
+func TestPackContentNotAPack(t *testing.T) {
+	e := newEnv(t)
+	v, err := e.svc.Create(ctx(), valid())
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	if got, err := e.svc.PackContent(ctx(), v.ID); err != nil || got != nil {
+		t.Fatalf("got %+v %v", got, err)
+	}
+}
+
+// A new pack version replaces the cached content.
+func TestPackContentFollowsThePackVersion(t *testing.T) {
+	e := newEnv(t)
+	withPackFake(t, e)
+	v, err := e.svc.Create(ctx(), packInput(servers.PackInput{Source: "modrinth", Ref: "mrpack"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	if _, err := e.svc.PackContent(ctx(), v.ID); err != nil {
+		t.Fatal(err)
+	}
+	// The pack moves to another version: the cache must not answer for it.
+	if _, err := e.svc.DB.Exec(`UPDATE servers SET pack = json_set(pack, '$.version', 'vMr00002') WHERE id = ?`, v.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.PackContent(ctx(), v.ID); err == nil {
+		t.Fatal("want an error: version vMr00002 is unknown to the fake, so it was not served from the cache")
+	}
+}
+
+// A CurseForge pack created without a key has no pinned version: the one the image installed is used.
+func TestPackContentCurseForgeInstalledVersion(t *testing.T) {
+	e := newEnv(t)
+	withPackFake(t, e)
+	v, err := e.svc.Create(ctx(), packInput(servers.PackInput{Source: "curseforge", Ref: "cfpack", MCVersion: "26.3"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	withCFKey(t, e, "test-key")
+	if got, err := e.svc.PackContent(ctx(), v.ID); err != nil || got != nil {
+		t.Fatalf("before the first start: %+v %v", got, err)
+	}
+	data := filepath.Join(e.dataDir, "servers", v.ID, "data")
+	if err := os.WriteFile(filepath.Join(data, ".curseforge-manifest.json"), []byte(`{"modId":30,"fileId":300}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := e.svc.PackContent(ctx(), v.ID); err != nil || len(got) != 2 {
+		t.Fatalf("after: %+v %v", got, err)
+	}
+}
