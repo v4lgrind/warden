@@ -65,6 +65,7 @@ type ModsView struct {
 	Folder    string         `json:"folder"`    // mods | plugins
 	CheckedAt *time.Time     `json:"checkedAt"` // last update check (nil: never)
 	CFKey     bool           `json:"cfKey"`     // a CurseForge key is set
+	Pack      *PackView      `json:"pack"`      // modpack servers only
 }
 
 // ErrNotManual: the image manages this file; change the request instead (code mod_managed).
@@ -124,7 +125,16 @@ func (s *Service) Mods(ctx context.Context, id string) (ModsView, error) {
 	if err != nil {
 		return ModsView{}, err
 	}
-	v := ModsView{Entries: entries, Installed: classify(sv, entries, files), Folder: modsFolder(sv)}
+	v := ModsView{Entries: entries, Folder: modsFolder(sv)}
+	var last sql.NullString
+	_ = s.DB.QueryRowContext(ctx, `SELECT last_start_at FROM servers WHERE id = ?`, id).Scan(&last)
+	since := time.Time{}
+	if t, err := time.Parse(time.RFC3339Nano, last.String); err == nil {
+		v.LastStart, since = &t, t
+	}
+	var packJars map[string]bool
+	v.Pack, packJars = s.packView(ctx, sv, files, v.LastStart != nil)
+	v.Installed = classify(sv, entries, files, packJars)
 	if err := s.attachJarProjects(ctx, id, v.Installed); err != nil {
 		return ModsView{}, err
 	}
@@ -133,12 +143,6 @@ func (s *Service) Mods(ctx context.Context, id string) (ModsView, error) {
 	_ = s.DB.QueryRowContext(ctx, `SELECT mods_checked_at FROM servers WHERE id = ?`, id).Scan(&checked)
 	if t, err := time.Parse(time.RFC3339Nano, checked.String); err == nil {
 		v.CheckedAt = &t
-	}
-	var last sql.NullString
-	_ = s.DB.QueryRowContext(ctx, `SELECT last_start_at FROM servers WHERE id = ?`, id).Scan(&last)
-	since := time.Time{}
-	if t, err := time.Parse(time.RFC3339Nano, last.String); err == nil {
-		v.LastStart, since = &t, t
 	}
 	for _, m := range entries {
 		if m.Enabled && m.AddedAt.After(since) {
@@ -255,8 +259,10 @@ func jarSumsOf(r io.ReadSeeker) (jarSums, error) {
 }
 
 // classify decides where each jar comes from: asked for, a dependency of
-// one of those, the modpack, or copied by hand.
-func classify(sv Server, entries []ModEntry, files []jarFile) []InstalledMod {
+// one of those, the modpack, or copied by hand. packJars are the jars the
+// pack lists; nil when its content is unknown, then every other jar of a
+// modpack server is taken for the pack's.
+func classify(sv Server, entries []ModEntry, files []jarFile, packJars map[string]bool) []InstalledMod {
 	out := make([]InstalledMod, len(files))
 	for i, f := range files {
 		m := f.meta
@@ -327,7 +333,7 @@ func classify(sv Server, entries []ModEntry, files []jarFile) []InstalledMod {
 	for i := range out {
 		if out[i].Origin == "" {
 			out[i].Origin = OriginManual
-			if sv.Type == "modpack" {
+			if sv.Type == "modpack" && (packJars == nil || packJars[out[i].File]) {
 				out[i].Origin = OriginPack
 			}
 		}

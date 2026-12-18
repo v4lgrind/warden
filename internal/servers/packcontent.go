@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"path"
 	"regexp"
@@ -296,4 +297,110 @@ func (s *Service) cachePackMods(ctx context.Context, id, key string, list []Pack
 		return err
 	}
 	return tx.Commit()
+}
+
+// PackView is the modpack card of the Mods tab.
+type PackView struct {
+	Mods []PackModView `json:"mods"`
+	// Unavailable says why Mods is empty: cf_key (no CurseForge key), unknown
+	// (the version the image will install is not known before it starts),
+	// error (the pack could not be read).
+	Unavailable string `json:"unavailable,omitempty"`
+}
+
+// Status of a pack mod.
+const (
+	PackInstalled = "installed" // its jar is on disk
+	PackFailed    = "failed"    // the image could not download it (last start)
+	PackPending   = "pending"   // the server has not started since it was made
+	PackSkipped   = "skipped"   // the image left it out (a client mod, or removed by hand)
+)
+
+// PackModView is a pack mod and what became of it.
+type PackModView struct {
+	PackMod
+	Status string `json:"status"`
+	File   string `json:"file,omitempty"` // its jar on disk
+}
+
+// matchPack finds the jar of each pack mod: by hash, else by file name.
+func matchPack(list []PackMod, files []jarFile) []string {
+	out := make([]string, len(list))
+	taken := map[string]bool{}
+	for pass := range 2 {
+		for i, m := range list {
+			if out[i] != "" {
+				continue
+			}
+			for _, f := range files {
+				byHash := pass == 0 && (m.SHA1 != "" && m.SHA1 == f.sum.SHA1 || m.Fingerprint != 0 && m.Fingerprint == f.sum.Fingerprint)
+				byName := pass == 1 && strings.TrimSuffix(f.name, disabledSuffix) == m.FileName
+				if !taken[f.name] && (byHash || byName) {
+					out[i], taken[f.name] = f.name, true
+					break
+				}
+			}
+		}
+	}
+	return out
+}
+
+// packView builds the pack card; packJars are the jars that belong to the
+// pack (nil when the pack's content is unknown).
+func (s *Service) packView(ctx context.Context, sv Server, files []jarFile, started bool) (*PackView, map[string]bool) {
+	if sv.Pack == nil {
+		return nil, nil
+	}
+	list, err := s.PackContent(ctx, sv.ID)
+	switch {
+	case errors.Is(err, curseforge.ErrKeyMissing):
+		return &PackView{Mods: []PackModView{}, Unavailable: "cf_key"}, nil
+	case err != nil:
+		slog.Warn("mods: modpack content unavailable", "server", sv.ID, "error", err)
+		return &PackView{Mods: []PackModView{}, Unavailable: "error"}, nil
+	case list == nil:
+		return &PackView{Mods: []PackModView{}, Unavailable: "unknown"}, nil
+	}
+	failed := map[string]bool{}
+	if f := s.imageFailure(ctx, sv); f != nil {
+		for _, file := range f.Files {
+			failed[file.File] = true
+		}
+	}
+	jars := matchPack(list, files)
+	v := &PackView{Mods: make([]PackModView, len(list))}
+	packJars := map[string]bool{}
+	for i, m := range list {
+		pm := PackModView{PackMod: m, File: jars[i]}
+		switch {
+		case pm.File != "":
+			pm.Status, packJars[pm.File] = PackInstalled, true
+		case failed[m.FileName]:
+			pm.Status = PackFailed
+		case m.ClientOnly || started:
+			pm.Status = PackSkipped
+		default:
+			pm.Status = PackPending
+		}
+		v.Mods[i] = pm
+	}
+	return v, packJars
+}
+
+// packJarsOf names the jars the pack lists, nil when its content is unknown.
+func (s *Service) packJarsOf(ctx context.Context, sv Server, files []jarFile) map[string]bool {
+	if sv.Pack == nil {
+		return nil
+	}
+	list, err := s.PackContent(ctx, sv.ID)
+	if err != nil || list == nil {
+		return nil
+	}
+	jars := map[string]bool{}
+	for _, f := range matchPack(list, files) {
+		if f != "" {
+			jars[f] = true
+		}
+	}
+	return jars
 }

@@ -60,7 +60,7 @@ func (s *Service) PinServer(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	jars := classify(sv, entries, files)
+	jars := classify(sv, entries, files, s.packJarsOf(ctx, sv, files))
 	known, err := s.identifyJars(ctx, files)
 	if err != nil {
 		return err

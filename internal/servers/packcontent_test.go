@@ -3,6 +3,8 @@ package servers_test
 import (
 	"archive/zip"
 	"bytes"
+	"crypto/sha1"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/http"
@@ -34,22 +36,24 @@ func zipOf(t *testing.T, name, content string) []byte {
 // The Modrinth pack has a server mod, a client-only mod and a shader; the
 // CurseForge one has two mods, an optional file and a resource pack.
 type packFake struct {
-	srv   *httptest.Server
-	calls atomic.Int32 // API calls, CDN excluded
+	srv        *httptest.Server
+	calls      atomic.Int32 // API calls, CDN excluded
+	lithiumSHA atomic.Value // sha1 of lithium in the Modrinth pack
 }
 
 func withPackFake(t *testing.T, e *env) *packFake {
 	t.Helper()
 	f := &packFake{}
+	f.lithiumSHA.Store("aaaa")
 	var url string
 	index := func() string {
 		return fmt.Sprintf(`{"formatVersion":1,"game":"minecraft","name":"Mr Pack","versionId":"1.0",
 		"dependencies":{"minecraft":"26.3","fabric-loader":"0.20.1"},"files":[
-		{"path":"mods/lithium-0.15.jar","hashes":{"sha1":"aaaa"},"env":{"client":"required","server":"required"},
+		{"path":"mods/lithium-0.15.jar","hashes":{"sha1":"%[2]s"},"env":{"client":"required","server":"required"},
 		 "downloads":["%[1]s/data/gvQqBUqZ/versions/lit-263/lithium-0.15.jar"]},
 		{"path":"mods/zoomify-2.0.jar","hashes":{"sha1":"bbbb"},"env":{"client":"required","server":"unsupported"},
 		 "downloads":["%[1]s/data/w7ThoJFB/versions/zoo-1/zoomify-2.0.jar"]},
-		{"path":"shaderpacks/bsl.zip","hashes":{"sha1":"cccc"},"downloads":["%[1]s/data/Q1vvjJYV/versions/bsl-1/bsl.zip"]}]}`, url)
+		{"path":"shaderpacks/bsl.zip","hashes":{"sha1":"cccc"},"downloads":["%[1]s/data/Q1vvjJYV/versions/bsl-1/bsl.zip"]}]}`, url, f.lithiumSHA.Load())
 	}
 	const manifest = `{"minecraft":{"version":"26.3","modLoaders":[{"id":"fabric-0.20.1","primary":true}]},"manifestType":"minecraftModpack",
 		"name":"Cf Pack","version":"2.0","files":[
@@ -243,5 +247,118 @@ func TestPackContentCurseForgeInstalledVersion(t *testing.T) {
 	}
 	if got, err := e.svc.PackContent(ctx(), v.ID); err != nil || len(got) != 2 {
 		t.Fatalf("after: %+v %v", got, err)
+	}
+}
+
+func packMod(t *testing.T, v servers.ModsView, name string) servers.PackModView {
+	t.Helper()
+	if v.Pack == nil {
+		t.Fatal("no pack in the view")
+	}
+	for _, m := range v.Pack.Mods {
+		if m.Name == name {
+			return m
+		}
+	}
+	t.Fatalf("%s not in %+v", name, v.Pack.Mods)
+	return servers.PackModView{}
+}
+
+func origin(t *testing.T, v servers.ModsView, file string) string {
+	t.Helper()
+	for _, m := range v.Installed {
+		if m.File == file {
+			return m.Origin
+		}
+	}
+	t.Fatalf("%s not installed: %+v", file, v.Installed)
+	return ""
+}
+
+// A pack jar is recognised by its hash even renamed; a jar the pack does not list was added by hand.
+func TestModsPackStatuses(t *testing.T) {
+	e := newEnv(t)
+	f := withPackFake(t, e)
+	lithium := fabricJar(t, "lithium", "Lithium", "")
+	sum := sha1.Sum(lithium)
+	f.lithiumSHA.Store(hex.EncodeToString(sum[:]))
+	if _, err := e.svc.Create(ctx(), packInput(servers.PackInput{Source: "modrinth", Ref: "mrpack"})); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	putJar(t, e, "lithium-renamed.jar", lithium)
+	putJar(t, e, "mine.jar", fabricJar(t, "mine", "Mine", ""))
+	v, err := e.svc.Mods(ctx(), "survie")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := packMod(t, v, "Lithium"); m.Status != "installed" || m.File != "lithium-renamed.jar" {
+		t.Fatalf("lithium = %+v", m)
+	}
+	if m := packMod(t, v, "Zoomify"); m.Status != "skipped" || m.File != "" {
+		t.Fatalf("zoomify = %+v", m)
+	}
+	if o := origin(t, v, "lithium-renamed.jar"); o != "pack" {
+		t.Fatalf("lithium origin = %s", o)
+	}
+	if o := origin(t, v, "mine.jar"); o != "manual" {
+		t.Fatalf("mine.jar origin = %s", o)
+	}
+}
+
+// A file the image could not download is marked; one never tried yet is pending; the name matches too.
+func TestModsPackFailedAndPending(t *testing.T) {
+	e := newEnv(t)
+	withPackFake(t, e)
+	withCFKey(t, e, "test-key")
+	if _, err := e.svc.Create(ctx(), packInput(servers.PackInput{Source: "curseforge", Ref: "cfpack", Version: "300"})); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	v, err := e.svc.Mods(ctx(), "survie")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := packMod(t, v, "Fabric API"); m.Status != "pending" {
+		t.Fatalf("before any start: %+v", m)
+	}
+	putJar(t, e, "fabric-api-0.92.jar", fabricJar(t, "fabric-api", "Fabric API", ""))
+	if _, err := e.svc.DB.Exec(`UPDATE servers SET last_error = 'image:download_failed' WHERE id = 'survie'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.DB.Exec(`INSERT INTO events (at, server_id, kind, details) VALUES ('2026-12-18T08:47:28Z', 'survie', 'image_failed',
+		'{"code":"download_failed","subject":"Subtle Effects","files":[{"mod":"Subtle Effects","file":"SubtleEffects-1.15.3.jar","url":""}]}')`); err != nil {
+		t.Fatal(err)
+	}
+	v, err = e.svc.Mods(ctx(), "survie")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := packMod(t, v, "Subtle Effects"); m.Status != "failed" {
+		t.Fatalf("subtle = %+v", m)
+	}
+	if m := packMod(t, v, "Fabric API"); m.Status != "installed" || m.File != "fabric-api-0.92.jar" {
+		t.Fatalf("fabric api = %+v", m)
+	}
+}
+
+// Without a CurseForge key the pack cannot be listed: every unknown jar stays with the pack.
+func TestModsPackWithoutCFKey(t *testing.T) {
+	e := newEnv(t)
+	withPackFake(t, e)
+	if _, err := e.svc.Create(ctx(), packInput(servers.PackInput{Source: "curseforge", Ref: "cfpack", Version: "300", MCVersion: "26.3"})); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	putJar(t, e, "anything.jar", fabricJar(t, "anything", "Anything", ""))
+	v, err := e.svc.Mods(ctx(), "survie")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.Pack == nil || v.Pack.Unavailable != "cf_key" || len(v.Pack.Mods) != 0 {
+		t.Fatalf("pack = %+v", v.Pack)
+	}
+	if o := origin(t, v, "anything.jar"); o != "pack" {
+		t.Fatalf("origin = %s", o)
 	}
 }
