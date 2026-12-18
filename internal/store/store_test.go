@@ -3,6 +3,7 @@ package store_test
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -52,7 +53,7 @@ func TestOpenAppliesMigrations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v != 10 {
+	if v != 11 {
 		t.Fatalf("version = %d", v)
 	}
 	if _, err := db.Exec(`INSERT INTO audit_events(at, action, target) VALUES ('2026-12-02T10:00:00Z', 'server.start', 'survie')`); err != nil {
@@ -67,7 +68,7 @@ func TestOpenIsIdempotent(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = db.Close() }()
-	if v, _ := goose.GetDBVersion(db); v != 10 {
+	if v, _ := goose.GetDBVersion(db); v != 11 {
 		t.Fatalf("version = %d", v)
 	}
 }
@@ -223,5 +224,41 @@ func TestMigration00010UpAndDown(t *testing.T) {
 		if _, err := db.Exec(q); err == nil {
 			t.Fatalf("%q still works after down", q)
 		}
+	}
+}
+
+// TestMigration00011PackLoader: a CurseForge pack recorded without its loader
+// has its cached content forgotten, so the next read records the loader.
+func TestMigration00011PackLoader(t *testing.T) {
+	db, err := store.Open(filepath.Join(t.TempDir(), "w.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	if err := goose.DownTo(db, "migrations", 10); err != nil {
+		t.Fatal(err)
+	}
+	for i, pack := range []string{`{"source":"curseforge","loader":""}`, `{"source":"curseforge","loader":"forge"}`, `{"source":"modrinth","loader":""}`} {
+		if _, err := db.Exec(`INSERT INTO servers(id, name, type, mc_version, port, memory_mb, rcon_password, created_at, pack, pack_files_key)
+			VALUES (?, ?, 'modpack', '1.20.1', ?, 4096, 'x', '2026-12-18', ?, 'k')`, fmt.Sprint(i), fmt.Sprint(i), 25565+i, pack); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := goose.Up(db, "migrations"); err != nil {
+		t.Fatal(err)
+	}
+	var keys []string
+	rows, err := db.Query(`SELECT pack_files_key FROM servers ORDER BY id`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var k string
+		_ = rows.Scan(&k)
+		keys = append(keys, k)
+	}
+	if fmt.Sprint(keys) != "[ k k]" {
+		t.Fatalf("keys = %q, want only the CurseForge pack without loader forgotten", keys)
 	}
 }

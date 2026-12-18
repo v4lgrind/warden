@@ -222,6 +222,6 @@ func (s *Service) resolveCurseForgePack(ctx context.Context, cf *curseforge.Clie
 	if mc == "" {
 		return PackInfo{}, "", FieldError{"pack.mcVersion", "version_unknown"}
 	}
-	p.Name, p.Version, p.VersionLabel = m.Name, v.ID, v.Label
+	p.Name, p.Version, p.VersionLabel, p.Loader = m.Name, v.ID, v.Label, v.Loader
 	return p, mc, nil
 }

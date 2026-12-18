@@ -298,6 +298,11 @@ func (s *Service) readCurseForgePack(ctx context.Context, sv Server, version str
 		return nil, err
 	}
 	var man struct {
+		Minecraft struct {
+			ModLoaders []struct {
+				ID string `json:"id"` // "neoforge-21.1.77"
+			} `json:"modLoaders"`
+		} `json:"minecraft"`
 		Files []struct {
 			ProjectID int64 `json:"projectID"`
 			FileID    int64 `json:"fileID"`
@@ -306,6 +311,9 @@ func (s *Service) readCurseForgePack(ctx context.Context, sv Server, version str
 	}
 	if err := json.Unmarshal(raw, &man); err != nil {
 		return nil, err
+	}
+	if l := man.Minecraft.ModLoaders; sv.Pack.Loader == "" && len(l) > 0 {
+		s.setPackLoader(ctx, sv.ID, strings.Split(l[0].ID, "-")[0])
 	}
 	var fileIDs, projectIDs []int64
 	for _, f := range man.Files {
@@ -347,6 +355,19 @@ func (s *Service) readCurseForgePack(ctx context.Context, sv Server, version str
 		list = append(list, m)
 	}
 	return withBundled(list, bundled), nil
+}
+
+// setPackLoader records the loader of a CurseForge pack created without it
+// (no key, or a pack file that does not name it): without one, the server is
+// taken for vanilla and takes no mods.
+func (s *Service) setPackLoader(ctx context.Context, id, loader string) {
+	if !slices.Contains([]string{"fabric", "neoforge", "forge", "quilt"}, loader) {
+		return
+	}
+	if _, err := s.DB.ExecContext(ctx, `UPDATE servers SET pack = json_set(pack, '$.loader', ?)
+		WHERE id = ? AND IFNULL(json_extract(pack, '$.loader'), '') = ''`, loader, id); err != nil {
+		slog.Warn("mods: modpack loader not recorded", "server", id, "error", err)
+	}
 }
 
 func (s *Service) cachedPackMods(ctx context.Context, id string) ([]PackMod, error) {
