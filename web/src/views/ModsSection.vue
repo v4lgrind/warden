@@ -35,13 +35,15 @@ import { useAction } from '@/composables/action'
 import BaseButton from '@/components/BaseButton.vue'
 import InlineConfirm from '@/components/InlineConfirm.vue'
 import ModRow from '@/components/ModRow.vue'
+import ModImport from '@/components/ModImport.vue'
+import PackContent from '@/components/PackContent.vue'
 import EntryRow from '@/components/EntryRow.vue'
 import RestartBanner from '@/components/config/RestartBanner.vue'
 
 const props = defineProps<{ server: ServerSummary }>()
-const { t, locale } = useI18n()
+const { t } = useI18n()
 const errorText = useErrorText()
-const { dateTime, number, relative } = useFormat()
+const { dateTime, number, relative, list } = useFormat()
 const store = useServersStore()
 const restart = useAction()
 
@@ -58,6 +60,8 @@ async function load() {
   }
 }
 onMounted(() => moddable.value && load())
+// An import or a pack change also changes the restart banner.
+const reload = () => Promise.all([load(), store.refresh()])
 
 // "Chercher <mod>" from the image failure notice opens this tab with ?q=.
 const route = useRoute()
@@ -178,6 +182,14 @@ async function paste() {
   }
 }
 
+// A pack mod the image could not get: looked for on Modrinth, in the search above.
+function searchFor(name: string) {
+  source.value = 'modrinth'
+  query.value = name
+  void search()
+  document.getElementById('mods-add')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
 // ---- requested mods ----
 const requested = computed(() => (data.value?.entries ?? []).filter((e) => e.kind !== 'dependency'))
 const entryName = (e: ModEntry) => e.label || e.ref.split('/').pop()!.split(':')[0]
@@ -201,10 +213,9 @@ async function act(key: string, f: () => Promise<void>) {
     busy.value = ''
   }
 }
-const listOf = (names: string[]) => new Intl.ListFormat(locale.value, { type: 'conjunction' }).format(names)
 // "Lithium et Sodium Extra en dépendent." after the question, when others need it.
 const withDependents = (q: string, deps: string[]) =>
-  deps.length ? `${q} ${t('mods.needed_by', { list: listOf(deps) }, deps.length)}` : q
+  deps.length ? `${q} ${t('mods.needed_by', { list: list(deps) }, deps.length)}` : q
 
 // ---- updates ----
 const updatable = computed(() => requested.value.filter((e) => e.update && !e.fixed && e.enabled))
@@ -228,9 +239,9 @@ async function askUpdate(key: string, ids: number[]) {
 const updateQuestion = computed(() => {
   const p = plan.value
   if (!p || !p.changes.length) return t('mods.update_nothing')
-  const parts = [t('mods.update_question', { list: listOf(p.changes.map((c) => `${c.name} ${c.from} → ${c.to}`)) })]
-  if (p.addedDeps.length) parts.push(t('mods.update_adds', { list: listOf(p.addedDeps) }))
-  if (p.removedDeps.length) parts.push(t('mods.update_removes', { list: listOf(p.removedDeps) }))
+  const parts = [t('mods.update_question', { list: list(p.changes.map((c) => `${c.name} ${c.from} → ${c.to}`)) })]
+  if (p.addedDeps.length) parts.push(t('mods.update_adds', { list: list(p.addedDeps) }))
+  if (p.removedDeps.length) parts.push(t('mods.update_removes', { list: list(p.removedDeps) }))
   return parts.join(' ')
 })
 function applyUpdate(key: string) {
@@ -271,7 +282,7 @@ const adoptQuestion = (m: InstalledMod) =>
 const leaving = ref<string[]>([])
 const removeQuestion = (e: ModEntry) => {
   const q = withDependents(t('mods.remove_question', { name: entryName(e) }), dependents(e))
-  return leaving.value.length ? `${q} ${t('mods.remove_deps', { list: listOf(leaving.value) }, leaving.value.length)}` : q
+  return leaving.value.length ? `${q} ${t('mods.remove_deps', { list: list(leaving.value) }, leaving.value.length)}` : q
 }
 // The trash button: which dependencies would leave with it, then the question.
 async function askRemove(e: ModEntry) {
@@ -303,9 +314,10 @@ function toggleFile(m: InstalledMod) {
 // ---- what runs ----
 const ORIGINS: ModOrigin[] = ['entry', 'dependency', 'pack', 'manual']
 const groups = computed(() =>
-  ORIGINS.map((origin) => ({ origin, mods: (data.value?.installed ?? []).filter((m) => m.origin === origin) })).filter(
-    (g) => g.mods.length,
-  ),
+  // The pack card lists them, unless it could not read the pack.
+  ORIGINS.filter((o) => !(o === 'pack' && data.value?.pack && !data.value.pack.unavailable))
+    .map((origin) => ({ origin, mods: (data.value?.installed ?? []).filter((m) => m.origin === origin) }))
+    .filter((g) => g.mods.length),
 )
 const fileQuestion = (m: InstalledMod) => withDependents(t('mods.delete_question', { name: m.name || m.file }), m.dependencyOf)
 const fileDisableQuestion = (m: InstalledMod) => withDependents(t('mods.disable_question', { name: m.name || m.file }), m.dependencyOf)
@@ -398,7 +410,19 @@ const modsPending = computed(() =>
         </form>
         <p v-if="pasteError" class="error" role="alert" data-test="paste-error">{{ pasteError }}</p>
         <p id="paste-help" class="meta" data-test="cf-deps">{{ $t('mods.cf_deps') }}</p>
+        <ModImport :server-id="server.id" @changed="reload" />
       </section>
+
+      <PackContent
+        v-if="data?.pack"
+        :server-id="server.id"
+        :pack="data.pack"
+        :installed="data.installed"
+        :title="[server.pack?.name, server.pack?.versionLabel].filter(Boolean).join(' ')"
+        :source="server.pack?.source"
+        @changed="reload"
+        @search="searchFor"
+      />
 
       <p v-if="loadError" class="error" role="alert">{{ loadError }}</p>
 

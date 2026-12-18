@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -395,7 +396,11 @@ func (s *Service) modEnvFor(ctx context.Context, id string) (map[string]string, 
 	if err != nil {
 		return nil, err
 	}
-	return modEnv(entries, s.modSources(ctx, id)), nil
+	env := modEnv(entries, s.modSources(ctx, id))
+	if sv, err := s.load(ctx, id); err == nil {
+		maps.Copy(env, s.packEnvFor(ctx, sv))
+	}
+	return env, nil
 }
 
 // modEnv turns the requested mods into the image's variables. A source that

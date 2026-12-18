@@ -97,6 +97,35 @@ func (d Deps) handlePatchModEntry(w http.ResponseWriter, r *http.Request) {
 	d.noContent(w, d.Servers.SetModEnabled(r.Context(), r.PathValue("id"), eid, enabled))
 }
 
+// handleImportMod: POST /api/servers/{id}/mods/files (multipart "file": a .jar, or a .zip of jars).
+func (d Deps) handleImportMod(w http.ResponseWriter, r *http.Request) {
+	if !d.serversAvailable(w) {
+		return
+	}
+	p, ok := filePart(w, r)
+	if !ok {
+		return
+	}
+	got, err := d.Servers.ImportMod(r.Context(), r.PathValue("id"), p.FileName(), p)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, got)
+}
+
+// handlePatchPackMod: {"enabled": false} leaves a modpack's mod out, true puts it back.
+func (d Deps) handlePatchPackMod(w http.ResponseWriter, r *http.Request) {
+	if !d.serversAvailable(w) {
+		return
+	}
+	enabled, ok := readEnabled(w, r)
+	if !ok {
+		return
+	}
+	d.noContent(w, d.Servers.SetPackExclusion(r.Context(), r.PathValue("id"), r.PathValue("project"), !enabled))
+}
+
 func (d Deps) handleDeleteModEntry(w http.ResponseWriter, r *http.Request) {
 	if !d.serversAvailable(w) {
 		return

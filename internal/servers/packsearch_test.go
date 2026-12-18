@@ -206,3 +206,47 @@ func TestCurseForgeVersionChangeReadsMinecraftVersion(t *testing.T) {
 		t.Fatalf("unknown: %v", err)
 	}
 }
+
+// Exclusions outlive a pack version change and its rollback; the start after
+// each forces the image to apply them again.
+func TestPackVersionChangeKeepsExclusions(t *testing.T) {
+	e := newEnv(t)
+	withCurseForge(t, e)
+	if _, err := e.svc.Create(ctx(), packInput(servers.PackInput{Source: "curseforge", Ref: "atm10", Version: "90"})); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	if _, err := e.svc.DB.Exec(`UPDATE servers SET pack = json_set(pack, '$.exclude', json('[{"projectId":"777","name":"Gone"}]')) WHERE id = 'survie'`); err != nil {
+		t.Fatal(err)
+	}
+	kept := func(when string) {
+		t.Helper()
+		var exclude string
+		var sync int
+		if err := e.svc.DB.QueryRow(`SELECT json_extract(pack, '$.exclude[0].projectId'), pack_sync FROM servers WHERE id = 'survie'`).Scan(&exclude, &sync); err != nil {
+			t.Fatal(err)
+		}
+		if exclude != "777" || sync == 0 {
+			t.Fatalf("%s: exclude %q, pack_sync %d", when, exclude, sync)
+		}
+	}
+	online := func() {
+		e.eng.SetHealth("warden-survie", "healthy")
+		e.svc.Observe(ctx(), "survie")
+	}
+	online()
+	if err := e.svc.ChangeVersion(ctx(), "survie", servers.VersionTarget{PackVersion: "102"}); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	kept("after the change")
+	if _, err := e.svc.DB.Exec(`UPDATE servers SET pack_sync = 0 WHERE id = 'survie'`); err != nil { // the start after it
+		t.Fatal(err)
+	}
+	online()
+	if err := e.svc.Rollback(ctx(), "survie"); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	kept("after the rollback")
+}

@@ -70,6 +70,7 @@ type File struct {
 	RequiredDeps []int64   `json:"requiredDeps"`
 	Fingerprint  uint32    `json:"fingerprint"`
 	Available    bool      `json:"available"`
+	DownloadURL  string    `json:"downloadUrl"` // "" when the author forbids third-party downloads
 }
 
 // loaderType is CurseForge's modLoaderType (0: any, used for plugins).
@@ -127,6 +128,7 @@ type apiFile struct {
 	ReleaseType     int       `json:"releaseType"`
 	FileDate        time.Time `json:"fileDate"`
 	FileFingerprint uint32    `json:"fileFingerprint"`
+	DownloadURL     *string   `json:"downloadUrl"`
 	GameVersions    []string  `json:"gameVersions"`
 	Dependencies    []struct {
 		ModID        int64 `json:"modId"`
@@ -137,6 +139,9 @@ type apiFile struct {
 func (f apiFile) file() File {
 	out := File{ID: f.ID, ModID: f.ModID, DisplayName: f.DisplayName, FileName: f.FileName, ReleaseType: f.ReleaseType,
 		Date: f.FileDate, GameVersions: f.GameVersions, Fingerprint: f.FileFingerprint, Available: f.IsAvailable, RequiredDeps: []int64{}}
+	if f.DownloadURL != nil {
+		out.DownloadURL = *f.DownloadURL
+	}
 	for _, d := range f.Dependencies {
 		if d.RelationType == 3 { // RequiredDependency
 			out.RequiredDeps = append(out.RequiredDeps, d.ModID)
@@ -271,6 +276,19 @@ func (c *Client) File(ctx context.Context, modID, fileID int64) (File, error) {
 		return File{}, err
 	}
 	return out.Data.file(), nil
+}
+
+// FilesByIDs reads several files at once, of any project; unknown ones are absent.
+func (c *Client) FilesByIDs(ctx context.Context, ids []int64) ([]File, error) {
+	var out struct{ Data []apiFile }
+	if err := c.do(ctx, http.MethodPost, "/v1/mods/files", map[string]any{"fileIds": ids}, &out); err != nil {
+		return nil, err
+	}
+	files := make([]File, 0, len(out.Data))
+	for _, f := range out.Data {
+		files = append(files, f.file())
+	}
+	return files, nil
 }
 
 // ByFingerprints finds the files with these fingerprints; unknown ones are absent.

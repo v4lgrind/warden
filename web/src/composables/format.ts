@@ -18,6 +18,9 @@ export function useFormat() {
 
   const gigabytes = (mb: number) => number(mb / 1024, 1)
 
+  /** "A, B et C" */
+  const list = (names: string[]) => new Intl.ListFormat(locale.value, { type: 'conjunction' }).format(names)
+
   const relative = (iso: string, now = Date.now()) => {
     const seconds = Math.round((new Date(iso).getTime() - now) / 1000)
     const rtf = new Intl.RelativeTimeFormat(locale.value, { numeric: 'auto' })
@@ -46,5 +49,5 @@ export function useFormat() {
   const dateTime = (iso: string) =>
     new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso))
 
-  return { number, gigabytes, relative, bytes, dateTime }
+  return { number, gigabytes, relative, bytes, dateTime, list }
 }

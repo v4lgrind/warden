@@ -50,7 +50,16 @@ export interface ServerSummary {
   /** The last version change, while "Revenir à" can undo it. */
   versionChange?: { kind?: 'version' | 'mods'; from: string; to: string; at: string } | null
   /** The modpack of a "modpack" server. */
-  pack?: { source: string; ref: string; name: string; versionLabel: string; loader: string; pageUrl: string } | null
+  pack?: {
+    source: string
+    ref: string
+    name: string
+    versionLabel: string
+    loader: string
+    pageUrl: string
+    /** Pack mods left out (see the Mods tab). */
+    exclude?: { projectId: string; name: string; fileName?: string }[]
+  } | null
 }
 
 /** An i18n key and its parameters: the UI translates, the domain decides. */

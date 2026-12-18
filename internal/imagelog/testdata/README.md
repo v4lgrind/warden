@@ -24,3 +24,11 @@ Recorded 2026-12-04 by hand (`docker run`, `itzg/minecraft-server:java17`):
 `TabularOutput`) and from the logs in itzg/docker-minecraft-server issues #2735 and #3150. The mod names come
 from #2735; the file ids are placeholders. In that case `start-deployAutoCF` exits with code 1 before
 Minecraft starts, so Warden reports an image failure even if this text changes.
+
+Recorded 2026-12-18 from a real server (Warden on a homelab, `itzg/minecraft-server:java17`, mc-image-helper 1.82.0):
+
+- `cf_download_403.log`: `AUTO_CURSEFORGE` Homestead (Fabric 1.20.1). `SubtleEffects-fabric-1.20.1-1.15.3.jar`
+  belongs to a mod whose author forbids third-party downloads (`allowModDistribution: false`, no `downloadUrl`
+  in the API), yet the image tries the CDN, gets 403 five times, and stops before Minecraft starts (exit 1).
+  The file is named only in the retry warnings and in `Caused by: FailedRequestException(uri=…)`, about 54
+  lines from the end. A jar of that name put in `/downloads` is used instead ("obtained from downloads repo").

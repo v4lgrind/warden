@@ -52,7 +52,7 @@ func (s *Service) recognizeJars(ctx context.Context, sv Server) error {
 	if err != nil {
 		return err
 	}
-	jars := classify(sv, entries, files)
+	jars := classify(sv, entries, files, s.packJarsOf(ctx, sv, files))
 	done := map[string]bool{}
 	rows, err := s.DB.QueryContext(ctx, `SELECT sha1 FROM jar_ids WHERE server_id = ? AND (project_id != '' OR linked = 1)`, sv.ID)
 	if err != nil {

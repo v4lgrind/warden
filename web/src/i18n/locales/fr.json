@@ -267,7 +267,16 @@
     "notify_token_required": "Le jeton Gotify est obligatoire.",
     "notify_event_invalid": "Événement inconnu.",
     "unknown_setting": "Ce réglage ne se change pas depuis la page.",
-    "notify_unavailable": "Les notifications ne sont pas disponibles."
+    "notify_unavailable": "Les notifications ne sont pas disponibles.",
+    "mod_file_invalid": "Ce fichier n’est pas un mod ou un plugin lisible (.jar, ou .zip de jars).",
+    "mod_file_exists": "Un fichier de ce nom est déjà sur le serveur.",
+    "mod_file_too_large": "Fichier trop volumineux (512 Mio et 100 jars max).",
+    "mod_zip_empty": "Ce zip ne contient aucun jar.",
+    "mod_wrong_loader": "Ce mod est fait pour un autre loader que celui du serveur.",
+    "mod_already_installed": "Ce jar est déjà sur le serveur, sous un autre nom.",
+    "not_a_pack": "Ce serveur n’a pas été créé depuis un modpack.",
+    "pack_mod_unknown": "Ce mod ne fait pas partie du pack.",
+    "pack_mod_unexcludable": "Le nom de fichier de ce mod ne permet pas de l’exclure."
   },
   "danger": {
     "title": "Supprimer ce serveur",
@@ -777,7 +786,58 @@
     "adopt_question": "Warden désactive {file} (sans le supprimer) et installe {title} {version} à sa place.",
     "installed": "installé : {version}",
     "installed_help": "La version figée arrive au prochain démarrage.",
-    "recognized_as": "Reconnu sur {source} : {title}"
+    "recognized_as": "Reconnu sur {source} : {title}",
+    "pack": {
+      "title": "Contenu du modpack",
+      "count": "Mods du pack : {n}. Installés : {installed}.",
+      "settings": "Ouvrir les paramètres",
+      "unavailable": {
+        "cf_key": "Ajoute ta clé CurseForge dans les paramètres pour voir la liste des mods du pack. Sans elle, tu peux exclure un mod par son slug.",
+        "unknown": "La liste s’affichera après le premier démarrage du serveur.",
+        "error": "La liste des mods du pack n’a pas pu être lue. Réessaie plus tard."
+      },
+      "status": {
+        "installed": "installé",
+        "failed": "échec du téléchargement",
+        "missing": "absent",
+        "ready": "prêt",
+        "pending": "au prochain démarrage",
+        "skipped": "écarté par l’image",
+        "excluded": "exclu"
+      },
+      "help": {
+        "failed": "Le site de téléchargement a refusé {file}. Importe ce fichier, ou exclus le mod.",
+        "missing": "{file} n’est pas sur le serveur. Importe ce fichier, ou exclus le mod.",
+        "ready": "{file} est prêt : l’image l’installera au prochain démarrage.",
+        "excluded": "Retiré du pack au prochain démarrage."
+      },
+      "import": "Importer le fichier",
+      "exclude": "Exclure",
+      "exclude_question": "Exclure {name} du pack ?",
+      "include": "Réintégrer",
+      "excluded": "Exclus ({n})",
+      "rest": "{n} autre mod du pack | {n} autres mods du pack",
+      "bundled": "inclus dans le zip",
+      "search": "Filtrer les mods du pack",
+      "no_match": "Aucun mod ne correspond.",
+      "slug_label": "Slug CurseForge du mod à exclure",
+      "slug_placeholder": "Slug CurseForge, ex. subtle-effects",
+      "title_of": "Contenu de {title}",
+      "problems": "À régler ({n})",
+      "may_not_start": "Le serveur risque de ne pas démarrer sans lui.",
+      "filled": "{file} est prêt : l’image le prendra au prochain démarrage.",
+      "not_filled": "{files} ajouté, mais ce n’est pas le fichier attendu ({file}) : le pack en a toujours besoin.",
+      "search_modrinth": "Chercher {name} sur Modrinth",
+      "not_excludable": "Inclus dans le fichier du pack : il ne peut pas être exclu."
+    },
+    "import": {
+      "lead": "Tu as déjà le fichier ? Dépose ici un .jar, ou un .zip de jars.",
+      "choose": "Choisir un fichier",
+      "done": "{file} ajouté : il tournera au prochain démarrage.",
+      "done_pack": "{file} comble le trou de {name} dans le pack : l’image le prendra au prochain démarrage.",
+      "sending": "Envoi…",
+      "failed": "{file} : {reason}"
+    }
   },
   "version": {
     "title": "Version",
@@ -843,7 +903,9 @@
     "manual_download_needed": "Les auteurs de ces mods interdisent leur téléchargement automatique. Télécharge chaque fichier depuis sa page, dépose-le dans le dossier {folder} des données de Warden, puis démarre le serveur.",
     "manual_download_needed_mod": "L’auteur de {subject} interdit son téléchargement automatique. Retire-le, ou prends-le sur Modrinth.",
     "download_page": "Page de téléchargement",
-    "search": "Chercher {name}"
+    "search": "Chercher {name}",
+    "download_failed": "Le site de téléchargement a refusé {subject}. Dans l’onglet Mods, importe son fichier ou exclus-le du pack.",
+    "download_failed_mod": "Le site de téléchargement a refusé {subject}. Retire-le, ou prends-le sur Modrinth."
   },
   "tasks": {
     "title": "Tâches planifiées",

@@ -216,7 +216,7 @@ func (s *Service) jarsCompat(ctx context.Context, sv Server, entries []ModEntry,
 	if err != nil {
 		return nil // no mods folder yet
 	}
-	jars := classify(sv, entries, files)
+	jars := classify(sv, entries, files, s.packJarsOf(ctx, sv, files))
 	if err := s.attachJarProjects(ctx, sv.ID, jars); err != nil {
 		return err
 	}

@@ -267,7 +267,16 @@
     "notify_token_required": "The Gotify token is required.",
     "notify_event_invalid": "Unknown event.",
     "unknown_setting": "This setting cannot be changed from the page.",
-    "notify_unavailable": "Notifications are not available."
+    "notify_unavailable": "Notifications are not available.",
+    "mod_file_invalid": "This file is not a readable mod or plugin (.jar, or a .zip of jars).",
+    "mod_file_exists": "A file of that name is already on the server.",
+    "mod_file_too_large": "File too large (512 MiB and 100 jars at most).",
+    "mod_zip_empty": "This zip holds no jar.",
+    "mod_wrong_loader": "This mod is made for another loader than the server's.",
+    "mod_already_installed": "This jar is already on the server, under another name.",
+    "not_a_pack": "This server was not made from a modpack.",
+    "pack_mod_unknown": "This mod is not part of the pack.",
+    "pack_mod_unexcludable": "This mod's file name does not allow excluding it."
   },
   "danger": {
     "title": "Delete this server",
@@ -777,7 +786,58 @@
     "adopt_question": "Warden disables {file} (without deleting it) and installs {title} {version} instead.",
     "installed": "installed: {version}",
     "installed_help": "The pinned version arrives at the next start.",
-    "recognized_as": "Recognised on {source}: {title}"
+    "recognized_as": "Recognised on {source}: {title}",
+    "pack": {
+      "title": "Modpack content",
+      "count": "Mods in the pack: {n}. Installed: {installed}.",
+      "settings": "Open settings",
+      "unavailable": {
+        "cf_key": "Add your CurseForge key in the settings to see the pack's mods. Without it, you can leave a mod out by its slug.",
+        "unknown": "The list shows up after the server's first start.",
+        "error": "The pack's mod list could not be read. Try again later."
+      },
+      "status": {
+        "installed": "installed",
+        "failed": "download failed",
+        "missing": "missing",
+        "ready": "ready",
+        "pending": "at the next start",
+        "skipped": "left out by the image",
+        "excluded": "excluded"
+      },
+      "help": {
+        "failed": "The download site refused {file}. Import that file, or exclude the mod.",
+        "missing": "{file} is not on the server. Import that file, or exclude the mod.",
+        "ready": "{file} is ready: the image installs it at the next start.",
+        "excluded": "Left out of the pack from the next start."
+      },
+      "import": "Import the file",
+      "exclude": "Exclude",
+      "exclude_question": "Exclude {name} from the pack?",
+      "include": "Put back",
+      "excluded": "Excluded ({n})",
+      "rest": "{n} other mod in the pack | {n} other mods in the pack",
+      "bundled": "carried in the zip",
+      "search": "Filter the pack's mods",
+      "no_match": "No mod matches.",
+      "slug_label": "CurseForge slug of the mod to exclude",
+      "slug_placeholder": "CurseForge slug, e.g. subtle-effects",
+      "title_of": "Content of {title}",
+      "problems": "To sort out ({n})",
+      "may_not_start": "The server may not start without it.",
+      "filled": "{file} is ready: the image takes it at the next start.",
+      "not_filled": "{files} added, but it is not the expected file ({file}): the pack still needs it.",
+      "search_modrinth": "Look for {name} on Modrinth",
+      "not_excludable": "Carried in the pack's file: it cannot be excluded."
+    },
+    "import": {
+      "lead": "Already have the file? Drop a .jar here, or a .zip of jars.",
+      "choose": "Choose a file",
+      "done": "{file} added: it runs from the next start.",
+      "done_pack": "{file} fills the gap of {name} in the pack: the image takes it at the next start.",
+      "sending": "Sending…",
+      "failed": "{file}: {reason}"
+    }
   },
   "version": {
     "title": "Version",
@@ -843,7 +903,9 @@
     "manual_download_needed": "The authors of these mods forbid automated downloads. Download each file from its page, put it in the {folder} folder of Warden’s data, then start the server.",
     "manual_download_needed_mod": "The author of {subject} forbids automated downloads. Remove it, or get it from Modrinth.",
     "download_page": "Download page",
-    "search": "Search {name}"
+    "search": "Search {name}",
+    "download_failed": "The download site refused {subject}. In the Mods tab, import its file or exclude it from the pack.",
+    "download_failed_mod": "The download site refused {subject}. Remove it, or get it from Modrinth."
   },
   "tasks": {
     "title": "Scheduled tasks",

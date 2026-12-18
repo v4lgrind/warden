@@ -83,3 +83,35 @@ func TestClassifyManualDownloadsFromWarningsOnly(t *testing.T) {
 		t.Fatalf("%+v, %v", got, ok)
 	}
 }
+
+// A pack file the CDN refuses (403): the retries run out and the install stops.
+// The file is named deep in the stack trace, far from the end of the log.
+func TestClassifyDownloadFailed(t *testing.T) {
+	got, ok := imagelog.Classify(lines(t, "cf_download_403.log"))
+	want := imagelog.File{Mod: "Subtle Effects", File: "SubtleEffects-fabric-1.20.1-1.15.3.jar"}
+	if !ok || got.Code != "download_failed" || got.Subject != "Subtle Effects" || len(got.Files) != 1 || got.Files[0] != want {
+		t.Fatalf("%+v, %v", got, ok)
+	}
+}
+
+// A retry that ends up working is no failure.
+func TestClassifyRetryThatWorked(t *testing.T) {
+	log := []string{
+		"[mc-image-helper] 08:44:54.540 WARN  : Retry #1 download of a.jar @ A:A 1.0 due to FailedRequestException: HTTP request of https://x/a.jar failed with 503",
+		"[mc-image-helper] 08:44:55.000 INFO  : Downloaded mod file mods/a.jar",
+	}
+	if f, ok := imagelog.Classify(log); ok {
+		t.Fatalf("classified as %+v", f)
+	}
+}
+
+// A failed request that is not a pack file's download (an API, a loader's metadata) names no file.
+func TestClassifyFailedRequestWithoutRetry(t *testing.T) {
+	log := []string{
+		"[mc-image-helper] 08:47:28.221 ERROR : 'install-curseforge' command failed. Version is 1.82.0",
+		"Caused by: FailedRequestException(uri=https://api.curseforge.com/v1/mods/search?gameId=432, statusCode=403, body=Forbidden)",
+	}
+	if f, ok := imagelog.Classify(log); ok && f.Code == "download_failed" {
+		t.Fatalf("classified as %+v", f)
+	}
+}

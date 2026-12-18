@@ -1,4 +1,4 @@
-import { api } from './client'
+import { api, apiUpload } from './client'
 
 export type ModSource = 'modrinth' | 'curseforge'
 
@@ -80,6 +80,53 @@ export interface ModsView {
   checkedAt: string | null
   /** A CurseForge key is set in the settings. */
   cfKey: boolean
+  /** Modpack servers only. */
+  pack: PackView | null
+}
+
+/**
+ * What became of a pack mod: its jar is on disk (installed), the image could not download it (failed),
+ * it is absent after the image failed (missing), it waits in downloads/ for the next start (ready),
+ * the server has not started yet (pending), the image left it out (skipped), or it was left out on request (excluded).
+ */
+export type PackModStatus = 'installed' | 'failed' | 'missing' | 'ready' | 'pending' | 'skipped' | 'excluded'
+
+export interface PackMod {
+  /** "" for a jar carried in the pack's zip (bundled). */
+  projectId: string
+  fileId: string
+  fileName: string
+  name: string
+  pageUrl: string
+  /** The image leaves it out on a server (Modrinth). */
+  clientOnly: boolean
+  /** Carried in the pack's zip: cannot be left out. */
+  bundled: boolean
+  status: PackModStatus
+  /** Its jar on disk. */
+  file?: string
+}
+
+export interface PackExclusion {
+  /** CurseForge id or slug, Modrinth id. */
+  projectId: string
+  name: string
+  /** Its file when excluded (Modrinth excludes by file name). */
+  fileName?: string
+}
+
+export interface PackView {
+  mods: PackMod[]
+  /** Why mods is empty: no CurseForge key, version not known before the first start, or the pack could not be read. */
+  unavailable?: 'cf_key' | 'unknown' | 'error'
+  excluded: PackExclusion[]
+}
+
+export interface ImportedMod {
+  file: string
+  /** downloads: a pack file the image could not get, taken from there at the next start. */
+  folder: 'mods' | 'plugins' | 'downloads'
+  packMod?: string
 }
 
 export interface SearchHit {
@@ -121,6 +168,11 @@ export const removeEntry = (id: string, entryId: number) => api<void>('DELETE', 
 export const setFileEnabled = (id: string, file: string, enabled: boolean) =>
   api<void>('PATCH', `${base(id)}/files/${encodeURIComponent(file)}`, { enabled })
 export const deleteFile = (id: string, file: string) => api<void>('DELETE', `${base(id)}/files/${encodeURIComponent(file)}`)
+/** enabled false leaves a modpack's mod out from the next start; true puts it back. */
+export const setPackModEnabled = (id: string, projectId: string, enabled: boolean) =>
+  api<void>('PATCH', `${base(id)}/pack/${encodeURIComponent(projectId)}`, { enabled })
+/** A .jar, or a .zip of jars. */
+export const importMod = (id: string, file: File) => apiUpload<ImportedMod[]>(`${base(id)}/files`, file)
 export const iconUrl = (id: string, file: string) => `${base(id)}/files/${encodeURIComponent(file)}/icon`
 export const removePreview = (id: string, entryId: number) =>
   api<{ dependencies: string[] }>('GET', `${base(id)}/entries/${entryId}/remove-preview`)

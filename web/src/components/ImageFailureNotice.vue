@@ -46,8 +46,9 @@ const culprit = computed(() => {
 const sentence = computed(() => {
   const f = failure.value
   if (!f) return ''
-  // Outside a modpack there is no downloads folder: the mod has to go.
-  const key = f.code === 'manual_download_needed' && !props.server.pack ? 'image_failure.manual_download_needed_mod' : `image_failure.${f.code}`
+  // Outside a modpack there is no downloads folder or pack: the mod has to go.
+  const outsidePack = (f.code === 'manual_download_needed' || f.code === 'download_failed') && !props.server.pack
+  const key = outsidePack ? `image_failure.${f.code}_mod` : `image_failure.${f.code}`
   const folder = `servers/${props.server.id}/downloads`
   return te(key) ? t(key, { subject: f.subject, needs: f.needs ?? '', version: props.server.mcVersion, folder }) : t('image_failure.unknown')
 })
@@ -89,10 +90,13 @@ const rollback = () =>
       <p class="lead">{{ $t('image_failure.title') }}</p>
       <p>{{ sentence }}</p>
       <ul v-if="failure.files?.length" class="files">
-        <li v-for="f in failure.files" :key="f.url" data-test="manual-file">
+        <li v-for="f in failure.files" :key="f.file" data-test="manual-file">
           <span class="mod">{{ f.mod }}</span>
           <code>{{ f.file }}</code>
-          <a :href="f.url" target="_blank" rel="noopener noreferrer">{{ $t('image_failure.download_page') }}</a>
+          <!-- A refused download's link is the refused file itself. -->
+          <a v-if="failure.code === 'manual_download_needed'" :href="f.url" target="_blank" rel="noopener noreferrer">{{
+            $t('image_failure.download_page')
+          }}</a>
         </li>
       </ul>
       <p v-if="action.error.value" class="error">{{ action.error.value }}</p>

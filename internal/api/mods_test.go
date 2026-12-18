@@ -165,6 +165,14 @@ func TestModsAPIErrors(t *testing.T) {
 	if code, out := raw(t, e, "POST", "/api/servers/vanille/mods", "application/json", `{"input":"lithium"}`); code != 409 || !strings.Contains(out, "not_moddable") {
 		t.Fatalf("vanilla %d %s", code, out)
 	}
+	// Only a modpack has pack mods to leave out.
+	if code, out := raw(t, e, "PATCH", "/api/servers/survie/mods/pack/1023913", "application/json", `{"enabled":false}`); code != 422 ||
+		out != `{"error":{"code":"not_a_pack","field":"projectId"}}` {
+		t.Fatalf("not a pack %d %s", code, out)
+	}
+	if code, out := raw(t, e, "PATCH", "/api/servers/survie/mods/pack/1023913", "application/json", `{}`); code != 422 || !strings.Contains(out, "enabled_required") {
+		t.Fatalf("no body %d %s", code, out)
+	}
 }
 
 func TestViewCarriesModsSummary(t *testing.T) {
@@ -331,5 +339,22 @@ func TestModsAuditHasNoSecrets(t *testing.T) {
 	}
 	if !strings.Contains(audit, "link-file") || !strings.Contains(audit, `"action":"check"`) {
 		t.Fatalf("actions missing from the audit: %s", audit)
+	}
+}
+
+func TestImportModAPI(t *testing.T) {
+	e := moddedAPI(t)
+	var jar bytes.Buffer
+	zw := zip.NewWriter(&jar)
+	w, _ := zw.Create("fabric.mod.json")
+	_, _ = w.Write([]byte(`{"id":"mine","name":"Mine","version":"1.0"}`))
+	_ = zw.Close()
+	ctype, body := multipartBody(t, "Mine.jar", jar.Bytes())
+	if code, out := raw(t, e, "POST", "/api/servers/survie/mods/files", ctype, body); code != 201 || out != `[{"file":"Mine.jar","folder":"mods"}]` {
+		t.Fatalf("import %d %s", code, out)
+	}
+	ctype, body = multipartBody(t, "evil.exe", jar.Bytes())
+	if code, out := raw(t, e, "POST", "/api/servers/survie/mods/files", ctype, body); code != 422 || !strings.Contains(out, "mod_file_invalid") {
+		t.Fatalf("bad file %d %s", code, out)
 	}
 }

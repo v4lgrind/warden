@@ -163,8 +163,10 @@ type Service struct {
 	online      map[string]cachedOnline
 	// onlineFlight shares one in-progress reading of who is online per server.
 	onlineFlight singleflight.Group
-	patternGen   map[string]int  // bumped when a server's alert patterns change
-	taskRuns     map[string]bool // scheduled task slots being run (task id @ slot)
+	packFlight   singleflight.Group // reads of a modpack's content
+	packFailed   sync.Map           // server id → packFailure: not retried at once
+	patternGen   map[string]int     // bumped when a server's alert patterns change
+	taskRuns     map[string]bool    // scheduled task slots being run (task id @ slot)
 	ops          map[string]*job
 	jobs         sync.WaitGroup
 	watches      map[string]*watch    // crash policy memory, per server
@@ -794,6 +796,9 @@ func (s *Service) provisionAndStart(ctx context.Context, sv Server, image, rcon 
 		if !s.stillWanted(ctx, sv.ID) {
 			return
 		}
+		// The pack as the container is made from it: an exclusion made meanwhile is for the next start.
+		var packNow sql.NullString
+		_ = s.DB.QueryRowContext(ctx, `SELECT pack FROM servers WHERE id = ?`, sv.ID).Scan(&packNow)
 		extra, err := s.modEnvFor(ctx, sv.ID)
 		if err != nil {
 			s.setLastError(ctx, sv.ID, "create_failed")
@@ -814,7 +819,10 @@ func (s *Service) provisionAndStart(ctx context.Context, sv Server, image, rcon 
 		if err := s.writeCompose(sv.ID, spec); err != nil {
 			_, _ = fmt.Fprintf(os.Stderr, "compose.yaml %s: %v\n", sv.ID, err)
 		}
-		_, _ = s.DB.ExecContext(ctx, `UPDATE servers SET recreate_pending = 0 WHERE id = ?`, sv.ID)
+		_, _ = s.DB.ExecContext(ctx, `UPDATE servers SET recreate_pending = 0 WHERE id = ? AND pack IS ?`, sv.ID, packNow)
+		if spec.Env["CF_FORCE_SYNCHRONIZE"] != "" || spec.Env["MODRINTH_FORCE_SYNCHRONIZE"] != "" {
+			s.packSyncContainer(ctx, sv.ID, packNow)
+		}
 	}
 	if !s.stillWanted(ctx, sv.ID) {
 		return
@@ -958,7 +966,7 @@ func (s *Service) Delete(ctx context.Context, id, confirmName string) error {
 	}
 	defer func() { _ = tx.Rollback() }()
 	for _, q := range []string{`DELETE FROM mod_requires WHERE dependency_id IN (SELECT id FROM mod_entries WHERE server_id = ?)`,
-		`DELETE FROM jar_ids WHERE server_id = ?`, `DELETE FROM mod_entries WHERE server_id = ?`, `DELETE FROM log_patterns WHERE server_id = ?`, `DELETE FROM scheduled_tasks WHERE server_id = ?`, `DELETE FROM version_changes WHERE server_id = ?`, `DELETE FROM servers WHERE id = ?`} {
+		`DELETE FROM jar_ids WHERE server_id = ?`, `DELETE FROM pack_files WHERE server_id = ?`, `DELETE FROM mod_entries WHERE server_id = ?`, `DELETE FROM log_patterns WHERE server_id = ?`, `DELETE FROM scheduled_tasks WHERE server_id = ?`, `DELETE FROM version_changes WHERE server_id = ?`, `DELETE FROM servers WHERE id = ?`} {
 		if _, err := tx.ExecContext(ctx, q, id); err != nil {
 			return err
 		}

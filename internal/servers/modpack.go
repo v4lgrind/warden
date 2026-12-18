@@ -39,6 +39,16 @@ type PackInfo struct {
 	Loader       string `json:"loader"`
 	PageURL      string `json:"pageUrl"`
 	File         string `json:"file,omitempty"` // uploaded pack, relative to data/ (".warden/pack.mrpack")
+	// Exclude: pack mods the image must leave out; kept when the pack changes version.
+	Exclude []PackExclusion `json:"exclude,omitempty"`
+}
+
+// PackExclusion is a pack mod left out. FileName is its file when excluded
+// (Modrinth excludes by file name; the pack's current one is preferred).
+type PackExclusion struct {
+	ProjectID string `json:"projectId"` // CurseForge id or slug, Modrinth id
+	Name      string `json:"name"`
+	FileName  string `json:"fileName,omitempty"`
 }
 
 const (
@@ -70,8 +80,8 @@ func (s *Service) uploadsDir() string { return filepath.Join(s.DataDir, "uploads
 // stagedPackTTL: a pack sent for a server that was never created is kept this long.
 const stagedPackTTL = 24 * time.Hour
 
-// purgeStagedPacks removes staged packs older than stagedPackTTL (only Warden's
-// own token-named files).
+// purgeStagedPacks removes staged packs and import folders older than
+// stagedPackTTL (only Warden's own names).
 func (s *Service) purgeStagedPacks() {
 	entries, err := os.ReadDir(s.uploadsDir())
 	if err != nil {
@@ -79,10 +89,15 @@ func (s *Service) purgeStagedPacks() {
 	}
 	for _, e := range entries {
 		info, err := e.Info()
-		if err != nil || !info.Mode().IsRegular() || !tokenRe.MatchString(e.Name()) || time.Since(info.ModTime()) < stagedPackTTL {
+		if err != nil || time.Since(info.ModTime()) < stagedPackTTL {
 			continue
 		}
-		_ = os.Remove(filepath.Join(s.uploadsDir(), e.Name()))
+		switch {
+		case info.Mode().IsRegular() && tokenRe.MatchString(e.Name()):
+			_ = os.Remove(filepath.Join(s.uploadsDir(), e.Name()))
+		case info.IsDir() && strings.HasPrefix(e.Name(), "import-"): // left by an import cut short
+			_ = os.RemoveAll(filepath.Join(s.uploadsDir(), e.Name()))
+		}
 	}
 }
 

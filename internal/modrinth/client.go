@@ -316,6 +316,7 @@ type Version struct {
 	Type         string    `json:"type"` // release | beta | alpha
 	FileName     string    `json:"fileName"`
 	SHA1         string    `json:"sha1"`
+	URL          string    `json:"url"` // the primary file's download address
 	Date         time.Time `json:"date"`
 	GameVersions []string  `json:"gameVersions"`
 	Loaders      []string  `json:"loaders"`
@@ -355,6 +356,7 @@ type apiVersion struct {
 		Hashes   map[string]string `json:"hashes"`
 		Filename string            `json:"filename"`
 		Primary  bool              `json:"primary"`
+		URL      string            `json:"url"`
 	} `json:"files"`
 }
 
@@ -363,7 +365,7 @@ func (a apiVersion) version() Version {
 		GameVersions: a.GameVersions, Loaders: a.Loaders, RequiredDeps: []Dep{}}
 	for i, f := range a.Files {
 		if f.Primary || i == 0 {
-			v.FileName, v.SHA1 = f.Filename, f.Hashes["sha1"]
+			v.FileName, v.SHA1, v.URL = f.Filename, f.Hashes["sha1"], f.URL
 		}
 		if f.Primary {
 			break
