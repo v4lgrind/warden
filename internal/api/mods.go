@@ -97,6 +97,18 @@ func (d Deps) handlePatchModEntry(w http.ResponseWriter, r *http.Request) {
 	d.noContent(w, d.Servers.SetModEnabled(r.Context(), r.PathValue("id"), eid, enabled))
 }
 
+// handlePatchPackMod: {"enabled": false} leaves a modpack's mod out, true puts it back.
+func (d Deps) handlePatchPackMod(w http.ResponseWriter, r *http.Request) {
+	if !d.serversAvailable(w) {
+		return
+	}
+	enabled, ok := readEnabled(w, r)
+	if !ok {
+		return
+	}
+	d.noContent(w, d.Servers.SetPackExclusion(r.Context(), r.PathValue("id"), r.PathValue("project"), !enabled))
+}
+
 func (d Deps) handleDeleteModEntry(w http.ResponseWriter, r *http.Request) {
 	if !d.serversAvailable(w) {
 		return

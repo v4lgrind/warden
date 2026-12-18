@@ -333,6 +333,8 @@ type PackView struct {
 	// (the version the image will install is not known before it starts),
 	// error (the pack could not be read).
 	Unavailable string `json:"unavailable,omitempty"`
+	// Excluded: the mods left out, listed even when Mods cannot be.
+	Excluded []PackExclusion `json:"excluded"`
 }
 
 // Status of a pack mod.
@@ -341,6 +343,7 @@ const (
 	PackFailed    = "failed"    // the image could not download it (last start)
 	PackPending   = "pending"   // the server has not started since it was made
 	PackSkipped   = "skipped"   // the image left it out (a client mod, or removed by hand)
+	PackExcluded  = "excluded"  // left out on request (its jar, if any, goes at the next start)
 )
 
 // PackModView is a pack mod and what became of it.
@@ -378,15 +381,16 @@ func (s *Service) packView(ctx context.Context, sv Server, files []jarFile, star
 	if sv.Pack == nil {
 		return nil, nil
 	}
+	excluded := append([]PackExclusion{}, sv.Pack.Exclude...)
 	list, err := s.PackContent(ctx, sv.ID)
 	switch {
 	case errors.Is(err, curseforge.ErrKeyMissing):
-		return &PackView{Mods: []PackModView{}, Unavailable: "cf_key"}, nil
+		return &PackView{Mods: []PackModView{}, Excluded: excluded, Unavailable: "cf_key"}, nil
 	case err != nil:
 		slog.Warn("mods: modpack content unavailable", "server", sv.ID, "error", err)
-		return &PackView{Mods: []PackModView{}, Unavailable: "error"}, nil
+		return &PackView{Mods: []PackModView{}, Excluded: excluded, Unavailable: "error"}, nil
 	case list == nil:
-		return &PackView{Mods: []PackModView{}, Unavailable: "unknown"}, nil
+		return &PackView{Mods: []PackModView{}, Excluded: excluded, Unavailable: "unknown"}, nil
 	}
 	failed := map[string]bool{}
 	if f := s.imageFailure(ctx, sv); f != nil {
@@ -395,11 +399,16 @@ func (s *Service) packView(ctx context.Context, sv Server, files []jarFile, star
 		}
 	}
 	jars := matchPack(list, files)
-	v := &PackView{Mods: make([]PackModView, len(list))}
+	v := &PackView{Mods: make([]PackModView, len(list)), Excluded: excluded}
 	packJars := map[string]bool{}
 	for i, m := range list {
 		pm := PackModView{PackMod: m, File: jars[i]}
 		switch {
+		case slices.ContainsFunc(excluded, func(x PackExclusion) bool { return x.ProjectID == m.ProjectID }):
+			pm.Status = PackExcluded
+			if pm.File != "" {
+				packJars[pm.File] = true
+			}
 		case pm.File != "":
 			pm.Status, packJars[pm.File] = PackInstalled, true
 		case failed[m.FileName]:
@@ -430,4 +439,114 @@ func (s *Service) packJarsOf(ctx context.Context, sv Server, files []jarFile) ma
 		}
 	}
 	return jars
+}
+
+// cfSlugRe: what CF_EXCLUDE_MODS takes when the pack cannot be listed (a
+// project id or slug typed by hand); nothing that would break its list.
+var cfSlugRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
+
+// SetPackExclusion leaves a pack mod out (or puts it back) from the next start.
+func (s *Service) SetPackExclusion(ctx context.Context, id, projectID string, excluded bool) error {
+	sv, err := s.load(ctx, id)
+	if err != nil {
+		return err
+	}
+	if sv.Pack == nil {
+		return FieldError{"projectId", "not_a_pack"}
+	}
+	p := *sv.Pack
+	i := slices.IndexFunc(p.Exclude, func(x PackExclusion) bool { return x.ProjectID == projectID })
+	if excluded == (i >= 0) {
+		return nil
+	}
+	var name, action string
+	if excluded {
+		x, err := s.packExclusion(ctx, sv, projectID)
+		if err != nil {
+			return err
+		}
+		p.Exclude = append(slices.Clone(p.Exclude), x)
+		name, action = x.Name, "pack_exclude"
+	} else {
+		name, action = p.Exclude[i].Name, "pack_include"
+		p.Exclude = slices.Delete(slices.Clone(p.Exclude), i, i+1)
+	}
+	b, err := json.Marshal(p)
+	if err != nil {
+		return err
+	}
+	if _, err := s.DB.ExecContext(ctx, `UPDATE servers SET pack = ?, pack_sync = 1, recreate_pending = 1 WHERE id = ?`, string(b), id); err != nil {
+		return err
+	}
+	if err := s.markConfigChanged(ctx, id, []string{"mods." + name}); err != nil {
+		return err
+	}
+	s.record(ctx, "server.mods", id, map[string]any{"action": action, "project": name})
+	return nil
+}
+
+// packExclusion finds the pack mod to leave out; a pack that cannot be
+// listed (no CurseForge key) takes an id or slug as typed.
+func (s *Service) packExclusion(ctx context.Context, sv Server, projectID string) (PackExclusion, error) {
+	list, err := s.PackContent(ctx, sv.ID)
+	if err == nil && list != nil {
+		for _, m := range list {
+			if m.ProjectID == projectID {
+				return PackExclusion{ProjectID: m.ProjectID, Name: m.Name, FileName: m.FileName}, nil
+			}
+		}
+		return PackExclusion{}, FieldError{"projectId", "pack_mod_unknown"}
+	}
+	if sv.Pack.Source == mods.CurseForge && cfSlugRe.MatchString(projectID) {
+		return PackExclusion{ProjectID: projectID, Name: projectID}, nil
+	}
+	return PackExclusion{}, FieldError{"projectId", "pack_mod_unknown"}
+}
+
+// packEnvFor adds the exclusions to the image's variables, and a forced
+// resynchronisation when they changed since the last start that worked.
+func (s *Service) packEnvFor(ctx context.Context, sv Server) map[string]string {
+	env := map[string]string{}
+	if sv.Pack == nil {
+		return env
+	}
+	var sync bool
+	_ = s.DB.QueryRowContext(ctx, `SELECT pack_sync FROM servers WHERE id = ?`, sv.ID).Scan(&sync)
+	var names []string
+	switch sv.Pack.Source {
+	case mods.CurseForge:
+		for _, x := range sv.Pack.Exclude {
+			names = append(names, x.ProjectID)
+		}
+		if len(names) > 0 {
+			env["CF_EXCLUDE_MODS"] = strings.Join(names, ",")
+		}
+		if sync {
+			env["CF_FORCE_SYNCHRONIZE"] = "true"
+		}
+	case mods.Modrinth:
+		list, _ := s.PackContent(ctx, sv.ID) // the pack's current file names, else the ones recorded
+		for _, x := range sv.Pack.Exclude {
+			name := x.FileName
+			if i := slices.IndexFunc(list, func(m PackMod) bool { return m.ProjectID == x.ProjectID }); i >= 0 {
+				name = list[i].FileName
+			}
+			if name != "" && !strings.Contains(name, ",") {
+				names = append(names, name)
+			}
+		}
+		if len(names) > 0 {
+			env["MODRINTH_EXCLUDE_FILES"] = strings.Join(names, ",")
+		}
+		if sync {
+			env["MODRINTH_FORCE_SYNCHRONIZE"] = "true"
+		}
+	}
+	return env
+}
+
+// packSynced: Minecraft started, so the image resynchronised the pack; the
+// container is rebuilt at the next start without the forced resynchronisation.
+func (s *Service) packSynced(ctx context.Context, id string) {
+	_, _ = s.DB.ExecContext(ctx, `UPDATE servers SET pack_sync = 0, recreate_pending = 1 WHERE id = ? AND pack_sync = 1`, id)
 }

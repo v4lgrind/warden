@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -425,5 +426,138 @@ func TestModsPackWithoutCFKey(t *testing.T) {
 	}
 	if o := origin(t, v, "anything.jar"); o != "pack" {
 		t.Fatalf("origin = %s", o)
+	}
+}
+
+func envOf(t *testing.T, e *env) map[string]string {
+	t.Helper()
+	c, ok := e.eng.Container("warden-survie")
+	if !ok {
+		t.Fatal("no container")
+	}
+	return c.Spec.Env
+}
+
+// healthyRestart restarts the server and lets Minecraft come up.
+func healthyRestart(t *testing.T, e *env) map[string]string {
+	t.Helper()
+	if err := e.svc.Restart(ctx(), "survie"); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	env := envOf(t, e)
+	e.eng.SetHealth("warden-survie", "healthy")
+	e.svc.Observe(ctx(), "survie")
+	return env
+}
+
+// Excluding a pack mod reaches the image at the next start, with one forced
+// resynchronisation (the image ignores a new exclusion otherwise); putting it
+// back forces one too.
+func TestPackExclusionCurseForge(t *testing.T) {
+	e := newEnv(t)
+	withPackFake(t, e)
+	withCFKey(t, e, "test-key")
+	if _, err := e.svc.Create(ctx(), packInput(servers.PackInput{Source: "curseforge", Ref: "cfpack", Version: "300"})); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	if env := envOf(t, e); env["CF_EXCLUDE_MODS"] != "" || env["CF_FORCE_SYNCHRONIZE"] != "" {
+		t.Fatalf("before: %v", env)
+	}
+	if err := e.svc.SetPackExclusion(ctx(), "survie", "1023913", true); err != nil {
+		t.Fatal(err)
+	}
+	var pending bool
+	_ = e.svc.DB.QueryRow(`SELECT recreate_pending FROM servers WHERE id = 'survie'`).Scan(&pending)
+	var audits int
+	_ = e.svc.DB.QueryRow(`SELECT COUNT(*) FROM audit_events WHERE action = 'server.mods' AND target = 'survie'`).Scan(&audits)
+	if !pending || audits != 1 {
+		t.Fatalf("recreate_pending=%v audit rows=%d", pending, audits)
+	}
+	v, err := e.svc.Mods(ctx(), "survie")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := packMod(t, v, "Subtle Effects"); m.Status != "excluded" {
+		t.Fatalf("subtle = %+v", m)
+	}
+	if len(v.Pack.Excluded) != 1 || v.Pack.Excluded[0].ProjectID != "1023913" || v.Pack.Excluded[0].Name != "Subtle Effects" {
+		t.Fatalf("excluded = %+v", v.Pack.Excluded)
+	}
+	if env := healthyRestart(t, e); env["CF_EXCLUDE_MODS"] != "1023913" || env["CF_FORCE_SYNCHRONIZE"] != "true" {
+		t.Fatalf("first start: %v", env)
+	}
+	if env := healthyRestart(t, e); env["CF_EXCLUDE_MODS"] != "1023913" || env["CF_FORCE_SYNCHRONIZE"] != "" {
+		t.Fatalf("next start: %v", env)
+	}
+	if err := e.svc.SetPackExclusion(ctx(), "survie", "1023913", false); err != nil {
+		t.Fatal(err)
+	}
+	if env := healthyRestart(t, e); env["CF_EXCLUDE_MODS"] != "" || env["CF_FORCE_SYNCHRONIZE"] != "true" {
+		t.Fatalf("put back: %v", env)
+	}
+}
+
+// Modrinth matches exclusions on file names: the pack's current one is used.
+func TestPackExclusionModrinth(t *testing.T) {
+	e := newEnv(t)
+	withPackFake(t, e)
+	if _, err := e.svc.Create(ctx(), packInput(servers.PackInput{Source: "modrinth", Ref: "mrpack"})); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	if err := e.svc.SetPackExclusion(ctx(), "survie", "gvQqBUqZ", true); err != nil {
+		t.Fatal(err)
+	}
+	if env := healthyRestart(t, e); env["MODRINTH_EXCLUDE_FILES"] != "lithium-0.15.jar" || env["MODRINTH_FORCE_SYNCHRONIZE"] != "true" {
+		t.Fatalf("env: %v", env)
+	}
+}
+
+func TestPackExclusionRefused(t *testing.T) {
+	e := newEnv(t)
+	if _, err := e.svc.Create(ctx(), valid()); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	if err := e.svc.SetPackExclusion(ctx(), "survie", "123", true); fieldErr(t, err).Code != "not_a_pack" {
+		t.Fatalf("not a pack: %v", err)
+	}
+
+	e = newEnv(t)
+	withPackFake(t, e)
+	withCFKey(t, e, "test-key")
+	if _, err := e.svc.Create(ctx(), packInput(servers.PackInput{Source: "curseforge", Ref: "cfpack", Version: "300"})); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	if err := e.svc.SetPackExclusion(ctx(), "survie", "999", true); fieldErr(t, err).Code != "pack_mod_unknown" {
+		t.Fatalf("unknown mod: %v", err)
+	}
+}
+
+// Without a CurseForge key the pack cannot be listed: a slug typed by hand is accepted.
+func TestPackExclusionBySlugWithoutKey(t *testing.T) {
+	e := newEnv(t)
+	withPackFake(t, e)
+	if _, err := e.svc.Create(ctx(), packInput(servers.PackInput{Source: "curseforge", Ref: "cfpack", Version: "300", MCVersion: "26.3"})); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	for _, bad := range []string{"", "../x", "Subtle Effects", "a,b", strings.Repeat("a", 80)} {
+		if err := e.svc.SetPackExclusion(ctx(), "survie", bad, true); fieldErr(t, err).Code != "pack_mod_unknown" {
+			t.Fatalf("%q: %v", bad, err)
+		}
+	}
+	if err := e.svc.SetPackExclusion(ctx(), "survie", "subtle-effects", true); err != nil {
+		t.Fatal(err)
+	}
+	v, err := e.svc.Mods(ctx(), "survie")
+	if err != nil || v.Pack.Unavailable != "cf_key" || len(v.Pack.Excluded) != 1 || v.Pack.Excluded[0].Name != "subtle-effects" {
+		t.Fatalf("pack = %+v %v", v.Pack, err)
+	}
+	if env := healthyRestart(t, e); env["CF_EXCLUDE_MODS"] != "subtle-effects" {
+		t.Fatalf("env: %v", env)
 	}
 }

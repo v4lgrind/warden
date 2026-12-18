@@ -15,7 +15,10 @@ CREATE TABLE pack_files (
     PRIMARY KEY (server_id, position)
 );
 ALTER TABLE servers ADD COLUMN pack_files_key TEXT NOT NULL DEFAULT '';
+-- 1 when the pack's exclusions changed: the next start asks the image to resynchronise the pack.
+ALTER TABLE servers ADD COLUMN pack_sync INTEGER NOT NULL DEFAULT 0;
 
 -- +goose Down
+ALTER TABLE servers DROP COLUMN pack_sync;
 ALTER TABLE servers DROP COLUMN pack_files_key;
 DROP TABLE pack_files;

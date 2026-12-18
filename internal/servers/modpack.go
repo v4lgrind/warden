@@ -39,6 +39,16 @@ type PackInfo struct {
 	Loader       string `json:"loader"`
 	PageURL      string `json:"pageUrl"`
 	File         string `json:"file,omitempty"` // uploaded pack, relative to data/ (".warden/pack.mrpack")
+	// Exclude: pack mods the image must leave out; kept when the pack changes version.
+	Exclude []PackExclusion `json:"exclude,omitempty"`
+}
+
+// PackExclusion is a pack mod left out. FileName is its file when excluded
+// (Modrinth excludes by file name; the pack's current one is preferred).
+type PackExclusion struct {
+	ProjectID string `json:"projectId"` // CurseForge id or slug, Modrinth id
+	Name      string `json:"name"`
+	FileName  string `json:"fileName,omitempty"`
 }
 
 const (

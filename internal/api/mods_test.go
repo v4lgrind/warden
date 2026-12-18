@@ -165,6 +165,14 @@ func TestModsAPIErrors(t *testing.T) {
 	if code, out := raw(t, e, "POST", "/api/servers/vanille/mods", "application/json", `{"input":"lithium"}`); code != 409 || !strings.Contains(out, "not_moddable") {
 		t.Fatalf("vanilla %d %s", code, out)
 	}
+	// Only a modpack has pack mods to leave out.
+	if code, out := raw(t, e, "PATCH", "/api/servers/survie/mods/pack/1023913", "application/json", `{"enabled":false}`); code != 422 ||
+		out != `{"error":{"code":"not_a_pack","field":"projectId"}}` {
+		t.Fatalf("not a pack %d %s", code, out)
+	}
+	if code, out := raw(t, e, "PATCH", "/api/servers/survie/mods/pack/1023913", "application/json", `{}`); code != 422 || !strings.Contains(out, "enabled_required") {
+		t.Fatalf("no body %d %s", code, out)
+	}
 }
 
 func TestViewCarriesModsSummary(t *testing.T) {

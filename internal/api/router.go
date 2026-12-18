@@ -83,6 +83,7 @@ func NewRouter(d Deps) http.Handler {
 	protected("POST /api/servers/{id}/mods", d.handleAddMod)
 	protected("PATCH /api/servers/{id}/mods/entries/{eid}", d.handlePatchModEntry)
 	protected("DELETE /api/servers/{id}/mods/entries/{eid}", d.handleDeleteModEntry)
+	protected("PATCH /api/servers/{id}/mods/pack/{project}", d.handlePatchPackMod)
 	protected("GET /api/servers/{id}/mods/entries/{eid}/remove-preview", d.handleRemovePreview)
 	protected("POST /api/servers/{id}/mods/check", d.handleCheckMods)
 	protected("POST /api/servers/{id}/mods/updates/preview", d.handlePreviewModUpdates)
