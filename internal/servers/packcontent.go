@@ -1,6 +1,7 @@
 package servers
 
 import (
+	"archive/zip"
 	"cmp"
 	"context"
 	"encoding/json"
@@ -34,6 +35,7 @@ type PackMod struct {
 	Name        string `json:"name"`
 	PageURL     string `json:"pageUrl"`
 	ClientOnly  bool   `json:"clientOnly"` // Modrinth env.server "unsupported": the image skips it
+	Bundled     bool   `json:"bundled"`    // carried in the pack's zip (overrides): cannot be left out
 }
 
 const (
@@ -66,17 +68,48 @@ func (s *Service) PackContent(ctx context.Context, id string) ([]PackMod, error)
 	if cached == key {
 		return s.cachedPackMods(ctx, id)
 	}
-	var list []PackMod
+	if f, ok := s.packFailed.Load(id); ok && f.(packFailure).key == key && time.Since(f.(packFailure).at) < packRetryAfter {
+		return nil, f.(packFailure).err
+	}
+	// One read per server and version: the Mods tab and the server page ask together.
+	got, err, _ := s.packFlight.Do(id+"\x00"+key, func() (any, error) {
+		rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), packReadTimeout)
+		defer cancel()
+		list, err := s.readPack(rctx, sv, version)
+		if err == nil {
+			err = s.cachePackMods(rctx, id, key, list)
+		}
+		switch {
+		case err == nil:
+			s.packFailed.Delete(id)
+		case !errors.Is(err, curseforge.ErrKeyMissing): // a key can come at any time
+			s.packFailed.Store(id, packFailure{key: key, at: time.Now(), err: err})
+		}
+		return list, err
+	})
+	list, _ := got.([]PackMod)
+	return list, err
+}
+
+type packFailure struct {
+	key string
+	at  time.Time
+	err error
+}
+
+const (
+	packReadTimeout = 20 * time.Second // the page waits for it
+	packRetryAfter  = time.Minute      // a failed read is not retried before
+)
+
+func (s *Service) readPack(ctx context.Context, sv Server, version string) ([]PackMod, error) {
 	switch sv.Pack.Source {
 	case mods.Modrinth:
-		list, err = s.readModrinthPack(ctx, sv, version)
+		return s.readModrinthPack(ctx, sv, version)
 	case mods.CurseForge:
-		list, err = s.readCurseForgePack(ctx, sv, version)
+		return s.readCurseForgePack(ctx, sv, version)
 	}
-	if err != nil {
-		return nil, err
-	}
-	return list, s.cachePackMods(ctx, id, key, list)
+	return nil, nil
 }
 
 // packKey names the pack version to list ("" when unknown) and returns it.
@@ -114,22 +147,54 @@ func (s *Service) packKey(sv Server) (key, version string, err error) {
 	return p.Source + ":" + p.Ref + ":" + version, version, nil
 }
 
-// packManifest reads name from the uploaded pack, or from the pack at url.
-func (s *Service) packManifest(ctx context.Context, sv Server, url, name string) ([]byte, error) {
+// packManifest reads name from the uploaded pack, or from the pack at url,
+// and names the jars the pack carries in its zip.
+func (s *Service) packManifest(ctx context.Context, sv Server, url, name string) ([]byte, []string, error) {
 	if sv.Pack.File == "" {
-		return remotezip.ReadFile(ctx, packHTTP, url, name, maxPackManifest)
+		zr, err := remotezip.Open(ctx, packHTTP, url)
+		if err != nil {
+			return nil, nil, err
+		}
+		raw, err := remotezip.Read(zr, name, maxPackManifest)
+		return raw, bundledJars(zr), err
 	}
 	root, err := s.dataRoot(sv.ID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer func() { _ = root.Close() }()
 	f, info, err := openRegular(root, sv.Pack.File)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer func() { _ = f.Close() }()
-	return remotezip.Entry(f, info.Size(), name, maxPackManifest)
+	zr, err := zip.NewReader(f, info.Size())
+	if err != nil {
+		return nil, nil, err
+	}
+	raw, err := remotezip.Read(zr, name, maxPackManifest)
+	return raw, bundledJars(zr), err
+}
+
+// bundledJars are the jars a pack carries in its zip: the image copies them
+// into mods/, and no exclusion reaches them.
+func bundledJars(zr *zip.Reader) []string {
+	var names []string
+	for _, f := range zr.File {
+		dir, base := path.Split(f.Name)
+		if (dir == "overrides/mods/" || dir == "server-overrides/mods/") && strings.HasSuffix(base, ".jar") && jarName(base) {
+			names = append(names, base)
+		}
+	}
+	return names
+}
+
+// withBundled adds the bundled jars to a pack's list.
+func withBundled(list []PackMod, bundled []string) []PackMod {
+	for _, name := range bundled {
+		list = append(list, PackMod{FileName: name, Name: strings.TrimSuffix(name, ".jar"), Bundled: true})
+	}
+	return list
 }
 
 // openRegular opens a regular file of data/, which the container can write:
@@ -156,7 +221,7 @@ func (s *Service) readModrinthPack(ctx context.Context, sv Server, version strin
 		}
 		url = v.URL
 	}
-	raw, err := s.packManifest(ctx, sv, url, "modrinth.index.json")
+	raw, bundled, err := s.packManifest(ctx, sv, url, "modrinth.index.json")
 	if err != nil {
 		return nil, err
 	}
@@ -204,7 +269,7 @@ func (s *Service) readModrinthPack(ctx context.Context, sv Server, version strin
 			}
 		}
 	}
-	return list, nil
+	return withBundled(list, bundled), nil
 }
 
 func (s *Service) readCurseForgePack(ctx context.Context, sv Server, version string) ([]PackMod, error) {
@@ -227,7 +292,7 @@ func (s *Service) readCurseForgePack(ctx context.Context, sv Server, version str
 		}
 		url = files[0].DownloadURL
 	}
-	raw, err := s.packManifest(ctx, sv, url, "manifest.json")
+	raw, bundled, err := s.packManifest(ctx, sv, url, "manifest.json")
 	if err != nil {
 		return nil, err
 	}
@@ -248,7 +313,7 @@ func (s *Service) readCurseForgePack(ctx context.Context, sv Server, version str
 		}
 	}
 	if len(fileIDs) == 0 {
-		return []PackMod{}, nil
+		return withBundled([]PackMod{}, bundled), nil
 	}
 	files, err := cf.FilesByIDs(ctx, fileIDs)
 	if err != nil {
@@ -280,11 +345,11 @@ func (s *Service) readCurseForgePack(ctx context.Context, sv Server, version str
 		m.Name = cmp.Or(m.Name, f.FileName, m.ProjectID)
 		list = append(list, m)
 	}
-	return list, nil
+	return withBundled(list, bundled), nil
 }
 
 func (s *Service) cachedPackMods(ctx context.Context, id string) ([]PackMod, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT project_id, file_id, file_name, sha1, fingerprint, name, page_url, client_only
+	rows, err := s.DB.QueryContext(ctx, `SELECT project_id, file_id, file_name, sha1, fingerprint, name, page_url, client_only, bundled
 		FROM pack_files WHERE server_id = ? ORDER BY position`, id)
 	if err != nil {
 		return nil, err
@@ -293,7 +358,7 @@ func (s *Service) cachedPackMods(ctx context.Context, id string) ([]PackMod, err
 	list := []PackMod{}
 	for rows.Next() {
 		var m PackMod
-		if err := rows.Scan(&m.ProjectID, &m.FileID, &m.FileName, &m.SHA1, &m.Fingerprint, &m.Name, &m.PageURL, &m.ClientOnly); err != nil {
+		if err := rows.Scan(&m.ProjectID, &m.FileID, &m.FileName, &m.SHA1, &m.Fingerprint, &m.Name, &m.PageURL, &m.ClientOnly, &m.Bundled); err != nil {
 			return nil, err
 		}
 		list = append(list, m)
@@ -311,8 +376,8 @@ func (s *Service) cachePackMods(ctx context.Context, id, key string, list []Pack
 		return err
 	}
 	for i, m := range list {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO pack_files (server_id, position, project_id, file_id, file_name, sha1, fingerprint, name, page_url, client_only)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, i, m.ProjectID, m.FileID, m.FileName, m.SHA1, m.Fingerprint, m.Name, m.PageURL, m.ClientOnly); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO pack_files (server_id, position, project_id, file_id, file_name, sha1, fingerprint, name, page_url, client_only, bundled)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, i, m.ProjectID, m.FileID, m.FileName, m.SHA1, m.Fingerprint, m.Name, m.PageURL, m.ClientOnly, m.Bundled); err != nil {
 			return err
 		}
 	}
@@ -343,6 +408,7 @@ const (
 	PackFailed    = "failed"    // the image could not download it (last start)
 	PackPending   = "pending"   // the server has not started since it was made
 	PackSkipped   = "skipped"   // the image left it out (a client mod, or removed by hand)
+	PackMissing   = "missing"   // absent after the image failed, for no reason the log gives
 	PackExcluded  = "excluded"  // left out on request (its jar, if any, goes at the next start)
 )
 
@@ -393,7 +459,8 @@ func (s *Service) packView(ctx context.Context, sv Server, files []jarFile, star
 		return &PackView{Mods: []PackModView{}, Excluded: excluded, Unavailable: "unknown"}, nil
 	}
 	failed := map[string]bool{}
-	if f := s.imageFailure(ctx, sv); f != nil {
+	imageFailed := s.imageFailure(ctx, sv)
+	if f := imageFailed; f != nil {
 		for _, file := range f.Files {
 			failed[file.File] = true
 		}
@@ -413,7 +480,11 @@ func (s *Service) packView(ctx context.Context, sv Server, files []jarFile, star
 			pm.Status, packJars[pm.File] = PackInstalled, true
 		case failed[m.FileName]:
 			pm.Status = PackFailed
-		case m.ClientOnly || started:
+		case m.ClientOnly:
+			pm.Status = PackSkipped
+		case imageFailed != nil:
+			pm.Status = PackMissing // the install stopped before reaching it, perhaps
+		case started:
 			pm.Status = PackSkipped
 		default:
 			pm.Status = PackPending

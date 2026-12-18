@@ -26,12 +26,20 @@ const (
 )
 
 // ReadFile returns the file name of the zip at url, refused past limit bytes.
-// The URL comes from the Modrinth or CurseForge API: only http(s) is
-// followed, and the bytes fetched in all are capped.
-// A HEAD request finds the final URL and the size (some CDNs refuse a ranged
-// request on the address they redirect from), then ranged GETs read the
-// central directory and the file.
 func ReadFile(ctx context.Context, hc *http.Client, url, name string, limit int64) ([]byte, error) {
+	zr, err := Open(ctx, hc, url)
+	if err != nil {
+		return nil, err
+	}
+	return Read(zr, name, limit)
+}
+
+// Open reads the central directory of the zip at url. The URL comes from the
+// Modrinth or CurseForge API: only http(s) is followed, and the bytes fetched
+// in all are capped. A HEAD request finds the final URL and the size (some
+// CDNs refuse a ranged request on the address they redirect from), then
+// ranged GETs read what the zip.Reader asks for.
+func Open(ctx context.Context, hc *http.Client, url string) (*zip.Reader, error) {
 	if !strings.HasPrefix(url, "https://") && !strings.HasPrefix(url, "http://") {
 		return nil, fmt.Errorf("remotezip: not an http(s) address")
 	}
@@ -48,15 +56,11 @@ func ReadFile(ctx context.Context, hc *http.Client, url, name string, limit int6
 		return nil, fmt.Errorf("remotezip: HEAD %s: status %d", resp.Request.URL.Redacted(), resp.StatusCode)
 	}
 	r := &rangeReader{ctx: ctx, hc: hc, url: resp.Request.URL.String(), size: resp.ContentLength}
-	return Entry(r, r.size, name, limit)
+	return zip.NewReader(r, r.size)
 }
 
-// Entry returns the file name of the zip held by r, refused past limit bytes.
-func Entry(r io.ReaderAt, size int64, name string, limit int64) ([]byte, error) {
-	zr, err := zip.NewReader(r, size)
-	if err != nil {
-		return nil, err
-	}
+// Read returns the file name of zr, refused past limit bytes.
+func Read(zr *zip.Reader, name string, limit int64) ([]byte, error) {
 	for _, f := range zr.File {
 		if f.Name != name {
 			continue

@@ -20,7 +20,7 @@ const (
 	defaultSweepEvery = 30 * time.Second
 	expectStopFor     = 2 * time.Minute
 	crashLogLines     = 50
-	imageLogLines     = 400 // the image's failure: its stack trace can push the cause past crashLogLines
+	imageLogLines     = 400 // the image failed: its stack trace can push the cause past crashLogLines
 )
 
 // Supervise watches Warden's containers until ctx ends: it restarts crashed
@@ -133,9 +133,14 @@ func (s *Service) observe(ctx context.Context, id string) {
 		if !obs.Expected && !st.OOMKilled && st.ExitCode != 0 {
 			// The log text only names what failed; the exit before Minecraft
 			// opened its log is what tells an image failure from a crash.
-			if f, ok := imagelog.Classify(s.logTail(ctx, id, st.StartedAt, imageLogLines)); ok {
+			started := s.minecraftStarted(id, st.StartedAt)
+			tail := crashLogLines
+			if !started {
+				tail = imageLogLines // only the image wrote: its stack trace can hide the cause
+			}
+			if f, ok := imagelog.Classify(s.logTail(ctx, id, st.StartedAt, tail)); ok {
 				obs.Image = &f
-			} else if !s.minecraftStarted(id, st.StartedAt) {
+			} else if !started {
 				obs.Image = &imagelog.Failure{Code: imagelog.SetupFailed}
 			}
 		}

@@ -163,8 +163,10 @@ type Service struct {
 	online      map[string]cachedOnline
 	// onlineFlight shares one in-progress reading of who is online per server.
 	onlineFlight singleflight.Group
-	patternGen   map[string]int  // bumped when a server's alert patterns change
-	taskRuns     map[string]bool // scheduled task slots being run (task id @ slot)
+	packFlight   singleflight.Group // reads of a modpack's content
+	packFailed   sync.Map           // server id → packFailure: not retried at once
+	patternGen   map[string]int     // bumped when a server's alert patterns change
+	taskRuns     map[string]bool    // scheduled task slots being run (task id @ slot)
 	ops          map[string]*job
 	jobs         sync.WaitGroup
 	watches      map[string]*watch    // crash policy memory, per server

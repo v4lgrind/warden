@@ -561,3 +561,78 @@ func TestPackExclusionBySlugWithoutKey(t *testing.T) {
 		t.Fatalf("env: %v", env)
 	}
 }
+
+// The jars a pack carries in its zip belong to it, without a project to leave out.
+func TestPackContentBundledJars(t *testing.T) {
+	e := newEnv(t)
+	withPackFake(t, e)
+	withCFKey(t, e, "test-key")
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for name, body := range map[string]string{
+		"manifest.json":                `{"files":[{"projectID":306612,"fileID":10034199,"required":true}]}`,
+		"overrides/mods/Clumps-12.jar": "jar",
+		"overrides/config/clumps.toml": "x",
+		"overrides/mods/../evil.jar":   "jar",
+	} {
+		w, _ := zw.Create(name)
+		_, _ = w.Write([]byte(body))
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	token, err := e.svc.StagePackFile(ctx(), "pack.zip", bytes.NewReader(buf.Bytes()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.Create(ctx(), packInput(servers.PackInput{Source: "curseforge", Ref: "cfpack", Version: "300", Upload: token})); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	putJar(t, e, "Clumps-12.jar", fabricJar(t, "clumps", "Clumps", ""))
+	v, err := e.svc.Mods(ctx(), "survie")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := packMod(t, v, "Clumps-12"); !m.Bundled || m.Status != "installed" || m.ProjectID != "" {
+		t.Fatalf("clumps = %+v", m)
+	}
+	if len(v.Pack.Mods) != 2 {
+		t.Fatalf("mods = %+v", v.Pack.Mods)
+	}
+	if o := origin(t, v, "Clumps-12.jar"); o != "pack" {
+		t.Fatalf("origin = %s", o)
+	}
+}
+
+// After an image failure, a mod absent for another reason is "missing", not "left out by the image".
+func TestModsPackMissingAfterFailure(t *testing.T) {
+	e := newEnv(t)
+	withPackFake(t, e)
+	withCFKey(t, e, "test-key")
+	if _, err := e.svc.Create(ctx(), packInput(servers.PackInput{Source: "curseforge", Ref: "cfpack", Version: "300"})); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	if _, err := e.svc.DB.Exec(`UPDATE servers SET last_start_at = '2026-12-17T10:00:00Z', last_error = 'image:download_failed' WHERE id = 'survie'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.DB.Exec(`INSERT INTO events (at, server_id, kind, details) VALUES ('2026-12-18T08:47:28Z', 'survie', 'image_failed',
+		'{"code":"download_failed","files":[{"mod":"Subtle Effects","file":"SubtleEffects-1.15.3.jar","url":""}]}')`); err != nil {
+		t.Fatal(err)
+	}
+	v, err := e.svc.Mods(ctx(), "survie")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := packMod(t, v, "Fabric API"); m.Status != "missing" {
+		t.Fatalf("fabric api = %+v", m)
+	}
+	if _, err := e.svc.DB.Exec(`UPDATE servers SET last_error = '' WHERE id = 'survie'`); err != nil {
+		t.Fatal(err)
+	}
+	v, _ = e.svc.Mods(ctx(), "survie")
+	if m := packMod(t, v, "Subtle Effects"); m.Status != "skipped" {
+		t.Fatalf("once the failure is over: %+v", m)
+	}
+}

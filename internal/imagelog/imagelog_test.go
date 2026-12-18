@@ -104,3 +104,14 @@ func TestClassifyRetryThatWorked(t *testing.T) {
 		t.Fatalf("classified as %+v", f)
 	}
 }
+
+// A failed request that is not a pack file's download (an API, a loader's metadata) names no file.
+func TestClassifyFailedRequestWithoutRetry(t *testing.T) {
+	log := []string{
+		"[mc-image-helper] 08:47:28.221 ERROR : 'install-curseforge' command failed. Version is 1.82.0",
+		"Caused by: FailedRequestException(uri=https://api.curseforge.com/v1/mods/search?gameId=432, statusCode=403, body=Forbidden)",
+	}
+	if f, ok := imagelog.Classify(log); ok && f.Code == "download_failed" {
+		t.Fatalf("classified as %+v", f)
+	}
+}

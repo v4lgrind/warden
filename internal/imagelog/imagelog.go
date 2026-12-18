@@ -74,14 +74,14 @@ func failedDownloads(lines []string) []File {
 		if slices.ContainsFunc(files, func(f File) bool { return f.File == name }) {
 			continue
 		}
-		f := File{Mod: name, File: name}
+		// Only a file the image retried is a download of the pack's: an
+		// API's or a loader's failed request names no file.
 		for _, r := range lines {
 			if w := retryWarning.FindStringSubmatch(r); w != nil && w[1] == name {
-				f.Mod = w[2]
+				files = append(files, File{Mod: w[2], File: name})
 				break
 			}
 		}
-		files = append(files, f)
 	}
 	return files
 }

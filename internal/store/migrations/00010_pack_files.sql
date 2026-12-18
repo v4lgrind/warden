@@ -12,6 +12,7 @@ CREATE TABLE pack_files (
     name        TEXT NOT NULL DEFAULT '',
     page_url    TEXT NOT NULL DEFAULT '',
     client_only INTEGER NOT NULL DEFAULT 0,  -- Modrinth env.server = unsupported: the image skips it
+    bundled     INTEGER NOT NULL DEFAULT 0,  -- carried in the pack's zip (overrides/mods)
     PRIMARY KEY (server_id, position)
 );
 ALTER TABLE servers ADD COLUMN pack_files_key TEXT NOT NULL DEFAULT '';
