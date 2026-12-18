@@ -207,6 +207,46 @@ func TestPackContentCurseForgeWithoutKey(t *testing.T) {
 	}
 }
 
+// A CurseForge pack takes mods for its loader, not "no loader" (vanilla).
+func TestPackLoaderCurseForge(t *testing.T) {
+	e := newEnv(t)
+	withPackFake(t, e)
+	withCFKey(t, e, "test-key")
+	v, err := e.svc.Create(ctx(), packInput(servers.PackInput{Source: "curseforge", Ref: "cfpack", Version: "300"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	if v.Pack.Loader != "fabric" {
+		t.Fatalf("loader at creation = %q, want fabric", v.Pack.Loader)
+	}
+}
+
+// Created without a key, the loader comes from the pack's manifest once it is read.
+func TestPackLoaderCurseForgeFromManifest(t *testing.T) {
+	e := newEnv(t)
+	withPackFake(t, e)
+	v, err := e.svc.Create(ctx(), packInput(servers.PackInput{Source: "curseforge", Ref: "cfpack", Version: "300", MCVersion: "26.3"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	withCFKey(t, e, "test-key")
+	if _, err := e.svc.PackContent(ctx(), v.ID); err != nil {
+		t.Fatal(err)
+	}
+	got, err := e.svc.Get(ctx(), v.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Pack.Loader != "fabric" {
+		t.Fatalf("loader = %q, want fabric", got.Pack.Loader)
+	}
+	if _, err := e.svc.SearchMods(ctx(), v.ID, "modrinth", "", 1); errors.Is(err, servers.ErrNotModdable) {
+		t.Fatal("a modpack server is searched as vanilla")
+	}
+}
+
 func TestPackContentNotAPack(t *testing.T) {
 	e := newEnv(t)
 	v, err := e.svc.Create(ctx(), valid())
