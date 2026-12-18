@@ -68,6 +68,11 @@ func withPackFake(t *testing.T, e *env) *packFake {
 			serve(zipOf(t, "modrinth.index.json", index()))
 			return
 		}
+		if r.URL.Path == "/cdn/pack2.mrpack" {
+			serve(zipOf(t, "modrinth.index.json", `{"formatVersion":1,"game":"minecraft","name":"Mr Pack","versionId":"2.0","files":[
+				{"path":"mods/zoomify-2.0.jar","hashes":{"sha1":"bbbb"},"downloads":["https://cdn.modrinth.com/data/w7ThoJFB/versions/zoo-1/zoomify-2.0.jar"]}]}`))
+			return
+		}
 		if r.URL.Path == "/cdn/pack.zip" {
 			serve(zipOf(t, "manifest.json", manifest))
 			return
@@ -81,6 +86,9 @@ func withPackFake(t *testing.T, e *env) *packFake {
 		case "/v2/version/vMr00001":
 			_, _ = fmt.Fprintf(w, `{"id":"vMr00001","project_id":"MrPk0001","version_number":"1.0","version_type":"release",
 				"files":[{"filename":"pack.mrpack","primary":true,"url":"%s/cdn/pack.mrpack","hashes":{"sha1":"ffff"}}]}`, url)
+		case "/v2/version/vMr00002":
+			_, _ = fmt.Fprintf(w, `{"id":"vMr00002","project_id":"MrPk0001","version_number":"2.0","version_type":"release",
+				"files":[{"filename":"pack.mrpack","primary":true,"url":"%s/cdn/pack2.mrpack","hashes":{"sha1":"eeee"}}]}`, url)
 		case "/v2/projects":
 			_, _ = w.Write([]byte(`[{"id":"gvQqBUqZ","slug":"lithium","title":"Lithium","project_type":"mod"},
 				{"id":"w7ThoJFB","slug":"zoomify","title":"Zoomify","project_type":"mod"}]`))
@@ -223,8 +231,65 @@ func TestPackContentFollowsThePackVersion(t *testing.T) {
 	if _, err := e.svc.DB.Exec(`UPDATE servers SET pack = json_set(pack, '$.version', 'vMr00002') WHERE id = ?`, v.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.svc.PackContent(ctx(), v.ID); err == nil {
-		t.Fatal("want an error: version vMr00002 is unknown to the fake, so it was not served from the cache")
+	got, err := e.svc.PackContent(ctx(), v.ID)
+	if err != nil || len(got) != 1 || got[0].Name != "Zoomify" {
+		t.Fatalf("version 2: %+v %v", got, err)
+	}
+}
+
+// An uploaded CurseForge zip is read on disk; replacing the file refreshes the cache.
+func TestPackContentCurseForgeUpload(t *testing.T) {
+	e := newEnv(t)
+	f := withPackFake(t, e)
+	withCFKey(t, e, "test-key")
+	manifest := func(files string) []byte {
+		return zipOf(t, "manifest.json", `{"minecraft":{"version":"26.3","modLoaders":[{"id":"fabric-0.20.1","primary":true}]},"files":[`+files+`]}`)
+	}
+	token, err := e.svc.StagePackFile(ctx(), "pack.zip", bytes.NewReader(manifest(
+		`{"projectID":1023913,"fileID":10026576,"required":true},{"projectID":306612,"fileID":10034199,"required":true}`)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := e.svc.Create(ctx(), packInput(servers.PackInput{Source: "curseforge", Ref: "cfpack", Version: "300", Upload: token}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	got, err := e.svc.PackContent(ctx(), v.ID)
+	if err != nil || len(got) != 2 {
+		t.Fatalf("got %+v %v", got, err)
+	}
+	before := f.calls.Load()
+	if _, err := e.svc.PackContent(ctx(), v.ID); err != nil || f.calls.Load() != before {
+		t.Fatalf("cached read: %v, %d API calls", err, f.calls.Load()-before)
+	}
+	path := filepath.Join(e.dataDir, "servers", v.ID, "data", v.Pack.File)
+	if err := os.WriteFile(path, manifest(`{"projectID":306612,"fileID":10034199,"required":true}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := e.svc.PackContent(ctx(), v.ID); err != nil || len(got) != 1 || got[0].Name != "Fabric API" {
+		t.Fatalf("after the file changed: %+v %v", got, err)
+	}
+}
+
+// A pack without any mod is an empty list, not an unknown one.
+func TestPackContentEmptyPack(t *testing.T) {
+	e := newEnv(t)
+	withPackFake(t, e)
+	withCFKey(t, e, "test-key")
+	token, err := e.svc.StagePackFile(ctx(), "pack.zip", bytes.NewReader(zipOf(t, "manifest.json", `{"files":[]}`)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := e.svc.Create(ctx(), packInput(servers.PackInput{Source: "curseforge", Ref: "cfpack", Version: "300", Upload: token}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	for range 2 { // read, then cached
+		if got, err := e.svc.PackContent(ctx(), v.ID); err != nil || got == nil || len(got) != 0 {
+			t.Fatalf("got %#v %v", got, err)
+		}
 	}
 }
 

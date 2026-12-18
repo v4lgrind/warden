@@ -15,16 +15,27 @@ import (
 )
 
 // bigZip holds a small manifest and a large incompressible file, like a modpack with its overrides.
-func bigZip(t *testing.T) []byte {
+func bigZip(t *testing.T) []byte { return packZip(t, false) }
+
+// packZip puts the manifest first (as CurseForge does: far from the central directory) or last.
+func packZip(t *testing.T, manifestFirst bool) []byte {
 	t.Helper()
 	var b bytes.Buffer
 	w := zip.NewWriter(&b)
+	manifest := func() {
+		m, _ := w.Create("manifest.json")
+		_, _ = m.Write([]byte(`{"name":"pack"}`))
+	}
+	if manifestFirst {
+		manifest()
+	}
 	f, _ := w.CreateHeader(&zip.FileHeader{Name: "overrides/big.bin", Method: zip.Store})
 	noise := make([]byte, 4<<20)
 	rand.New(rand.NewSource(1)).Read(noise)
 	_, _ = f.Write(noise)
-	m, _ := w.Create("manifest.json")
-	_, _ = m.Write([]byte(`{"name":"pack"}`))
+	if !manifestFirst {
+		manifest()
+	}
 	if err := w.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -75,6 +86,18 @@ func TestReadFileFetchesOnlyWhatItNeeds(t *testing.T) {
 	}
 	if string(got) != `{"name":"pack"}` {
 		t.Fatalf("got %q", got)
+	}
+	if n := sent.Load(); n > 1<<20 {
+		t.Fatalf("downloaded %d bytes of a %d-byte zip", n, len(body))
+	}
+}
+
+func TestReadFileManifestFirst(t *testing.T) {
+	body := packZip(t, true)
+	srv, sent := serve(t, body, true)
+	got, err := ReadFile(context.Background(), srv.Client(), srv.URL+"/edge", "manifest.json", 1<<20)
+	if err != nil || string(got) != `{"name":"pack"}` {
+		t.Fatalf("got %q %v", got, err)
 	}
 	if n := sent.Load(); n > 1<<20 {
 		t.Fatalf("downloaded %d bytes of a %d-byte zip", n, len(body))

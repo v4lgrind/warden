@@ -20,13 +20,21 @@ var (
 	ErrNoRange = errors.New("remotezip: server does not serve byte ranges")
 )
 
-const block = 256 << 10 // bytes fetched per request at least
+const (
+	block    = 256 << 10 // bytes fetched per request at least
+	maxFetch = 64 << 20  // bytes fetched in all: a central directory of 100,000 entries fits
+)
 
-// ReadFile returns the file name of the zip at url, refused past max bytes.
+// ReadFile returns the file name of the zip at url, refused past limit bytes.
+// The URL comes from the Modrinth or CurseForge API: only http(s) is
+// followed, and the bytes fetched in all are capped.
 // A HEAD request finds the final URL and the size (some CDNs refuse a ranged
 // request on the address they redirect from), then ranged GETs read the
 // central directory and the file.
-func ReadFile(ctx context.Context, hc *http.Client, url, name string, max int64) ([]byte, error) {
+func ReadFile(ctx context.Context, hc *http.Client, url, name string, limit int64) ([]byte, error) {
+	if !strings.HasPrefix(url, "https://") && !strings.HasPrefix(url, "http://") {
+		return nil, fmt.Errorf("remotezip: not an http(s) address")
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodHead, url, nil)
 	if err != nil {
 		return nil, err
@@ -40,11 +48,11 @@ func ReadFile(ctx context.Context, hc *http.Client, url, name string, max int64)
 		return nil, fmt.Errorf("remotezip: HEAD %s: status %d", resp.Request.URL.Redacted(), resp.StatusCode)
 	}
 	r := &rangeReader{ctx: ctx, hc: hc, url: resp.Request.URL.String(), size: resp.ContentLength}
-	return Entry(r, r.size, name, max)
+	return Entry(r, r.size, name, limit)
 }
 
-// Entry returns the file name of the zip held by r, refused past max bytes.
-func Entry(r io.ReaderAt, size int64, name string, max int64) ([]byte, error) {
+// Entry returns the file name of the zip held by r, refused past limit bytes.
+func Entry(r io.ReaderAt, size int64, name string, limit int64) ([]byte, error) {
 	zr, err := zip.NewReader(r, size)
 	if err != nil {
 		return nil, err
@@ -53,7 +61,7 @@ func Entry(r io.ReaderAt, size int64, name string, max int64) ([]byte, error) {
 		if f.Name != name {
 			continue
 		}
-		if f.UncompressedSize64 > uint64(max) {
+		if f.UncompressedSize64 > uint64(limit) {
 			return nil, fmt.Errorf("remotezip: %s too large", name)
 		}
 		rc, err := f.Open()
@@ -61,8 +69,8 @@ func Entry(r io.ReaderAt, size int64, name string, max int64) ([]byte, error) {
 			return nil, err
 		}
 		defer func() { _ = rc.Close() }()
-		b, err := io.ReadAll(io.LimitReader(rc, max+1))
-		if err == nil && int64(len(b)) > max {
+		b, err := io.ReadAll(io.LimitReader(rc, limit+1))
+		if err == nil && int64(len(b)) > limit {
 			err = fmt.Errorf("remotezip: %s too large", name)
 		}
 		return b, err
@@ -78,6 +86,7 @@ type rangeReader struct {
 	size int64
 	buf  []byte
 	off  int64
+	got  int64 // bytes fetched so far
 }
 
 func (r *rangeReader) ReadAt(p []byte, off int64) (int, error) {
@@ -98,6 +107,9 @@ func (r *rangeReader) ReadAt(p []byte, off int64) (int, error) {
 
 func (r *rangeReader) fetch(off, n int64) error {
 	end := min(off+n, r.size) - 1
+	if r.got += end - off + 1; r.got > maxFetch {
+		return fmt.Errorf("remotezip: more than %d bytes to read", maxFetch)
+	}
 	req, err := http.NewRequestWithContext(r.ctx, http.MethodGet, r.url, nil)
 	if err != nil {
 		return err

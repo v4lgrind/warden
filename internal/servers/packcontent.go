@@ -6,15 +6,20 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"io/fs"
 	"log/slog"
 	"net/http"
+	"os"
 	"path"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"warden/internal/curseforge"
+	"warden/internal/modrinth"
 	"warden/internal/mods"
 	"warden/internal/remotezip"
 )
@@ -83,10 +88,11 @@ func (s *Service) packKey(sv Server) (key, version string, err error) {
 	}
 	defer func() { _ = root.Close() }()
 	if p.File != "" {
-		info, err := root.Stat(p.File)
+		f, info, err := openRegular(root, p.File)
 		if err != nil {
 			return "", "", err
 		}
+		_ = f.Close()
 		return fmt.Sprintf("file:%s:%d:%d", p.File, info.Size(), info.ModTime().UnixNano()), "", nil
 	}
 	version = p.Version
@@ -95,8 +101,11 @@ func (s *Service) packKey(sv Server) (key, version string, err error) {
 		var m struct {
 			FileID int64 `json:"fileId"`
 		}
-		if b, err := root.ReadFile(".curseforge-manifest.json"); err == nil && json.Unmarshal(b, &m) == nil && m.FileID > 0 {
-			version = strconv.FormatInt(m.FileID, 10)
+		if f, _, err := openRegular(root, ".curseforge-manifest.json"); err == nil {
+			if json.NewDecoder(io.LimitReader(f, 1<<20)).Decode(&m) == nil && m.FileID > 0 {
+				version = strconv.FormatInt(m.FileID, 10)
+			}
+			_ = f.Close()
 		}
 	}
 	if version == "" {
@@ -115,16 +124,26 @@ func (s *Service) packManifest(ctx context.Context, sv Server, url, name string)
 		return nil, err
 	}
 	defer func() { _ = root.Close() }()
-	f, err := root.Open(sv.Pack.File)
+	f, info, err := openRegular(root, sv.Pack.File)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = f.Close() }()
-	info, err := f.Stat()
-	if err != nil {
-		return nil, err
-	}
 	return remotezip.Entry(f, info.Size(), name, maxPackManifest)
+}
+
+// openRegular opens a regular file of data/, which the container can write:
+// a FIFO there would block the read, a link would point elsewhere.
+func openRegular(root *os.Root, name string) (*os.File, fs.FileInfo, error) {
+	info, err := root.Lstat(name)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, nil, fmt.Errorf("%s: not a regular file", name)
+	}
+	f, err := root.Open(name)
+	return f, info, err
 }
 
 func (s *Service) readModrinthPack(ctx context.Context, sv Server, version string) ([]PackMod, error) {
@@ -152,7 +171,7 @@ func (s *Service) readModrinthPack(ctx context.Context, sv Server, version strin
 	if err := json.Unmarshal(raw, &idx); err != nil {
 		return nil, err
 	}
-	var list []PackMod
+	list := []PackMod{}
 	var ids []string
 	for _, f := range idx.Files {
 		if !strings.HasPrefix(f.Path, "mods/") || !strings.HasSuffix(f.Path, ".jar") {
@@ -168,16 +187,20 @@ func (s *Service) readModrinthPack(ctx context.Context, sv Server, version strin
 		}
 		list = append(list, m)
 	}
-	if len(ids) > 0 {
-		projects, err := mr.Projects(ctx, ids)
+	slices.Sort(ids)
+	ids = slices.Compact(ids)
+	var projects []modrinth.Project
+	for chunk := range slices.Chunk(ids, 100) { // the ids go in the URL
+		got, err := mr.Projects(ctx, chunk)
 		if err != nil {
 			return nil, err
 		}
-		for i := range list {
-			for _, p := range projects {
-				if p.ID == list[i].ProjectID {
-					list[i].Name, list[i].PageURL = p.Title, p.PageURL
-				}
+		projects = append(projects, got...)
+	}
+	for i := range list {
+		for _, p := range projects {
+			if p.ID == list[i].ProjectID {
+				list[i].Name, list[i].PageURL = p.Title, p.PageURL
 			}
 		}
 	}
@@ -225,7 +248,7 @@ func (s *Service) readCurseForgePack(ctx context.Context, sv Server, version str
 		}
 	}
 	if len(fileIDs) == 0 {
-		return nil, nil
+		return []PackMod{}, nil
 	}
 	files, err := cf.FilesByIDs(ctx, fileIDs)
 	if err != nil {
@@ -243,7 +266,7 @@ func (s *Service) readCurseForgePack(ctx context.Context, sv Server, version str
 	for _, m := range projects {
 		byProject[m.ID] = m
 	}
-	var list []PackMod
+	list := []PackMod{}
 	for i, fid := range fileIDs {
 		p, f := byProject[projectIDs[i]], byFile[fid]
 		if p.ClassID != 0 && p.ClassID != cfClassMods {
@@ -267,7 +290,7 @@ func (s *Service) cachedPackMods(ctx context.Context, id string) ([]PackMod, err
 		return nil, err
 	}
 	defer func() { _ = rows.Close() }()
-	var list []PackMod
+	list := []PackMod{}
 	for rows.Next() {
 		var m PackMod
 		if err := rows.Scan(&m.ProjectID, &m.FileID, &m.FileName, &m.SHA1, &m.Fingerprint, &m.Name, &m.PageURL, &m.ClientOnly); err != nil {
@@ -293,8 +316,12 @@ func (s *Service) cachePackMods(ctx context.Context, id, key string, list []Pack
 			return err
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE servers SET pack_files_key = ? WHERE id = ?`, key, id); err != nil {
+	res, err := tx.ExecContext(ctx, `UPDATE servers SET pack_files_key = ? WHERE id = ?`, key, id)
+	if err != nil {
 		return err
+	}
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return ErrNotFound // deleted meanwhile: leave no rows behind
 	}
 	return tx.Commit()
 }
