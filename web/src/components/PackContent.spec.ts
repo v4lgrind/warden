@@ -91,11 +91,41 @@ describe('PackContent', () => {
     expect(w.get('[data-test="pack-include"]').attributes('disabled')).toBeUndefined()
   })
 
-  it('a bundled jar cannot be excluded; the filter narrows the list', async () => {
+  it('a jar carried in the zip is excluded by its file name, and put back the same way', async () => {
+    const { w, calls } = show(pack(), { 'PATCH /api/servers/survie/mods/pack/bundled.jar': () => [204] })
+    const row = w.findAll('[data-test="pack-rest"] [data-test="pack-row"]').find((r) => r.text().includes('Bundled'))!
+    await row.get('[data-test="pack-exclude"]').trigger('click')
+    await flushPromises()
+    expect(calls.find((c) => c.method === 'PATCH')).toMatchObject({
+      path: '/api/servers/survie/mods/pack/bundled.jar',
+      body: { enabled: false },
+    })
+    const { w: w2, calls: calls2 } = show(
+      pack({
+        mods: [mod({ projectId: '', name: 'My Mod', fileName: 'My Mod 1.0.jar', bundled: true, status: 'excluded' })],
+        excluded: [{ projectId: '', name: 'My Mod', fileName: 'My Mod 1.0.jar', bundled: true }],
+      }),
+      { 'PATCH /api/servers/survie/mods/pack/My%20Mod%201.0.jar': () => [204] },
+    )
+    expect(w2.findAll('[data-test="pack-excluded"] [data-test="pack-row"]')).toHaveLength(1) // not listed twice
+    await w2.get('[data-test="pack-include"]').trigger('click')
+    await flushPromises()
+    expect(calls2.find((c) => c.method === 'PATCH')).toMatchObject({
+      path: '/api/servers/survie/mods/pack/My%20Mod%201.0.jar',
+      body: { enabled: true },
+    })
+  })
+
+  it('a jar from the zip renamed by a new pack version stays listed, to be put back', () => {
+    const { w } = show(pack({ excluded: [{ projectId: '', name: 'Old', fileName: 'old-1.0.jar', bundled: true }] }))
+    const rows = w.findAll('[data-test="pack-excluded"] [data-test="pack-row"]')
+    expect(rows).toHaveLength(2) // Old Mod (by project) and the jar no line names any more
+    expect(rows[1]!.text()).toContain('Old')
+    expect(rows[1]!.find('[data-test="pack-include"]').exists()).toBe(true)
+  })
+
+  it('the filter narrows the list', async () => {
     const { w } = show(pack())
-    const bundled = w.findAll('[data-test="pack-row"]').find((r) => r.text().includes('Bundled'))!
-    expect(bundled.find('[data-test="pack-exclude"]').exists()).toBe(false)
-    expect(bundled.find('[data-test="confirm-ok"]').exists()).toBe(false) // no question left open on it
     await w.get('#pack-search').setValue('jei')
     const left = w.findAll('[data-test="pack-rest"] [data-test="pack-row"]')
     expect(left).toHaveLength(1)

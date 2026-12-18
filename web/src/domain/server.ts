@@ -58,7 +58,7 @@ export interface ServerSummary {
     loader: string
     pageUrl: string
     /** Pack mods left out (see the Mods tab). */
-    exclude?: { projectId: string; name: string; fileName?: string }[]
+    exclude?: { projectId: string; name: string; fileName?: string; bundled?: boolean }[]
   } | null
 }
 

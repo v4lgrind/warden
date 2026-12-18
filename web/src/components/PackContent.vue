@@ -19,7 +19,7 @@ const errorText = useErrorText()
 const PROBLEMS = ['failed', 'missing', 'ready']
 const problems = computed(() => props.pack.mods.filter((m) => PROBLEMS.includes(m.status)))
 // Left out by slug without a CurseForge key: no pack line to show it on.
-const excludedOnly = computed(() => props.pack.excluded.filter((x) => !props.pack.mods.some((m) => m.projectId === x.projectId)))
+const excludedOnly = computed(() => props.pack.excluded.filter((x) => !props.pack.mods.some((m) => exKey(m) === exKey(x))))
 const excluded = computed(() => props.pack.mods.filter((m) => m.status === 'excluded'))
 const rest = computed(() => props.pack.mods.filter((m) => m.status !== 'excluded' && !PROBLEMS.includes(m.status)))
 const installedCount = computed(() => props.pack.mods.filter((m) => m.status === 'installed').length)
@@ -32,7 +32,9 @@ const shown = computed(() => {
 
 /** A row's key: its project, else its file (jars carried in the zip, files hosted elsewhere). */
 const keyOf = (m: PackMod) => m.projectId || `file:${m.fileName}`
-const canExclude = (m: PackMod) => !m.bundled && m.projectId !== ''
+/** What an exclusion names: the project, or the file of a jar carried in the zip. */
+const exKey = (m: { projectId: string; fileName?: string; bundled?: boolean }) => (m.bundled ? (m.fileName ?? '') : m.projectId)
+const canExclude = (m: PackMod) => exKey(m) !== ''
 const dependents = (m: PackMod) => (m.file ? (props.installed.find((i) => i.file === m.file)?.dependencyOf ?? []) : [])
 const idOf = (m: PackMod) => `pack-file-${problems.value.indexOf(m)}`
 
@@ -63,8 +65,8 @@ async function act(row: string, key: string, f: () => Promise<string | void>) {
     busy.value = ''
   }
 }
-const setEnabled = (m: { projectId: string }, row: string, enabled: boolean) =>
-  act(row, `e${m.projectId}`, () => setPackModEnabled(props.serverId, m.projectId, enabled))
+const setEnabled = (m: Parameters<typeof exKey>[0], row: string, enabled: boolean) =>
+  act(row, `e${exKey(m)}`, () => setPackModEnabled(props.serverId, exKey(m), enabled))
 const messageFor = (row: string) => (message.value?.row === row ? message.value : null)
 
 function excludeQuestion(m: PackMod) {
@@ -74,7 +76,7 @@ function excludeQuestion(m: PackMod) {
 }
 // The exclusion goes straight through unless another mod needs this one.
 function askExclude(m: PackMod) {
-  if (dependents(m).length) confirming.value = `e${m.projectId}`
+  if (dependents(m).length) confirming.value = `e${exKey(m)}`
   else void setEnabled(m, keyOf(m), false)
 }
 
@@ -151,7 +153,7 @@ async function excludeSlug() {
             <BaseButton
               v-if="canExclude(m)"
               data-test="pack-exclude"
-              :loading="busy === `e${m.projectId}`"
+              :loading="busy === `e${exKey(m)}`"
               :disabled="!!busy"
               @click="askExclude(m)"
             >
@@ -159,11 +161,11 @@ async function excludeSlug() {
             </BaseButton>
           </div>
           <InlineConfirm
-            v-if="canExclude(m) && confirming === `e${m.projectId}`"
+            v-if="canExclude(m) && confirming === `e${exKey(m)}`"
             class="confirm"
             :question="excludeQuestion(m)"
             :confirm="$t('mods.pack.exclude')"
-            :busy="busy === `e${m.projectId}`"
+            :busy="busy === `e${exKey(m)}`"
             @ok="setEnabled(m, keyOf(m), false)"
             @cancel="confirming = ''"
           />
@@ -183,23 +185,18 @@ async function excludeSlug() {
     <template v-if="excluded.length || excludedOnly.length">
       <h3>{{ $t('mods.pack.excluded', { n: excluded.length + excludedOnly.length }) }}</h3>
       <ul class="rows" data-test="pack-excluded">
-        <li v-for="x in [...excluded, ...excludedOnly]" :key="x.projectId" class="row" data-status="excluded" data-test="pack-row">
+        <li v-for="x in [...excluded, ...excludedOnly]" :key="exKey(x)" class="row" data-status="excluded" data-test="pack-row">
           <div class="body">
             <p class="name">
               <a v-if="'pageUrl' in x && x.pageUrl" :href="x.pageUrl" target="_blank" rel="noopener noreferrer">{{ x.name }}</a>
-              <strong v-else>{{ x.name || x.projectId }}</strong>
+              <strong v-else>{{ x.name || exKey(x) }}</strong>
             </p>
             <p class="meta">{{ $t('mods.pack.help.excluded') }}</p>
           </div>
-          <BaseButton
-            data-test="pack-include"
-            :loading="busy === `e${x.projectId}`"
-            :disabled="!!busy"
-            @click="setEnabled(x, x.projectId, true)"
-          >
+          <BaseButton data-test="pack-include" :loading="busy === `e${exKey(x)}`" :disabled="!!busy" @click="setEnabled(x, exKey(x), true)">
             {{ $t('mods.pack.include') }}
           </BaseButton>
-          <p v-if="messageFor(x.projectId)" class="note error" role="status">{{ messageFor(x.projectId)?.text }}</p>
+          <p v-if="messageFor(exKey(x))" class="note error" role="status">{{ messageFor(exKey(x))?.text }}</p>
         </li>
       </ul>
     </template>
@@ -237,11 +234,11 @@ async function excludeSlug() {
             {{ $t('mods.pack.exclude') }}
           </button>
           <InlineConfirm
-            v-if="canExclude(m) && confirming === `e${m.projectId}`"
+            v-if="canExclude(m) && confirming === `e${exKey(m)}`"
             class="confirm"
             :question="excludeQuestion(m)"
             :confirm="$t('mods.pack.exclude')"
-            :busy="busy === `e${m.projectId}`"
+            :busy="busy === `e${exKey(m)}`"
             @ok="setEnabled(m, keyOf(m), false)"
             @cancel="confirming = ''"
           />

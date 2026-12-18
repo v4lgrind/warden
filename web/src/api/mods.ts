@@ -100,7 +100,7 @@ export interface PackMod {
   pageUrl: string
   /** The image leaves it out on a server (Modrinth). */
   clientOnly: boolean
-  /** Carried in the pack's zip: cannot be left out. */
+  /** Carried in the pack's zip: left out by its file name. */
   bundled: boolean
   status: PackModStatus
   /** Its jar on disk. */
@@ -113,6 +113,8 @@ export interface PackExclusion {
   name: string
   /** Its file when excluded (Modrinth excludes by file name). */
   fileName?: string
+  /** A jar carried in the pack's zip: projectId is "", fileName names it. */
+  bundled?: boolean
 }
 
 export interface PackView {
@@ -169,8 +171,9 @@ export const setFileEnabled = (id: string, file: string, enabled: boolean) =>
   api<void>('PATCH', `${base(id)}/files/${encodeURIComponent(file)}`, { enabled })
 export const deleteFile = (id: string, file: string) => api<void>('DELETE', `${base(id)}/files/${encodeURIComponent(file)}`)
 /** enabled false leaves a modpack's mod out from the next start; true puts it back. */
-export const setPackModEnabled = (id: string, projectId: string, enabled: boolean) =>
-  api<void>('PATCH', `${base(id)}/pack/${encodeURIComponent(projectId)}`, { enabled })
+/** key: the mod's project, or the file name of a jar carried in the pack's zip. */
+export const setPackModEnabled = (id: string, key: string, enabled: boolean) =>
+  api<void>('PATCH', `${base(id)}/pack/${encodeURIComponent(key)}`, { enabled })
 /** A .jar, or a .zip of jars. */
 export const importMod = (id: string, file: File) => apiUpload<ImportedMod[]>(`${base(id)}/files`, file)
 export const iconUrl = (id: string, file: string) => `${base(id)}/files/${encodeURIComponent(file)}/icon`

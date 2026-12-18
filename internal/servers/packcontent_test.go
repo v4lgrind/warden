@@ -613,10 +613,11 @@ func TestPackContentBundledJars(t *testing.T) {
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
 	for name, body := range map[string]string{
-		"manifest.json":                `{"files":[{"projectID":306612,"fileID":10034199,"required":true}]}`,
-		"overrides/mods/Clumps-12.jar": "jar",
-		"overrides/config/clumps.toml": "x",
-		"overrides/mods/../evil.jar":   "jar",
+		"manifest.json":                       `{"files":[{"projectID":306612,"fileID":10034199,"required":true}]}`,
+		"overrides/mods/Clumps-12.jar":        "jar",
+		"server-overrides/mods/Clumps-12.jar": "jar", // the same jar: one line
+		"overrides/config/clumps.toml":        "x",
+		"overrides/mods/../evil.jar":          "jar",
 	} {
 		w, _ := zw.Create(name)
 		_, _ = w.Write([]byte(body))
@@ -645,6 +646,99 @@ func TestPackContentBundledJars(t *testing.T) {
 	}
 	if o := origin(t, v, "Clumps-12.jar"); o != "pack" {
 		t.Fatalf("origin = %s", o)
+	}
+}
+
+// bundledPack creates a server from an uploaded pack carrying jar in its zip.
+func bundledPack(t *testing.T, e *env, source, jar string) {
+	t.Helper()
+	name, manifest := "pack.zip", `{"minecraft":{"version":"26.3","modLoaders":[{"id":"fabric-0.20.1"}]},
+		"files":[{"projectID":306612,"fileID":10034199,"required":true}]}`
+	if source == "modrinth" {
+		name, manifest = "pack.mrpack", `{"formatVersion":1,"game":"minecraft","name":"Home","versionId":"1","dependencies":{"minecraft":"26.3","fabric-loader":"0.20.1"},
+			"files":[{"path":"mods/lithium-0.15.jar","hashes":{"sha1":"aaaa"},"downloads":["https://cdn.modrinth.com/data/gvQqBUqZ/versions/lit-263/lithium-0.15.jar"]}]}`
+	}
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for n, body := range map[string]string{map[string]string{"pack.zip": "manifest.json", "pack.mrpack": "modrinth.index.json"}[name]: manifest,
+		"overrides/mods/" + jar: "jar"} {
+		w, _ := zw.Create(n)
+		_, _ = w.Write([]byte(body))
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	token, err := e.svc.StagePackFile(ctx(), name, bytes.NewReader(buf.Bytes()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.Create(ctx(), packInput(servers.PackInput{Source: source, Ref: "cfpack", Version: "300", Upload: token})); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	putJar(t, e, jar, fabricJar(t, "clumps", "Clumps", ""))
+}
+
+// A jar carried in the zip is left out by its file name, through the image's
+// overrides exclusions, and put back the same way.
+func TestPackExclusionBundledCurseForge(t *testing.T) {
+	e := newEnv(t)
+	withPackFake(t, e)
+	withCFKey(t, e, "test-key")
+	bundledPack(t, e, "curseforge", "Clumps-12.jar")
+	if err := e.svc.SetPackExclusion(ctx(), "survie", "Clumps-12.jar", true); err != nil {
+		t.Fatal(err)
+	}
+	v, err := e.svc.Mods(ctx(), "survie")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := packMod(t, v, "Clumps-12"); m.Status != "excluded" {
+		t.Fatalf("clumps = %+v", m)
+	}
+	if x := v.Pack.Excluded; len(x) != 1 || x[0].FileName != "Clumps-12.jar" || !x[0].Bundled || x[0].ProjectID != "" {
+		t.Fatalf("excluded = %+v", x)
+	}
+	env := healthyRestart(t, e)
+	if env["CF_OVERRIDES_EXCLUSIONS"] != "mods/Clumps-12.jar" || env["CF_EXCLUDE_MODS"] != "" || env["CF_FORCE_SYNCHRONIZE"] != "true" {
+		t.Fatalf("env: %v", env)
+	}
+	if err := e.svc.SetPackExclusion(ctx(), "survie", "Clumps-12.jar", false); err != nil {
+		t.Fatal(err)
+	}
+	if env := healthyRestart(t, e); env["CF_OVERRIDES_EXCLUSIONS"] != "" || env["CF_FORCE_SYNCHRONIZE"] != "true" {
+		t.Fatalf("env after putting it back: %v", env)
+	}
+}
+
+func TestPackExclusionBundledModrinth(t *testing.T) {
+	e := newEnv(t)
+	withPackFake(t, e)
+	const jar = "fix-1.17+,b(2)🎉.jar"
+	bundledPack(t, e, "modrinth", jar)
+	for _, key := range []string{jar, "gvQqBUqZ"} {
+		if err := e.svc.SetPackExclusion(ctx(), "survie", key, true); err != nil {
+			t.Fatal(key, err)
+		}
+	}
+	v, err := e.svc.Mods(ctx(), "survie")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := packMod(t, v, "fix-1.17+,b(2)🎉"); m.Status != "excluded" {
+		t.Fatalf("bundled = %+v", m)
+	}
+	env := healthyRestart(t, e)
+	// The image matches no "+" and splits on ",": each becomes "?", and the
+	// emoji two (Java counts UTF-16 characters).
+	if env["MODRINTH_OVERRIDES_EXCLUSIONS"] != "mods/fix-1.17??b?2???.jar" || env["MODRINTH_EXCLUDE_FILES"] != "lithium-0.15.jar" {
+		t.Fatalf("env: %v", env)
+	}
+	if err := e.svc.SetPackExclusion(ctx(), "survie", jar, false); err != nil {
+		t.Fatal(err)
+	}
+	if env := healthyRestart(t, e); env["MODRINTH_OVERRIDES_EXCLUSIONS"] != "" || env["MODRINTH_EXCLUDE_FILES"] != "lithium-0.15.jar" {
+		t.Fatalf("env after putting it back: %v", env)
 	}
 }
 
