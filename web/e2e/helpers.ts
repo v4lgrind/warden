@@ -1,3 +1,4 @@
+import { REAL_APIS } from '../playwright.config'
 import { expect, type Page } from '@playwright/test'
 
 export async function createOnline(page: Page, name: string, slug: string) {
@@ -35,4 +36,18 @@ export async function createTyped(page: Page, o: { name: string; slug: string; t
   await page.getByTestId('create-submit').click()
   await expect(page).toHaveURL(new RegExp(`/servers/${o.slug}$`))
   await expect(page.getByTestId('server-header').locator('.pill-online')).toBeVisible({ timeout: 8 * 60_000 })
+}
+
+// offlineUnlessRealApis restarts an online server in offline mode (online-mode=false), unless REAL_APIS=1:
+// player names then resolve without Mojang's profile API, which rate-limits CI runners.
+export async function offlineUnlessRealApis(page: Page, slug: string) {
+  if (REAL_APIS) return
+  const headers = { 'X-Warden': '1', Origin: new URL(page.url()).origin }
+  const patch = await page.request.patch(`/api/servers/${slug}/config`, { headers, data: { changes: { 'online-mode': 'false' } } })
+  expect(patch.ok(), await patch.text()).toBe(true)
+  expect((await page.request.post(`/api/servers/${slug}/restart`, { headers })).ok()).toBe(true)
+  await page.goto(`/servers/${slug}`)
+  const online = page.getByTestId('server-header').locator('.pill-online')
+  await expect(online).toBeHidden({ timeout: 60_000 })
+  await expect(online).toBeVisible({ timeout: 6 * 60_000 })
 }
