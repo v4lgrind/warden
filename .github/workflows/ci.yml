@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Every night on main, with the real Modrinth and Mojang: an API change shows up even without a merge.
+  schedule:
+    - cron: '0 3 * * *'
 
 permissions:
   contents: read
@@ -104,7 +107,11 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      # Pull requests use the fakes (internal/fakemodrinth, offline whitelist), so reruns spend no rate limit;
+      # main and the nightly run use the real APIs.
       - run: npx playwright test --project=${{ matrix.project }}
+        env:
+          REAL_APIS: ${{ github.event_name != 'pull_request' && '1' || '' }}
       - name: Output of the Minecraft containers
         if: failure()
         run: |
