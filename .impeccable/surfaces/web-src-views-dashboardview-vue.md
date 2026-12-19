@@ -39,7 +39,7 @@ FIRST VIEWPORT:
 - a greeting headline with the plain-language health summary below it
 - a full-width alert card when something is wrong: icon, cause in words, « Voir ce qui s'est passé » plus orange « Redémarrer »
 - then a 4-column grid of server cards: state pill, name, type and port, players as the large number, memory bar, one sentence of health
-- on a phone: a single column with a thumb-reachable bottom bar
+- on a phone: a single column; the pill nav on its own row under the top bar (scrolls away), and a compact orange « + Créer » beside the greeting
 
 Signature move: **the spoken status line**. Every server card and the dashboard headline state health as a sentence that is generated from live data (« fluide (19,9 TPS) », « Encore une minute environ », « On a déjà réessayé 2 fois »), and the next action sits beside it.
 

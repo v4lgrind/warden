@@ -3,7 +3,6 @@ import { onBeforeUnmount, watch } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 import { useServersStore } from '@/stores/servers'
 import AppTopBar from '@/components/AppTopBar.vue'
-import BottomBar from '@/components/BottomBar.vue'
 
 const store = useServersStore()
 const route = useRoute()
@@ -22,6 +21,5 @@ onBeforeUnmount(() => store.stopPolling())
   <template v-else>
     <AppTopBar />
     <RouterView />
-    <BottomBar />
   </template>
 </template>

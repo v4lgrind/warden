@@ -39,10 +39,10 @@ defineEmits<{ cancel: []; save: [] }>()
 @media (max-width: 719px) {
   .savebar {
     position: fixed;
-    inset: auto 0 calc(var(--bottom-bar-h) + env(safe-area-inset-bottom));
+    inset: auto 0 0;
     border-width: 1px 0 0;
     border-radius: 0;
-    padding: var(--s-3) var(--s-5);
+    padding: var(--s-3) var(--s-5) calc(var(--s-3) + env(safe-area-inset-bottom));
   }
   .buttons {
     flex: 1;

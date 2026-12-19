@@ -65,7 +65,8 @@
   --t-med: 200ms;
 
   --content-max: 1320px;
-  --bottom-bar-h: 72px;
+  /* Height of the fixed phone action rail or save bar, without the safe area. */
+  --rail-h: 76px;
 }
 
 /* Dark theme: the same warm world at night — umber grounds, the same press-only orange. */

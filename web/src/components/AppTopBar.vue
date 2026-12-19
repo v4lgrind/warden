@@ -20,6 +20,8 @@ import UserMenu from './UserMenu.vue'
       {{ $t('actions.create') }}
     </BaseButton>
   </header>
+  <!-- Phones: the section pills get their own row under the top bar and scroll away with the page. -->
+  <PillNav class="phone" />
 </template>
 
 <style scoped>
@@ -40,6 +42,9 @@ import UserMenu from './UserMenu.vue'
 .spacer {
   flex: 1;
 }
+nav.phone {
+  display: none;
+}
 @media (max-width: 719px) {
   .topbar {
     gap: var(--s-3);
@@ -47,6 +52,10 @@ import UserMenu from './UserMenu.vue'
   }
   .desk {
     display: none;
+  }
+  nav.phone {
+    display: flex;
+    margin: 0 var(--s-5) var(--s-2);
   }
 }
 /* Small phones (360-400 px): brand, theme, language and account must fit on one line. */
@@ -57,6 +66,9 @@ import UserMenu from './UserMenu.vue'
   }
   .brand {
     font-size: 1.125rem;
+  }
+  nav.phone {
+    margin-inline: var(--s-4);
   }
 }
 </style>

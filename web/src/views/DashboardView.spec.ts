@@ -38,6 +38,26 @@ describe('DashboardView', () => {
     expect(summary).toContain('Un serveur a besoin de toi.')
   })
 
+  it('le bouton « Créer » de l’en-tête mène au formulaire de création', async () => {
+    const w = await mountApp()
+    await w.get('[data-test="hello-create"]').trigger('click')
+    await flushPromises()
+    expect(w.vm.$router.currentRoute.value.path).toBe('/servers/new')
+  })
+
+  it('sur téléphone, la rangée de pilules nomme les quatre sections', async () => {
+    const w = await mountApp()
+    const links = w.get('nav.phone').findAll('a')
+    expect(links.map((a) => a.text())).toEqual(['Serveurs', 'Sauvegardes', 'Journal', 'Réglages'])
+    expect(links[0]!.attributes('aria-current')).toBe('page')
+  })
+
+  it('pas de bouton « Créer » dans l’en-tête quand la liste est vide (l’état vide a le sien)', async () => {
+    const w = await mountApp([])
+    expect(w.find('[data-test="hello-create"]').exists()).toBe(false)
+    expect(w.find('[data-test="empty-state"]').exists()).toBe(true)
+  })
+
   it('place une AlertCard pour chaque serveur en crash, avant la grille', async () => {
     const w = await mountApp()
     const alerts = w.findAll('[data-test="alert-card"]')

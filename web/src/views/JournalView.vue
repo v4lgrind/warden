@@ -225,7 +225,7 @@ li.warn .text {
 }
 @media (max-width: 719px) {
   .page {
-    padding: 0 var(--s-5) calc(var(--bottom-bar-h) + var(--s-8));
+    padding: 0 var(--s-5) var(--s-8);
   }
   .card {
     padding: var(--s-5);
