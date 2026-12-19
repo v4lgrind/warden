@@ -5,6 +5,7 @@ import (
 	"slices"
 	"testing"
 
+	"warden/internal/modrinth"
 	"warden/internal/servers"
 )
 
@@ -129,5 +130,31 @@ func TestUpdateUnreachableWritesNothing(t *testing.T) {
 	if entry(t, e, w.ID).VersionID != "ways-old" || countRows(t, e, `SELECT COUNT(*) FROM version_changes`) != 0 ||
 		countRows(t, e, `SELECT mods_backup_pending FROM servers`) != 0 {
 		t.Fatal("something was written")
+	}
+}
+
+// A Modrinth other than the public one (the e2e fake) reaches the image too,
+// so the server downloads its mods from the same place Warden searched.
+func TestCustomModrinthReachesTheImage(t *testing.T) {
+	e, _ := olderWaystones(t)
+	if err := e.svc.Restart(ctx(), "survie"); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Wait()
+	c, _ := e.eng.Container("warden-survie")
+	if got := c.Spec.Env["MODRINTH_API_BASE_URL"]; got == "" || got != e.svc.Modrinth.BaseURL {
+		t.Fatalf("MODRINTH_API_BASE_URL = %q, Warden uses %q", got, e.svc.Modrinth.BaseURL)
+	}
+
+	// The public Modrinth is the image's own default: nothing to pass.
+	pub := newEnv(t)
+	pub.svc.Modrinth = &modrinth.Client{BaseURL: modrinth.PublicURL}
+	fabric(t, pub)
+	c, ok := pub.eng.Container("warden-survie")
+	if !ok {
+		t.Fatal("no container")
+	}
+	if v, ok := c.Spec.Env["MODRINTH_API_BASE_URL"]; ok {
+		t.Fatalf("public Modrinth still passed as %q", v)
 	}
 }
