@@ -33,7 +33,7 @@ After a change in `web/`, run `cd web && npm run build-only` and restart the bin
 
 | What | Command | Needs |
 |---|---|---|
-| Go unit tests | `make test` | — |
+| Go unit tests | `make test` | no network: CI runs them offline, so a real API call fails the job |
 | Go linters | `make lint` | golangci-lint |
 | Go integration tests | `make integration` | Docker; starts real Minecraft servers and Pocket ID (~35 min) |
 | Web unit tests | `cd web && npx vitest run` | — |

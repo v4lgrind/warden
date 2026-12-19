@@ -29,6 +29,8 @@ func catalogServer(t *testing.T, up bool) *httptest.Server {
 				{"id":"26.3","type":"release","url":"%[1]s/v/r.json","releaseTime":"2026-09-15T10:00:00Z"}]}`, srv.URL)
 		case "/paper":
 			_, _ = fmt.Fprint(w, `{"versions":{"26.3":["26.3","26.3-rc-1"]}}`)
+		case "/fabric":
+			_, _ = fmt.Fprint(w, `[{"version":"26.4-pre-3","stable":false},{"version":"26.3","stable":true}]`)
 		default:
 			_, _ = fmt.Fprint(w, `{"javaVersion":{"majorVersion":25}}`)
 		}
@@ -54,7 +56,7 @@ func newServersEnv(t *testing.T, catalogUp bool) *serversEnv {
 		t.Fatal(err)
 	}
 	cs := catalogServer(t, catalogUp)
-	cat := &mcversions.Catalog{BaseURL: cs.URL, HTTP: cs.Client(), PaperURL: cs.URL + "/paper"}
+	cat := &mcversions.Catalog{BaseURL: cs.URL, HTTP: cs.Client(), PaperURL: cs.URL + "/paper", FabricURL: cs.URL + "/fabric"}
 	eng := fake.New()
 	svc := &servers.Service{DB: db, Engine: eng, Catalog: cat, Config: config.NewLive(cfg, nil), DataDir: dataDir, Audit: d.Audit}
 	t.Cleanup(svc.Wait)
