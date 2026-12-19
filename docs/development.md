@@ -45,7 +45,7 @@ Integration tests are behind the `integration` build tag. `TestCurseForgePinned`
 
 End-to-end tests use fakes by default, so a rerun spends no rate limit: a fake Modrinth (`internal/fakemodrinth`, a few Fabric mods with generated jars, reached by Warden through `WARDEN_MODRINTH_URL` and by the server image through `MODRINTH_API_BASE_URL`) and an offline-mode server for the whitelist, so Mojang's profile API is never asked. `REAL_APIS=1 npx playwright test` uses the real Modrinth and Mojang instead. Fake and real must stay interchangeable: a journey that needs a new mod or route gets it in the fake first. The fake listens on the default Docker bridge address; set `E2E_BRIDGE_IP` if Docker uses another.
 
-Everything above runs in CI on every pull request (`.github/workflows/ci.yml`), end-to-end tests with the fakes. On `main` and every night at 03:00 UTC, the same workflow runs with the real APIs.
+Everything above runs in CI on every pull request (`.github/workflows/ci.yml`), end-to-end tests with the fakes. On `main` and every night at 03:00 UTC, the same workflow runs with the real APIs. GitHub turns the nightly run off after 60 days without activity on the repository: turn it back on in the Actions tab.
 
 ## Project layout
 

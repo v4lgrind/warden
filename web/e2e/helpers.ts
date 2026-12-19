@@ -1,5 +1,7 @@
-import { REAL_APIS } from '../playwright.config'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, type Page } from '@playwright/test'
+import { DATA_DIR, REAL_APIS } from '../playwright.config'
 
 export async function createOnline(page: Page, name: string, slug: string) {
   await page.goto('/servers/new')
@@ -45,9 +47,11 @@ export async function offlineUnlessRealApis(page: Page, slug: string) {
   const headers = { 'X-Warden': '1', Origin: new URL(page.url()).origin }
   const patch = await page.request.patch(`/api/servers/${slug}/config`, { headers, data: { changes: { 'online-mode': 'false' } } })
   expect(patch.ok(), await patch.text()).toBe(true)
-  expect((await page.request.post(`/api/servers/${slug}/restart`, { headers })).ok()).toBe(true)
+  const restart = await page.request.post(`/api/servers/${slug}/restart`, { headers })
+  expect(restart.ok(), await restart.text()).toBe(true)
+  // The restart answers once the server is stopping, so this online pill is the new start.
   await page.goto(`/servers/${slug}`)
-  const online = page.getByTestId('server-header').locator('.pill-online')
-  await expect(online).toBeHidden({ timeout: 60_000 })
-  await expect(online).toBeVisible({ timeout: 6 * 60_000 })
+  await expect(page.getByTestId('server-header').locator('.pill-online')).toBeVisible({ timeout: 6 * 60_000 })
+  // Minecraft rewrites server.properties with what it loaded: proof it runs offline, so CI never asks Mojang.
+  expect(readFileSync(join(DATA_DIR, 'servers', slug, 'data', 'server.properties'), 'utf8')).toMatch(/^online-mode=false$/m)
 }
