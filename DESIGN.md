@@ -168,11 +168,6 @@ components:
     rounded: "{rounded.control}"
     padding: "0 16px"
     height: "44px"
-  bottom-bar-create:
-    backgroundColor: "{colors.action}"
-    textColor: "{colors.surface}"
-    rounded: "{rounded.pill}"
-    size: "52px"
 ---
 
 # Design System: Warden
@@ -185,7 +180,7 @@ Warden is a server panel that speaks like a person. It turns away from the categ
 
 The world is calm by construction. Neutrals are warm and low-chroma; the state colours (green, amber, brick) appear only inside pills, meters, the crash icon tile and short sentences; and one saturated orange is reserved for things you can press. Depth is almost absent: a 1px ground line under each card, nothing more. Density is generous (24px card padding, 20px gaps) because the admin needs to read state in two seconds, not scan a wall of numbers.
 
-Phone use is first-class: the same cards collapse to one column, navigation moves to a thumb-reachable bottom bar with an orange create button in the middle, and a server's actions pin to a rail just above it.
+Phone use is first-class: the same cards collapse to one column, the pill nav takes its own row under the top bar and scrolls away with the page (a phone browser already has its own bottom bar, so Warden adds none), and a server's actions pin to a thumb rail at the bottom of the screen.
 
 **Key Characteristics:**
 - Warm grey ground, white 22px-radius cards, near-black warm ink.
@@ -201,7 +196,7 @@ Phone use is first-class: the same cards collapse to one column, navigation move
 A warm, near-neutral palette with one loud orange and three quiet state voices.
 
 ### Primary
-- **Ember Orange** (action): the primary button, the bottom-bar create button, the caret, the text-selection tint and the focus ring (at 35% alpha). Darkened from the original sketch so white button text clears 4.5:1 (about 4.8:1). Hover deepens to Banked Ember (action-hover), press to Charred Ember (action-press).
+- **Ember Orange** (action): the primary button, the caret, the text-selection tint and the focus ring (at 35% alpha). Darkened from the original sketch so white button text clears 4.5:1 (about 4.8:1). Hover deepens to Banked Ember (action-hover), press to Charred Ember (action-press).
 
 ### Secondary (state voices)
 - **Fern Green** (ok, on ok-tint): online.
@@ -211,9 +206,9 @@ A warm, near-neutral palette with one loud orange and three quiet state voices.
 
 ### Neutral
 - **Warm Linen** (ground): the page background, the console log well, nav-item hover fill, disabled input fill.
-- **Paper White** (surface): every card, the pill nav, the bottom bar.
+- **Paper White** (surface): every card, the pill nav, the save bar.
 - **Oat** (surface-sunk): secondary buttons, disabled buttons, the demo banner.
-- **Seam** (line): the 1px ground line under cards, the console input border, the bottom bar's top edge.
+- **Seam** (line): the 1px ground line under cards, the console input border.
 - **Strong Seam** (line-strong): the 1px hover ring on cards.
 - **Charcoal Ink** (ink): text, the active pill in nav/tabs/locale, and the memory meter fill.
 - **Driftwood** (ink-2): secondary text (subtitles, meta, inactive nav, the greeting's summary line).
@@ -266,7 +261,7 @@ Content sits in a centred column capped at 1320px with 48px side padding (20px u
 
 The server grid is `auto-fill` with a 260px minimum column, which yields four columns at desktop width and one column under 720px. Cards in a row stretch to equal height; a card's own button anchors to its bottom.
 
-Two breakpoints carry the responsive behaviour: under 900px the alert card and crashed header wrap (actions go full width, buttons split the row equally) and the vitals card stacks; under 720px the top bar's nav and create button hide, the bottom bar appears (72px plus safe area), and the server page's actions move to a fixed thumb rail above it. Pages reserve bottom padding equal to the bar so nothing hides behind it.
+Two breakpoints carry the responsive behaviour: under 900px the alert card and crashed header wrap (actions go full width, buttons split the row equally) and the vitals card stacks; under 720px the top bar's nav and create button hide, the pill nav moves to its own row under the top bar (not sticky), the dashboard greeting gets a compact « + Créer » button, and the server page's actions move to a fixed thumb rail at the bottom (plus safe area). Pages with a fixed rail or save bar reserve bottom padding for it; no other page has anything fixed at the bottom. Under 360px the pills show icons only, labels kept for screen readers.
 
 ## Elevation & Depth
 
@@ -275,7 +270,6 @@ The system is flat. Cards are separated from the ground by tone (white on warm l
 ### Shadow Vocabulary
 - **Ground line** (`box-shadow: 0 1px 0 var(--line)`): every card, the pill nav, the section tabs, the locale switch.
 - **Hover ring** (`box-shadow: 0 1px 0 var(--line), 0 0 0 1px var(--line-strong)`): interactive cards on hover.
-- **Bar edge** (`box-shadow: 0 -1px 0 var(--line)`): the mobile bottom bar's top edge.
 
 ### Named Rules
 **The Ground Line Rule.** No blur shadows, no offsets beyond 1px, no gradients. If a surface needs more separation, change its tone, not its elevation.
@@ -319,7 +313,7 @@ Soft, chunky and decisive.
 ### Navigation
 - **Pill nav (desktop):** a white pill track (5px inset, ground line) holding 700 15px labels in Driftwood; hover fills Warm Linen, the current page is an ink pill with white text. The server page's section tabs reuse the same treatment and scroll horizontally on narrow screens.
 - **Locale switch:** a smaller pill track with FR / EN, same ink-pill selection.
-- **Bottom bar (under 720px):** five columns on white with a bar edge; four Lucide icons (22px) over 11px/700 labels, current item in ink; the middle slot is the 52px orange create circle.
+- **Phone pill nav (under 720px):** the desktop pill nav on its own full-width row under the top bar, scrolling with the page; four equal pills, 14px/700 labels; under 360px Lucide icons (18px) replace the labels, which stay for screen readers.
 - **Sub-tabs:** inside a section (Configuration: Server · Paper · Files), a smaller pill track (36px items, 14px/700 labels) with the same ink-pill selection. Paper only appears for Paper servers.
 - **Back link:** an arrow icon and the parent's name in 700 Driftwood, ink on hover.
 
@@ -348,7 +342,7 @@ Replaces KPI tiles on the server page, live over a WebSocket (reconnects 1 s →
 Generated from the API's field list, never hand-written per key. White cards per category (Game, Players, World…) with an 800 heading; each field is a 700 label, the technical key in small Driftwood monospace on the right, the control (select for enums with translated values, number input with min/max, switch, text), then one Driftwood help line. Fields that only affect new worlds add a bold "Only applies to new worlds." while the world does not exist yet; once it is generated they are disabled like managed keys, with the lock icon and "Set when the world was created: changing it needs a new world." (the folder name, level-name, stays editable: a new name loads or creates another world). Managed keys (port, RCON) are disabled with a lock icon and "Managed by Warden"; secrets show as empty password fields ("Unchanged"). Advanced settings are folded behind a checkbox; the search matches label or key and also reaches advanced ones. Keys Warden does not know appear under "Other keys in the file" as text. A changed field gets a Warm Linen tint. The MOTD shows a live preview on a dark slab with Minecraft's § colours, the server list's own look whatever the theme.
 
 ### Save Bar
-Edits are never saved on change. While anything differs, a bar sticks to the bottom of the section: "N changes" in 700 ink on the left, a secondary Cancel and the orange Save on the right. Under 720px it sits above the bottom bar, full width, and the server's thumb rail (Stop/Restart) hides until the changes are saved or cancelled. A 422 lands as a brick line under the field it names; "Saved." in ok-green confirms and clears when the user switches tab.
+Edits are never saved on change. While anything differs, a bar sticks to the bottom of the section: "N changes" in 700 ink on the left, a secondary Cancel and the orange Save on the right. Under 720px it is fixed to the bottom of the screen, full width, and the server's thumb rail (Stop/Restart) hides until the changes are saved or cancelled. A 422 lands as a brick line under the field it names; "Saved." in ok-green confirms and clears when the user switches tab.
 
 ### Restart Banner
 When the configuration changed after the running server started, a warn-tint band at the top of Configuration: a Lucide rotate icon in warn, "Changes apply the next time the server starts." in 700 ink with, under it in small Driftwood, what is waiting ("Waiting: Difficulty, Max players", four labels then "and N more"), and the orange "Restart now". It disappears once the server has restarted. Not alarming: warn, never brick.
@@ -440,7 +434,7 @@ The chosen modpack replaces the search: a sunk block with the same identity, a s
 - **Do** state health as a sentence built from a Phrase key and live data, with the next action beside it.
 - **Do** reserve Ember Orange for pressable things, and keep one primary button per action group, placed rightmost.
 - **Do** separate surfaces by tone plus the 1px ground line; use the 1px line-strong ring for hover.
-- **Do** use Lucide icons at 18px in buttons, 22px in the bottom bar and 24-26px in the crash tile, always aria-hidden next to a text label.
+- **Do** use Lucide icons at 18px in buttons and the phone pill nav, 24-26px in the crash tile, always aria-hidden next to a text label.
 - **Do** keep to the three radii (22px card, 14px control, full pill).
 - **Do** give every touch target at least 44px and move a page's actions to the thumb rail under 720px.
 

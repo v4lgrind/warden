@@ -15,7 +15,8 @@ const isActive = (to: string, exact: boolean) =>
       :to="item.to"
       :aria-current="isActive(item.to, item.exact) ? 'page' : undefined"
     >
-      {{ $t(item.key) }}
+      <component :is="item.icon" :size="18" class="icon" aria-hidden="true" />
+      <span class="label">{{ $t(item.key) }}</span>
     </RouterLink>
   </nav>
 </template>
@@ -48,5 +49,32 @@ a:hover {
 a[aria-current='page'] {
   background: var(--ink);
   color: var(--on-ink);
+}
+.icon {
+  display: none;
+}
+@media (max-width: 719px) {
+  a {
+    display: grid;
+    place-items: center;
+    flex: 1;
+    min-height: 44px;
+    padding: 0 4px;
+    font-size: var(--fs-sm);
+  }
+}
+/* Below 360 px the French labels no longer fit: icons only, labels kept for screen readers. */
+@media (max-width: 359px) {
+  .icon {
+    display: block;
+  }
+  .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 </style>

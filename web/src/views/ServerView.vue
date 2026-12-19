@@ -305,7 +305,7 @@ h1 {
 }
 @media (max-width: 719px) {
   .page {
-    padding: 0 var(--s-5) calc(var(--bottom-bar-h) + 76px + var(--s-8));
+    padding: 0 var(--s-5) calc(var(--rail-h) + var(--s-8) + env(safe-area-inset-bottom));
   }
   .header {
     padding: var(--s-5);
@@ -313,12 +313,12 @@ h1 {
   h1 {
     font-size: var(--fs-2xl);
   }
-  /* Thumb rail: the server's actions sit just above the bottom bar. */
+  /* Thumb rail: the server's actions sit at the bottom of the screen. */
   .actions {
     position: fixed;
-    inset: auto 0 calc(var(--bottom-bar-h) + env(safe-area-inset-bottom));
+    inset: auto 0 0;
     z-index: 9;
-    padding: var(--s-3) var(--s-5);
+    padding: var(--s-3) var(--s-5) calc(var(--s-3) + env(safe-area-inset-bottom));
     background: var(--ground-translucent);
     backdrop-filter: blur(8px);
   }

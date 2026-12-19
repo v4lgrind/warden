@@ -466,7 +466,7 @@ select:focus-visible {
 }
 @media (max-width: 719px) {
   .page {
-    padding-bottom: calc(var(--bottom-bar-h) + var(--s-8));
+    padding-bottom: var(--s-8);
   }
   .card {
     padding: var(--s-6);

@@ -36,8 +36,22 @@ const fleet = computed(() => {
 <template>
   <main class="page">
     <div class="hello">
-      <h1>{{ greeting }}</h1>
-      <p v-if="fleet" data-test="fleet-summary">{{ fleet }}</p>
+      <div>
+        <h1>{{ greeting }}</h1>
+        <p v-if="fleet" data-test="fleet-summary">{{ fleet }}</p>
+      </div>
+      <!-- Phone only: the desktop top bar already has this button. -->
+      <BaseButton
+        v-if="store.servers.length"
+        variant="primary"
+        class="phone"
+        data-test="hello-create"
+        :aria-label="$t('actions.create')"
+        @click="$router.push('/servers/new')"
+      >
+        <Plus :size="18" aria-hidden="true" />
+        {{ $t('actions.create_short') }}
+      </BaseButton>
     </div>
 
     <p v-if="store.error" class="load-error" role="alert" data-test="load-error">{{ errorText(store.error) }}</p>
@@ -71,7 +85,16 @@ const fleet = computed(() => {
   padding: var(--s-2) var(--s-12) var(--s-12);
 }
 .hello {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--s-4);
   margin-bottom: var(--s-2);
+}
+.hello > div {
+  flex: 1;
+}
+.hello .phone {
+  display: none;
 }
 h1 {
   font-size: var(--fs-3xl);
@@ -119,7 +142,10 @@ h1 {
 }
 @media (max-width: 719px) {
   .page {
-    padding: var(--s-1) var(--s-5) calc(var(--bottom-bar-h) + var(--s-8));
+    padding: var(--s-1) var(--s-5) var(--s-8);
+  }
+  .hello .phone {
+    display: inline-flex;
   }
   h1 {
     font-size: var(--fs-2xl);

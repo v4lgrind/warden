@@ -33,6 +33,7 @@
   },
   "actions": {
     "create": "Create a server",
+    "create_short": "Create",
     "restart": "Restart",
     "start": "Start",
     "stop": "Stop",

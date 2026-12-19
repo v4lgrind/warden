@@ -153,6 +153,6 @@ describe('authentification', () => {
   it('les écrans d’accès n’affichent ni la barre du haut ni la navigation', async () => {
     const { wrapper } = await mountAt('/login', anonymous)
     expect(wrapper.find('header.topbar').exists()).toBe(false)
-    expect(wrapper.find('nav.bottombar').exists()).toBe(false)
+    expect(wrapper.find('nav.pillnav').exists()).toBe(false)
   })
 })
