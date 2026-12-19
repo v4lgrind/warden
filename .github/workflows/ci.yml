@@ -21,9 +21,18 @@ jobs:
         with:
           version: v2.15
           args: ./cmd/... ./internal/... ./web
+      - name: Download modules
+        run: go mod download
       # web/node_modules is absent here, but keep the same package list as `make test`.
-      - name: Test
-        run: go test -race ./cmd/... ./internal/... ./web
+      # No network (own namespace, loopback only): a unit test must never call a real service.
+      - name: Test (offline)
+        run: |
+          sudo unshare --net -- sh -c '
+            ip link set lo up
+            if curl -s --max-time 5 -o /dev/null https://api.modrinth.com; then echo "network still reachable"; exit 1; fi
+            exec sudo -u "$1" env PATH="$2" HOME="$3" GOCACHE="$4" GOMODCACHE="$5" GOPROXY=off GOTOOLCHAIN=local \
+              go test -race ./cmd/... ./internal/... ./web
+          ' _ "$USER" "$PATH" "$HOME" "$(go env GOCACHE)" "$(go env GOMODCACHE)"
 
   # Same tests as `make integration`, split over three runners: the real Minecraft
   # worlds in internal/servers take ~11 min in one job.
