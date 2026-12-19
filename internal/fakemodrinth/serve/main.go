@@ -3,8 +3,8 @@
 //	go run ./internal/fakemodrinth/serve -addr 0.0.0.0:8097
 //
 // Listen where both Warden and its server containers reach it (the Docker
-// bridge, 172.17.0.1, from a container). Every request is logged, and a route
-// the fake does not know is logged as such, so a missing one is easy to spot.
+// bridge, 172.17.0.1, from a container). Every request is logged with its
+// status, so a 404 on a route the fake lacks shows in the e2e output.
 package main
 
 import (

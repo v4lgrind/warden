@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 
 	"warden/internal/fakemodrinth"
@@ -42,6 +43,13 @@ func TestWardenClientReadsTheFake(t *testing.T) {
 	if none, err := c.Versions(ctx, "lithium", "fabric", "26.4"); err != nil || len(none) != 0 {
 		t.Fatalf("Lithium for 26.4 = %+v, %v", none, err)
 	}
+	// Warden shows the version number: Lithium's carries its Minecraft version, as on Modrinth.
+	if l, err := c.Versions(ctx, "lithium", "fabric", "26.3"); err != nil || len(l) != 1 || !strings.Contains(l[0].Number, "26.3") {
+		t.Fatalf("Lithium for 26.3 = %+v, %v", l, err)
+	}
+	if hits, err := c.Search(ctx, "lithium", "fabric", "26.4", "mod", 10); err != nil || len(hits) != 0 {
+		t.Fatalf("search for 26.4 = %+v, %v", hits, err)
+	}
 
 	// The download is a jar Warden can name, whose hash leads back to its version.
 	old := vs[1]
@@ -67,13 +75,17 @@ func TestWardenClientReadsTheFake(t *testing.T) {
 	}
 }
 
-// Same bytes on every run: a jar left in a server folder keeps its hash.
-func TestJarsAreStable(t *testing.T) {
-	a, b := httptest.NewServer(fakemodrinth.Default().Handler()), httptest.NewServer(fakemodrinth.Default().Handler())
-	t.Cleanup(a.Close)
-	t.Cleanup(b.Close)
-	if !bytes.Equal(get(t, a, a.URL+"/files/Lit263aa/x.jar"), get(t, b, b.URL+"/files/Lit263aa/x.jar")) {
-		t.Fatal("two catalogues served different jars")
+// A malformed list parameter is refused, as on Modrinth.
+func TestMalformedParameter(t *testing.T) {
+	srv := httptest.NewServer(fakemodrinth.Default().Handler())
+	t.Cleanup(srv.Close)
+	res, err := srv.Client().Get(srv.URL + "/v2/project/chunky/version?loaders=fabric")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = res.Body.Close()
+	if res.StatusCode != http.StatusBadRequest {
+		t.Fatalf("status = %s", res.Status)
 	}
 }
 

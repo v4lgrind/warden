@@ -7,6 +7,7 @@ package fakemodrinth
 import (
 	"archive/zip"
 	"bytes"
+	"cmp"
 	"crypto/sha1" //nolint:gosec // Modrinth names files by SHA-1
 	"crypto/sha512"
 	"encoding/hex"
@@ -41,7 +42,9 @@ type Catalog struct {
 }
 
 // Default is the catalogue the e2e journeys need: Chunky (two releases for
-// 26.3, one for 26.4) needs Fabric API; Lithium has no 26.4 build.
+// 26.3, one for 26.4) needs Fabric API; Lithium has no 26.4 build. Version
+// numbers look like the real ones: Warden shows them, and Lithium's carries
+// its Minecraft version.
 func Default() *Catalog {
 	day := func(d int) time.Time { return time.Date(2026, 10, d, 12, 0, 0, 0, time.UTC) }
 	c := &Catalog{
@@ -54,7 +57,7 @@ func Default() *Catalog {
 			{ID: "Chk264aa", ProjectID: "fALzjamp", Number: "1.4.30", Type: "release", Date: day(20), MC: []string{"26.4"}, Deps: []string{"P7dR8mSH"}},
 			{ID: "Chk263bb", ProjectID: "fALzjamp", Number: "1.4.20", Type: "release", Date: day(10), MC: []string{"26.3"}, Deps: []string{"P7dR8mSH"}},
 			{ID: "Chk263aa", ProjectID: "fALzjamp", Number: "1.4.10", Type: "release", Date: day(1), MC: []string{"26.3"}, Deps: []string{"P7dR8mSH"}},
-			{ID: "Lit263aa", ProjectID: "gvQqBUqZ", Number: "0.15.0", Type: "release", Date: day(5), MC: []string{"26.3"}},
+			{ID: "Lit263aa", ProjectID: "gvQqBUqZ", Number: "mc26.3-0.15.0-fabric", Type: "release", Date: day(5), MC: []string{"26.3"}},
 			{ID: "Fap264aa", ProjectID: "P7dR8mSH", Number: "0.140.0", Type: "release", Date: day(18), MC: []string{"26.4"}},
 			{ID: "Fap263aa", ProjectID: "P7dR8mSH", Number: "0.139.0", Type: "release", Date: day(3), MC: []string{"26.3"}},
 		},
@@ -69,7 +72,7 @@ func Default() *Catalog {
 
 // modJar is the smallest jar Fabric loads: a fabric.mod.json and no code.
 func modJar(p project, v version, c *Catalog) []byte {
-	depends := map[string]string{"fabricloader": "*"}
+	depends := map[string]string{"fabricloader": "*", "minecraft": "~" + v.MC[0]}
 	for _, d := range v.Deps {
 		if dp, ok := c.project(d); ok {
 			depends[dp.Slug] = "*"
@@ -80,7 +83,8 @@ func modJar(p project, v version, c *Catalog) []byte {
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
 	// A fixed date keeps the bytes, and so the hashes, the same on every run.
-	w, _ := zw.CreateHeader(&zip.FileHeader{Name: "fabric.mod.json", Method: zip.Deflate, Modified: v.Date})
+	// Stored, not deflated: the bytes do not depend on the compressor's version.
+	w, _ := zw.CreateHeader(&zip.FileHeader{Name: "fabric.mod.json", Method: zip.Store, Modified: v.Date})
 	_, _ = w.Write(meta)
 	_ = zw.Close()
 	return buf.Bytes()
@@ -117,8 +121,13 @@ func (c *Catalog) Handler() http.Handler {
 		writeJSON(w, c.projectJSON(p))
 	})
 	mux.HandleFunc("GET /v2/projects", func(w http.ResponseWriter, r *http.Request) {
+		ids, err := jsonParam(r, "ids")
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
 		out := []any{}
-		for _, id := range jsonParam(r, "ids") {
+		for _, id := range ids {
 			if p, ok := c.project(id); ok {
 				out = append(out, c.projectJSON(p))
 			}
@@ -131,7 +140,12 @@ func (c *Catalog) Handler() http.Handler {
 			http.NotFound(w, r)
 			return
 		}
-		loaders, mcs := jsonParam(r, "loaders"), jsonParam(r, "game_versions")
+		loaders, err := jsonParam(r, "loaders")
+		mcs, err2 := jsonParam(r, "game_versions")
+		if err = cmp.Or(err, err2); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
 		out := []any{}
 		for _, v := range c.versions {
 			if v.ProjectID == p.ID && (len(loaders) == 0 || slices.Contains(loaders, "fabric")) &&
@@ -150,8 +164,13 @@ func (c *Catalog) Handler() http.Handler {
 		writeJSON(w, c.versionJSON(r, v))
 	})
 	mux.HandleFunc("GET /v2/versions", func(w http.ResponseWriter, r *http.Request) {
+		ids, err := jsonParam(r, "ids")
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
 		out := []any{}
-		for _, id := range jsonParam(r, "ids") {
+		for _, id := range ids {
 			if v, ok := c.version(id); ok {
 				out = append(out, c.versionJSON(r, v))
 			}
@@ -160,10 +179,11 @@ func (c *Catalog) Handler() http.Handler {
 	})
 	mux.HandleFunc("POST /v2/version_files", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
-			Hashes []string `json:"hashes"`
+			Hashes    []string `json:"hashes"`
+			Algorithm string   `json:"algorithm"`
 		}
-		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil || in.Algorithm != "sha1" {
+			http.Error(w, "want sha1 hashes", http.StatusBadRequest)
 			return
 		}
 		out := map[string]any{}
@@ -189,15 +209,26 @@ func (c *Catalog) Handler() http.Handler {
 func (c *Catalog) search(w http.ResponseWriter, r *http.Request) {
 	q := strings.ToLower(r.URL.Query().Get("query"))
 	// Only mods here: a search for modpacks finds nothing.
-	modpacks := strings.Contains(r.URL.Query().Get("facets"), "project_type:modpack")
+	facets := r.URL.Query().Get("facets")
+	modpacks := strings.Contains(facets, "project_type:modpack")
 	hits := []any{}
 	for _, p := range c.projects {
-		if !modpacks && (strings.Contains(p.Slug, q) || strings.Contains(strings.ToLower(p.Title), q)) {
+		if !modpacks && (strings.Contains(p.Slug, q) || strings.Contains(strings.ToLower(p.Title), q)) && c.hasVersionFor(p, facets) {
 			hits = append(hits, map[string]any{"slug": p.Slug, "project_id": p.ID, "title": p.Title, "author": "fake",
 				"description": p.Description, "icon_url": "", "downloads": 1000, "server_side": p.ServerSide, "project_type": "mod"})
 		}
 	}
 	writeJSON(w, map[string]any{"hits": hits, "offset": 0, "limit": len(hits), "total_hits": len(hits)})
+}
+
+// hasVersionFor: a "versions:26.3" facet keeps only projects with a build for it.
+func (c *Catalog) hasVersionFor(p project, facets string) bool {
+	_, after, ok := strings.Cut(facets, `"versions:`)
+	if !ok {
+		return true
+	}
+	mc, _, _ := strings.Cut(after, `"`)
+	return slices.ContainsFunc(c.versions, func(v version) bool { return v.ProjectID == p.ID && slices.Contains(v.MC, mc) })
 }
 
 func (c *Catalog) projectJSON(p project) map[string]any {
@@ -240,10 +271,17 @@ func sha1Hex(b []byte) string {
 }
 
 // jsonParam reads a Modrinth list parameter such as loaders=["fabric"].
-func jsonParam(r *http.Request, key string) []string {
+// A malformed one is an error, as on Modrinth: an encoding bug in Warden shows.
+func jsonParam(r *http.Request, key string) ([]string, error) {
+	v := r.URL.Query().Get(key)
+	if v == "" {
+		return nil, nil
+	}
 	var out []string
-	_ = json.Unmarshal([]byte(r.URL.Query().Get(key)), &out)
-	return out
+	if err := json.Unmarshal([]byte(v), &out); err != nil {
+		return nil, fmt.Errorf("%s: %w", key, err)
+	}
+	return out, nil
 }
 
 func writeJSON(w http.ResponseWriter, v any) {
