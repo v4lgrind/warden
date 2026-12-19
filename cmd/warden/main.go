@@ -79,7 +79,7 @@ func run(ctx context.Context, environ []string, stderr io.Writer) error {
 		Log: func(m string) { _, _ = fmt.Fprintln(stderr, "notify:", m) }}
 	go dispatcher.Run(ctx)
 	catalog := &mcversions.Catalog{}
-	svc := newServers(ctx, stderr, db, catalog, live, dataDir, rec, lookup(environ, "WARDEN_MODRINTH_URL"))
+	svc := newServers(ctx, stderr, db, catalog, live, dataDir, rec, strings.TrimRight(lookup(environ, "WARDEN_MODRINTH_URL"), "/"))
 	if svc != nil {
 		defer svc.Wait()
 		// A key from the environment may have changed since the containers were

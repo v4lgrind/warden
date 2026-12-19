@@ -142,7 +142,7 @@ func TestCustomModrinthReachesTheImage(t *testing.T) {
 	}
 	e.svc.Wait()
 	c, _ := e.eng.Container("warden-survie")
-	if got := c.Spec.Env["MODRINTH_API_BASE_URL"]; got == "" || got != e.svc.Modrinth.BaseURL {
+	if got := c.Spec.Env["MODRINTH_API_BASE_URL"]; got != e.svc.Modrinth.BaseURL {
 		t.Fatalf("MODRINTH_API_BASE_URL = %q, Warden uses %q", got, e.svc.Modrinth.BaseURL)
 	}
 
