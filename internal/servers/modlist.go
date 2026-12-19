@@ -397,6 +397,10 @@ func (s *Service) modEnvFor(ctx context.Context, id string) (map[string]string, 
 		return nil, err
 	}
 	env := modEnv(entries, s.modSources(ctx, id))
+	// Another Modrinth (the e2e fake): the image downloads from it too.
+	if s.Modrinth != nil && s.Modrinth.BaseURL != "" && s.Modrinth.BaseURL != modrinth.PublicURL {
+		env["MODRINTH_API_BASE_URL"] = s.Modrinth.BaseURL
+	}
 	if sv, err := s.load(ctx, id); err == nil {
 		maps.Copy(env, s.packEnvFor(ctx, sv))
 	}

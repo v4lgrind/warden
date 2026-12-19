@@ -2,14 +2,15 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
 import { expect, test } from '@playwright/test'
+import { MODRINTH_API } from '../playwright.config'
 import { createTyped, stopAndDelete } from './helpers'
 
 test.use({ locale: 'fr-FR' })
 
-// An older Chunky release for Minecraft 26.3, straight from Modrinth.
+// An older Chunky release for Minecraft 26.3, straight from Modrinth (or its fake).
 async function olderChunky(): Promise<{ file: string; bytes: Buffer }> {
   const q = new URLSearchParams({ loaders: '["fabric"]', game_versions: '["26.3"]' })
-  const res = await fetch(`https://api.modrinth.com/v2/project/chunky/version?${q}`, { headers: { 'User-Agent': 'warden-e2e' } })
+  const res = await fetch(`${MODRINTH_API}/v2/project/chunky/version?${q}`, { headers: { 'User-Agent': 'warden-e2e' } })
   const versions = ((await res.json()) as { version_type: string; files: { url: string; filename: string; primary: boolean }[] }[]).filter(
     (v) => v.version_type === 'release',
   )

@@ -38,12 +38,14 @@ After a change in `web/`, run `cd web && npm run build-only` and restart the bin
 | Go integration tests | `make integration` | Docker; starts real Minecraft servers and Pocket ID (~35 min) |
 | Web unit tests | `cd web && npx vitest run` | — |
 | Type check and lint | `cd web && npm run type-check && npm run lint` | — |
-| End-to-end | `cd web && npx playwright install chromium && npx playwright test` | Docker; builds and starts Warden on port 8099 |
+| End-to-end | `cd web && npx playwright install chromium && npx playwright test` | Docker; builds and starts Warden on port 8099, and a fake Modrinth on 172.17.0.1:8097 |
 | Build from a clean export, as CI does | `make clean-check` | — |
 
 Integration tests are behind the `integration` build tag. `TestCurseForgePinned` needs a real CurseForge key and runs only locally: `WARDEN_TEST_CURSEFORGE_API_KEY='…' make integration` (CI skips it). A real server takes about 30 s to start, nearly all of it Java, so each server type has one world (`TestVanillaWorld`, `TestPaperWorld`, `TestFabricWorld`, `TestModpackWorld`) whose test goes through it in steps: add a step before adding a world. A check on what the image installs uses `SETUP_ONLY` and starts no Minecraft. End-to-end tests run on a desktop and a phone viewport; the long journeys with real servers run on one of the two (see `web/playwright.config.ts`).
 
-Everything above runs in CI on every pull request (`.github/workflows/ci.yml`).
+End-to-end tests use fakes by default, so a rerun spends no rate limit: a fake Modrinth (`internal/fakemodrinth`, a few Fabric mods with generated jars, reached by Warden through `WARDEN_MODRINTH_URL` and by the server image through `MODRINTH_API_BASE_URL`) and an offline-mode server for the whitelist, so Mojang's profile API is never asked. `REAL_APIS=1 npx playwright test` uses the real Modrinth and Mojang instead. Fake and real must stay interchangeable: a journey that needs a new mod or route gets it in the fake first. The fake listens on the default Docker bridge address; set `E2E_BRIDGE_IP` if Docker uses another.
+
+Everything above runs in CI on every pull request (`.github/workflows/ci.yml`), end-to-end tests with the fakes. On `main` and every night at 03:00 UTC, the same workflow runs with the real APIs. GitHub turns the nightly run off after 60 days without activity on the repository: turn it back on in the Actions tab.
 
 ## Project layout
 

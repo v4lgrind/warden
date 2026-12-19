@@ -78,7 +78,7 @@ func (s *Service) modrinthClient() *modrinth.Client {
 	if s.Modrinth != nil {
 		return s.Modrinth
 	}
-	return &modrinth.Client{BaseURL: "https://api.modrinth.com", UserAgent: "warden"}
+	return &modrinth.Client{BaseURL: modrinth.PublicURL, UserAgent: "warden"}
 }
 
 var cfFileIDRe = regexp.MustCompile(`^[0-9]{1,12}$`)

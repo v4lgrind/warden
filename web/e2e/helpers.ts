@@ -1,4 +1,7 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, type Page } from '@playwright/test'
+import { DATA_DIR, REAL_APIS } from '../playwright.config'
 
 export async function createOnline(page: Page, name: string, slug: string) {
   await page.goto('/servers/new')
@@ -35,4 +38,20 @@ export async function createTyped(page: Page, o: { name: string; slug: string; t
   await page.getByTestId('create-submit').click()
   await expect(page).toHaveURL(new RegExp(`/servers/${o.slug}$`))
   await expect(page.getByTestId('server-header').locator('.pill-online')).toBeVisible({ timeout: 8 * 60_000 })
+}
+
+// offlineUnlessRealApis restarts an online server in offline mode (online-mode=false), unless REAL_APIS=1:
+// player names then resolve without Mojang's profile API, which rate-limits CI runners.
+export async function offlineUnlessRealApis(page: Page, slug: string) {
+  if (REAL_APIS) return
+  const headers = { 'X-Warden': '1', Origin: new URL(page.url()).origin }
+  const patch = await page.request.patch(`/api/servers/${slug}/config`, { headers, data: { changes: { 'online-mode': 'false' } } })
+  expect(patch.ok(), await patch.text()).toBe(true)
+  const restart = await page.request.post(`/api/servers/${slug}/restart`, { headers })
+  expect(restart.ok(), await restart.text()).toBe(true)
+  // The restart answers once the server is stopping, so this online pill is the new start.
+  await page.goto(`/servers/${slug}`)
+  await expect(page.getByTestId('server-header').locator('.pill-online')).toBeVisible({ timeout: 6 * 60_000 })
+  // Minecraft rewrites server.properties with what it loaded: proof it runs offline, so CI never asks Mojang.
+  expect(readFileSync(join(DATA_DIR, 'servers', slug, 'data', 'server.properties'), 'utf8')).toMatch(/^online-mode=false$/m)
 }

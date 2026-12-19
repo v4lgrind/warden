@@ -3,6 +3,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -78,7 +79,7 @@ func run(ctx context.Context, environ []string, stderr io.Writer) error {
 		Log: func(m string) { _, _ = fmt.Fprintln(stderr, "notify:", m) }}
 	go dispatcher.Run(ctx)
 	catalog := &mcversions.Catalog{}
-	svc := newServers(ctx, stderr, db, catalog, live, dataDir, rec)
+	svc := newServers(ctx, stderr, db, catalog, live, dataDir, rec, strings.TrimRight(lookup(environ, "WARDEN_MODRINTH_URL"), "/"))
 	if svc != nil {
 		defer svc.Wait()
 		// A key from the environment may have changed since the containers were
@@ -156,7 +157,7 @@ func run(ctx context.Context, environ []string, stderr io.Writer) error {
 // newServers connects to Docker. When the daemon is unreachable Warden still
 // starts (setup, login, settings work) and server routes answer 503.
 func newServers(ctx context.Context, stderr io.Writer, db *sql.DB, catalog *mcversions.Catalog,
-	cfg *config.Live, dataDir string, rec *audit.Recorder) *servers.Service {
+	cfg *config.Live, dataDir string, rec *audit.Recorder, modrinthURL string) *servers.Service {
 	eng, err := docker.NewMoby()
 	if err == nil {
 		probeCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
@@ -173,7 +174,8 @@ func newServers(ctx context.Context, stderr io.Writer, db *sql.DB, catalog *mcve
 		return nil
 	}
 	return &servers.Service{DB: db, Engine: eng, Catalog: catalog, Config: cfg, DataDir: dataDir, HostDataDir: hostDir, Audit: rec, Mojang: &mojang.Client{},
-		Modrinth: &modrinth.Client{BaseURL: "https://api.modrinth.com", UserAgent: "warden/" + version}}
+		// WARDEN_MODRINTH_URL: tests only, a fake Modrinth for Warden and its servers.
+		Modrinth: &modrinth.Client{BaseURL: cmp.Or(modrinthURL, modrinth.PublicURL), UserAgent: "warden/" + version}}
 }
 
 // purgeJournal drops journal entries past retention now, then once a day.

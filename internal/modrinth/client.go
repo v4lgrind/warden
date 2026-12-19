@@ -30,6 +30,9 @@ const (
 	cacheSize = 256
 )
 
+// PublicURL is Modrinth's public API, without /v2.
+const PublicURL = "https://api.modrinth.com"
+
 // Client talks to api.modrinth.com (BaseURL without /v2).
 type Client struct {
 	BaseURL   string

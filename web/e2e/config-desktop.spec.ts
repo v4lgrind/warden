@@ -1,12 +1,13 @@
 import { expect, test } from '@playwright/test'
-import { createOnline, stopAndDelete } from './helpers'
+import { createOnline, offlineUnlessRealApis, stopAndDelete } from './helpers'
 
 test.use({ locale: 'fr-FR' })
 
-test('bureau : liste blanche avec un vrai pseudo, éditeur qui refuse une erreur de syntaxe', async ({ page }) => {
+test('bureau : liste blanche avec un pseudo, éditeur qui refuse une erreur de syntaxe', async ({ page }) => {
   test.setTimeout(10 * 60_000)
   const [name, slug] = ['E2E Joueurs', 'e2e-joueurs']
   await createOnline(page, name, slug)
+  await offlineUnlessRealApis(page, slug)
 
   await page.goto(`/servers/${slug}/players`)
   await expect(page.getByTestId('lists-effect')).toContainText('immédiatement')
